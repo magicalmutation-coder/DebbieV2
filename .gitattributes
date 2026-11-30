@@ -1,0 +1,6 @@
+* text=auto eol=lf
+*.html text eol=lf
+*.ps1 text eol=lf
+*.psm1 text eol=lf
+*.sh text eol=lf
+*.py text eol=lf

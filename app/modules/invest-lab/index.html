@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invest Lab - PowerAgent</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<script src="/assets/embed.js"></script>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font:13px/1.5 var(--sans)}
+  body{padding:14px 16px 26px}
+  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+  h1{font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0}
+  .bar{margin-left:auto;display:flex;gap:8px;align-items:center}
+  #status{font-size:11.5px;color:var(--dim2);min-height:16px}
+  #status.ok{color:var(--green)} #status.bad{color:#fca5a5}
+  .row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:0 0 12px}
+  .row .f{flex:1 1 240px;min-width:0}
+  label{display:block;font-size:10.5px;color:var(--dim2);text-transform:uppercase;letter-spacing:.07em;margin:0 0 3px}
+  input{width:100%;background:#0b1020;border:1px solid var(--line);border-radius:7px;color:var(--txt);font:12.5px var(--sans);padding:6px 8px;outline:none}
+  input:focus{border-color:var(--cyan)}
+  button{font:600 12px var(--sans);padding:5px 11px;border-radius:8px;border:1px solid var(--line);background:#131a2e;color:var(--txt);cursor:pointer;white-space:nowrap}
+  button:hover{border-color:var(--cyan);color:var(--cyan)}
+  button.primary{border-color:rgba(34,211,238,.5);color:#a5f3fc;background:rgba(34,211,238,.1)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;margin:0 0 10px}
+  th{text-align:left;font:600 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim2);padding:4px 6px;border-bottom:1px solid var(--line)}
+  td{padding:6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+  td.sym{font:600 12.5px var(--mono);color:#a5f3fc}
+  .up{color:#86efac} .down{color:#fca5a5}
+  .hint{font-size:11.5px;color:var(--dim2);margin:0 0 10px}
+  .empty{color:var(--dim2);font-size:12px;padding:6px 0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:0 0 12px}
+  .card h2{font:600 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim2);margin:0 0 8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Invest Lab</h1>
+  <div class="bar">
+    <span id="status"></span>
+    <button id="go" class="primary">analyse</button>
+  </div>
+</header>
+
+<div class="card">
+  <h2>Risk</h2>
+  <div class="hint">Yahoo tickers: <b>AAPL</b>, <b>MSFT</b>, <b>^FTSE</b>, <b>BTC-USD</b>. Read-only - nothing here places an order.</div>
+  <div class="row">
+    <div class="f"><label for="symbols">Symbols (space separated)</label><input id="symbols" value="AAPL MSFT" autocomplete="off"></div>
+    <div class="f" style="flex:0 0 130px"><label for="days">Trading days</label><input id="days" value="180" inputmode="numeric"></div>
+  </div>
+  <div id="riskOut" class="empty">press analyse</div>
+</div>
+
+<div class="card">
+  <h2>The trading account (read-only)</h2>
+  <div id="holdings" class="empty">loading...</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const pct = n => (n * 100).toFixed(1) + "%";
+
+function say(text, ok) {
+  const s = $("status");
+  s.textContent = text || "";
+  s.className = ok === undefined ? "" : (ok ? "ok" : "bad");
+}
+
+async function getJson(url) {
+  const r = await fetch(url, { cache: "no-store" });
+  const t = await r.text();
+  let j = null;
+  try { j = t ? JSON.parse(t) : null; } catch (e) { throw new Error(t.slice(0, 160) || ("HTTP " + r.status)); }
+  if (!r.ok || (j && j.ok === false)) throw new Error((j && j.error) || ("HTTP " + r.status));
+  return j;
+}
+
+function paintRisk(doc) {
+  const rows = (doc.results || []).filter(Boolean);
+  if (!rows.length) { $("riskOut").className = "empty"; $("riskOut").textContent = "no results"; return; }
+  $("riskOut").className = "";
+  $("riskOut").innerHTML = '<table><thead><tr><th>Symbol</th><th>Period</th><th>Return</th><th>Vol / yr</th><th>Max drawdown</th><th>Worst day</th></tr></thead><tbody>' +
+    rows.map(r => {
+      if (r.error) return '<tr><td class="sym">' + esc(r.symbol) + '</td><td colspan="5">' + esc(r.error) + '</td></tr>';
+      const s = r.stats || {};
+      const cls = (s.total_return || 0) >= 0 ? "up" : "down";
+      return '<tr><td class="sym">' + esc(r.symbol) + '</td>' +
+        '<td>' + esc((s.from || "") + " to " + (s.to || "")) + '</td>' +
+        '<td class="' + cls + '">' + (s.total_return >= 0 ? "+" : "") + pct(s.total_return) + '</td>' +
+        '<td>' + pct(s.volatility_annual) + '</td>' +
+        '<td class="down">' + pct(s.max_drawdown) + '</td>' +
+        '<td>' + pct(s.worst_day) + '</td></tr>';
+    }).join("") + '</tbody></table>';
+}
+
+async function analyse() {
+  const syms = ($("symbols").value || "").trim();
+  const days = parseInt($("days").value || "180", 10) || 180;
+  if (!syms) { say("type at least one symbol", false); return; }
+  try {
+    say("fetching prices...");
+    const doc = await getJson("risk?symbols=" + encodeURIComponent(syms) + "&days=" + days);
+    paintRisk(doc);
+    say(doc.results.length + " symbol(s), " + doc.days + " days", true);
+  } catch (e) {
+    say(String(e.message || e), false);
+  }
+}
+
+async function loadHoldings() {
+  try {
+    const doc = await getJson("holdings?limit=8");
+    const rows = (doc.snapshots || []).filter(Boolean);
+    if (!rows.length) { $("holdings").className = "empty"; $("holdings").textContent = "the trading module has no snapshots yet"; return; }
+    $("holdings").className = "";
+    $("holdings").innerHTML = '<table><thead><tr><th>When</th><th>Total</th><th>Cash</th><th>Invested</th><th>Source</th></tr></thead><tbody>' +
+      rows.map(s => '<tr><td>' + esc(s.taken) + '</td><td>' + esc(s.total) + ' ' + esc(s.currency || "") + '</td><td>' + esc(s.cash) + '</td><td>' + esc(s.invested) + '</td><td>' + esc(s.source || "") + '</td></tr>').join("") +
+      '</tbody></table>';
+  } catch (e) {
+    $("holdings").className = "empty";
+    $("holdings").textContent = String(e.message || e);
+  }
+}
+
+$("go").addEventListener("click", analyse);
+$("symbols").addEventListener("keydown", e => { if (e.key === "Enter") analyse(); });
+analyse();
+loadHoldings();
+</script>
+</body>
+</html>

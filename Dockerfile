@@ -1,0 +1,73 @@
+# One image: PowerShell 7 (the PowerAgent app), Python + Playwright/Chromium
+# (the Copilot bridge and the browser tool), sqlite3, Ollama, and the Linux
+# compat layer. One container, one /data volume — the whole thing is portable.
+FROM ollama/ollama:latest AS ollama-src
+
+# Trim the engine to CPU + Vulkan. The CUDA/ROCm trees are 4.4 GB and only help
+# when a GPU is passed through; keeping them out keeps the portable image usable
+# on a NAS or in the cloud. COPY from a stage so the removed files never land in
+# the final image layers.
+FROM ollama/ollama:latest AS ollama-trim
+RUN rm -rf /usr/lib/ollama/cuda_v12 /usr/lib/ollama/cuda_v13 /usr/lib/ollama/mlx_cuda_v13
+
+# Based on the Playwright image so the browser + its system libraries are already
+# correct; PowerShell and Ollama are layered on top.
+FROM mcr.microsoft.com/playwright/python:v1.60.0-noble
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      wget ca-certificates apt-transport-https \
+      sqlite3 jq curl git procps iproute2 netcat-openbsd \
+      xvfb x11vnc novnc websockify \
+ && wget -q https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb \
+      -O /tmp/packages-microsoft-prod.deb \
+ && dpkg -i /tmp/packages-microsoft-prod.deb \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends powershell \
+ && rm -f /tmp/packages-microsoft-prod.deb \
+ && rm -rf /var/lib/apt/lists/* \
+ && ln -sf /usr/bin/python3 /usr/local/bin/python
+
+WORKDIR /app
+
+# Copilot bridge runtime deps (small list — no TUI, no MCP server).
+COPY app/bridges/copilot/requirements-runtime.txt /tmp/bridge-requirements.txt
+RUN pip install --no-cache-dir --ignore-installed -r /tmp/bridge-requirements.txt \
+ && python -m playwright install chromium \
+ && rm -f /tmp/bridge-requirements.txt
+
+# Ollama runtime, copied from the official image so the app, bridge and engine
+# all share one container and one data volume.
+# /usr/bin matters: Ollama resolves its runners relative to the binary, so it
+# looks in /usr/lib/ollama only when the binary is /usr/bin/ollama.
+COPY --from=ollama-src /bin/ollama /usr/bin/ollama
+COPY --from=ollama-trim /usr/lib/ollama /usr/lib/ollama
+
+# Sources. app/ is a source-only snapshot of the working PowerAgent; the Copilot
+# bridge is the copy under app/bridges/copilot (the current, refresh-capable one).
+COPY app/ /app/
+
+# Linux compatibility + startup.
+COPY linux-compat.psm1 /app/linux-compat.psm1
+COPY scripts/apply-env.py /usr/local/bin/apply-env.py
+COPY scripts/vnc-up.sh scripts/vnc-watch.sh scripts/vnc-down.sh /usr/local/bin/
+COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/*.sh /usr/local/bin/entrypoint.sh \
+ && chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/apply-env.py \
+             /usr/local/bin/vnc-up.sh /usr/local/bin/vnc-watch.sh /usr/local/bin/vnc-down.sh
+
+ENV COPILOT_BROWSER_CHANNEL=bundled \
+    COPILOT_TUI=0 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright \
+    PA_OLLAMA_IN_CONTAINER=1 \
+    PA_OLLAMA_HOST=http://127.0.0.1:11434 \
+    OLLAMA_MODELS=/data/ollama/models \
+    PA_UI_PORT=7795 \
+    PA_BIND_ADDRESS=0.0.0.0 \
+    PA_COPILOT_PORT=8100
+
+EXPOSE 7795 6080
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

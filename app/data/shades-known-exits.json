@@ -1,0 +1,97 @@
+[
+  {
+    "room": "Mad Kings Room",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-22T09:08:39"
+  },
+  {
+    "room": "Drawbridge",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-26T00:24:53"
+  },
+  {
+    "room": "Wood by moat",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-26T00:25:15"
+  },
+  {
+    "room": "Large Square Room",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-28T20:47:18"
+  },
+  {
+    "room": "Rat Shrine",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d,n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-28T21:42:35"
+  },
+  {
+    "room": "Moats Bank",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-29T09:16:19"
+  },
+  {
+    "room": "North of the Drawbridge",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-29T10:11:04"
+  },
+  {
+    "room": "An operator is Crucified here",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-29T10:12:52"
+  },
+  {
+    "room": "Winding Path",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-29T10:22:04"
+  },
+  {
+    "room": "Food Store",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-29T10:36:56"
+  },
+  {
+    "room": "South of the Drawbridge",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-29T11:36:47"
+  },
+  {
+    "room": "Narrow Trail",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-29T11:36:57"
+  },
+  {
+    "room": "Natural Cavern",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-29T20:01:08"
+  },
+  {
+    "room": "Lost in Darkness",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-29T20:11:41"
+  },
+  {
+    "room": "Entrance Tunnel",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-29T20:11:47"
+  },
+  {
+    "room": "Tunnel Mouth",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-29T20:11:57"
+  },
+  {
+    "room": "Cavern Entrance",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-29T20:12:03"
+  },
+  {
+    "room": "kitchen",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-29T20:24:09"
+  },
+  {
+    "room": "Castle Courtyard",
+    "dirs": "n,s,e,w,ne,nw,se,sw,i,o,u,d",
+    "at": "2026-11-29T20:24:15"
+  }
+]

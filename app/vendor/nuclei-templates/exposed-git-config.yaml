@@ -1,0 +1,20 @@
+id: exposed-git-config
+info:
+  name: Exposed .git config
+  author: poweragent
+  severity: high
+  description: The .git directory is readable, exposing source history and sometimes tokens.
+  tags: exposure,git
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/.git/config"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "repositoryformatversion"

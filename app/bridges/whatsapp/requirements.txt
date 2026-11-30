@@ -1,0 +1,12 @@
+fastapi>=0.110
+uvicorn>=0.29
+segno>=1.6
+pillow>=10.0
+# The multi-device protocol itself (whatsmeow, compiled into a wheel). No Node and
+# no browser: this speaks the same protocol the phone does.
+neonize>=0.12
+# Voice-note transcription, on this machine. Optional at run time: without it the bridge
+# still downloads and plays voice notes, it just cannot put words to them. PyAV (a
+# dependency) decodes OGG/Opus, so no external ffmpeg is needed to *read* a note; sending
+# one still needs ffprobe for its duration.
+faster-whisper>=1.2

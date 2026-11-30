@@ -1,0 +1,29 @@
+{
+  "name": "invest-lab",
+  "label": "Invest Lab",
+  "description": "Market history and risk analysis beside the trading module: returns, annualised volatility, maximum drawdown and correlation for shares, indices and crypto. Read-only - it never places an order. Fetches from Stooq (CSV) and CoinGecko (JSON), so it needs no key and no library.",
+  "version": "1.0",
+  "enabledByDefault": true,
+  "runtime": "python",
+  "entry": "app.py",
+  "health": "/api/health",
+  "pane": true,
+  "tabGroup": "apps",
+  "symbol": "apps",
+  "category": "Tools",
+  "routes": false,
+  "tools": true,
+  "help": {
+    "steps": [
+      ["Ask about a symbol", "The agent has market_history (closing prices) and market_risk (return, volatility, drawdown, correlation) - named market_* on purpose, because invest_* belongs to the trading module and invest_risk already existed there. Ask it 'how risky is aapl.us over 180 days' or 'correlate ^ftse and bitcoin'. Symbols are the data source's: aapl.us, msft.us, ^ftse, ^spx on Stooq, bitcoin on CoinGecko - a T212 ticker like LLOYl_EQ is not one of these."],
+      ["Read it", "GET /api/modules/invest-lab/risk?symbols=aapl.us,msft.us&days=180 is the same answer as JSON. GET /api/modules/invest-lab/holdings lists the trading module's account snapshots, read-only."]
+    ],
+    "fixes": [
+      ["no price table for X", "Stooq does not know that symbol. Try the exchange suffix (.us, .uk, .de) or the index form (^ftse, ^spx), or use CoinGecko's id for crypto (bitcoin, ethereum)."],
+      ["the numbers look stale", "Prices are cached for twelve hours in jobs\\invest-lab-prices.json. Delete that file, or wait - the cache exists so a chatty run cannot hammer a free service."],
+      ["correlation says not enough shared dates", "The two symbols do not trade on the same days (a share and a cryptocurrency, for example), so their returns cannot be lined up. Compare two shares or two indices."]
+    ],
+    "shortcuts": [],
+    "slash": []
+  }
+}

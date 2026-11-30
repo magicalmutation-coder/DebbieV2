@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PowerAgent avatars — batch four</title>
+<style>
+  :root{--bg:#0b1020;--card:#131a2e;--line:#2a3654;--txt:#e9eefb;--dim:#9aa6c4;--cyan:#22d3ee}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.5 system-ui,Segoe UI,sans-serif;padding:24px}
+  h1{margin:0 0 4px;font-size:22px}
+  p{color:var(--dim);margin:0 0 20px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .card svg{width:128px;height:128px}
+  .name{font-weight:600;font-size:15px}
+  .tag{font-size:11px;color:var(--dim);text-align:center}
+  .moodbar{display:flex;gap:3px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+  .moodbar button{font:9px monospace;padding:2px 5px;border:1px solid var(--line);background:#0b1020;color:var(--dim);border-radius:4px;cursor:pointer}
+  .moodbar button.on{color:var(--cyan);border-color:var(--cyan)}
+  .moodbar button:hover{color:var(--cyan)}
+</style>
+</head>
+<body>
+<h1>New avatars — batch four</h1>
+<p>Each is a 96×96 animated SVG with six expressions. Click a mood to preview.</p>
+<div class="grid">
+
+<!-- ALCHEMIST -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .al-b{transform-box:fill-box;transform-origin:50% 100%;animation:al-bob 3s ease-in-out infinite}
+      .al-m{display:none}
+      svg[data-mood="neutral"] .al-n,svg[data-mood="happy"] .al-h,svg[data-mood="sad"] .al-s,svg[data-mood="angry"] .al-a,svg[data-mood="surprised"] .al-u,svg[data-mood="sleeping"] .al-z{display:inline}
+      .al-eye{animation:al-blink 4s infinite}
+      .al-bub{animation:al-bub 2s ease-in-out infinite}
+      @keyframes al-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.8px)}}
+      @keyframes al-blink{0%,92%,100%{opacity:1}95%{opacity:.2}}
+      @keyframes al-bub{0%,100%{opacity:.4;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
+    </style>
+    <g class="al-b">
+      <path d="M48 58 C36 58 26 66 24 94 h48 C70 66 60 58 48 58Z" fill="#4c1d95"/>
+      <path d="M40 60 L56 60 L54 70 L42 70 Z" fill="#c4b5fd" opacity=".6"/>
+      <ellipse cx="48" cy="46" rx="12" ry="13" fill="#f2ddc4"/>
+      <path d="M34 40 C34 26 40 20 48 20 C56 20 62 26 62 40 L62 42 L34 42 Z" fill="#5b21b6"/>
+      <rect x="36" y="42" width="24" height="6" rx="2" fill="#1e1b4b"/>
+      <path d="M40 45 h8 M50 45 h6" stroke="#a78bfa" stroke-width="1.4"/>
+      <g transform="translate(76,58)"><path d="M-4 0 h8 v-6 h-8 z" fill="#334155"/><path d="M-4 0 L-7 14 Q0 20 7 14 L4 0 Z" fill="#22c55e" opacity=".8"/><circle class="al-bub" cx="0" cy="8" r="1.4" fill="#bbf7d0"/><circle class="al-bub" cx="-2" cy="4" r="1" fill="#bbf7d0" style="animation-delay:.6s"/></g>
+      <g class="al-m al-n"><circle class="al-eye" cx="43" cy="45" r="1.7" fill="#1c1917"/><circle class="al-eye" cx="53" cy="45" r="1.7" fill="#1c1917"/><path d="M44 52 L52 52" stroke="#7a4a3a" stroke-width="1.3" stroke-linecap="round"/></g>
+      <g class="al-m al-h" fill="none" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round"><path d="M41 46 q2-2.4 4 0"/><path d="M51 46 q2-2.4 4 0"/><path d="M44 52 Q48 55 52 52" stroke="#7a4a3a"/></g>
+      <g class="al-m al-s"><circle cx="43" cy="46" r="1.6" fill="#1c1917"/><circle cx="53" cy="46" r="1.6" fill="#1c1917"/><path d="M44 53 Q48 50 52 53" fill="none" stroke="#7a4a3a" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="al-m al-a"><path d="M40 43 L46 45" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M56 43 L50 45" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="43" cy="46" r="1.6" fill="#1c1917"/><circle cx="53" cy="46" r="1.6" fill="#1c1917"/><path d="M44 53 Q48 51 52 53" fill="none" stroke="#7a4a3a" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="al-m al-u"><circle cx="43" cy="45" r="2.2" fill="#1c1917"/><circle cx="53" cy="45" r="2.2" fill="#1c1917"/><ellipse cx="48" cy="53" rx="2" ry="2.2" fill="#7a4a3a"/></g>
+      <g class="al-m al-z"><path d="M40 45 Q43 47 46 45" fill="none" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round"/><path d="M50 45 Q53 47 56 45" fill="none" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="48" cy="53" rx="2" ry="1.2" fill="#7a4a3a"/></g>
+    </g>
+  </svg>
+  <div class="name">Alchemist</div><div class="tag">goggles, bubbling flask</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- NECROMANCER -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .nc-b{transform-box:fill-box;transform-origin:50% 100%;animation:nc-bob 3.4s ease-in-out infinite}
+      .nc-m{display:none}
+      svg[data-mood="neutral"] .nc-n,svg[data-mood="happy"] .nc-h,svg[data-mood="sad"] .nc-s,svg[data-mood="angry"] .nc-a,svg[data-mood="surprised"] .nc-u,svg[data-mood="sleeping"] .nc-z{display:inline}
+      .nc-eye{animation:nc-blink 4.6s infinite}
+      .nc-orb{animation:nc-pulse 2s ease-in-out infinite}
+      @keyframes nc-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.4px)}}
+      @keyframes nc-blink{0%,94%,100%{opacity:1}97%{opacity:.2}}
+      @keyframes nc-pulse{0%,100%{opacity:.5}50%{opacity:1}}
+    </style>
+    <g class="nc-b">
+      <path d="M48 58 C36 58 26 66 24 94 h48 C70 66 60 58 48 58Z" fill="#1a0f2e"/>
+      <path d="M32 56 C32 34 40 22 48 22 C56 22 64 34 64 56 L58 48 L48 44 L38 48 Z" fill="#0b0f16"/>
+      <ellipse cx="48" cy="46" rx="10" ry="11" fill="#cfc4e0"/>
+      <g class="nc-m nc-n"><circle class="nc-eye" cx="44" cy="46" r="1.6" fill="#a855f7"/><circle class="nc-eye" cx="52" cy="46" r="1.6" fill="#a855f7"/><path d="M45 51 L51 51" stroke="#6b21a8" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="nc-m nc-h" fill="none" stroke="#a855f7" stroke-width="1.5" stroke-linecap="round"><path d="M42 47 q2-2.2 4 0"/><path d="M50 47 q2-2.2 4 0"/><path d="M45 51 Q48 53 51 51" stroke="#6b21a8"/></g>
+      <g class="nc-m nc-s"><circle cx="44" cy="47" r="1.5" fill="#7c3aed"/><circle cx="52" cy="47" r="1.5" fill="#7c3aed"/><path d="M45 52 Q48 49 51 52" fill="none" stroke="#6b21a8" stroke-width="1.1" stroke-linecap="round"/></g>
+      <g class="nc-m nc-a"><path d="M41 44 L46 46" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M55 44 L50 46" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="44" cy="47" r="1.5" fill="#ef4444"/><circle cx="52" cy="47" r="1.5" fill="#ef4444"/><path d="M45 52 Q48 50 51 52" fill="none" stroke="#6b21a8" stroke-width="1.1" stroke-linecap="round"/></g>
+      <g class="nc-m nc-u"><circle cx="44" cy="46" r="2" fill="#fbbf24"/><circle cx="52" cy="46" r="2" fill="#fbbf24"/><ellipse cx="48" cy="52" rx="1.8" ry="2" fill="#6b21a8"/></g>
+      <g class="nc-m nc-z"><path d="M41 46 h6" stroke="#a855f7" stroke-width="1.6" stroke-linecap="round"/><path d="M51 46 h6" stroke="#a855f7" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="48" cy="52" rx="1.8" ry="1.1" fill="#6b21a8"/></g>
+      <g transform="translate(76,50)"><rect x="-1.4" y="-24" width="2.8" height="42" fill="#3f3f46"/><circle cx="0" cy="-26" r="4" fill="#c4b5fd"/><circle class="nc-orb" cx="0" cy="-26" r="6" fill="#a855f7" opacity=".4"/></g>
+    </g>
+  </svg>
+  <div class="name">Necromancer</div><div class="tag">skull staff, green glow</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- DRUID -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .dr-b{transform-box:fill-box;transform-origin:50% 100%;animation:dr-bob 3.4s ease-in-out infinite}
+      .dr-m{display:none}
+      svg[data-mood="neutral"] .dr-n,svg[data-mood="happy"] .dr-h,svg[data-mood="sad"] .dr-s,svg[data-mood="angry"] .dr-a,svg[data-mood="surprised"] .dr-u,svg[data-mood="sleeping"] .dr-z{display:inline}
+      .dr-eye{animation:dr-blink 4.4s infinite}
+      @keyframes dr-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.6px)}}
+      @keyframes dr-blink{0%,92%,100%{opacity:1}95%{opacity:.2}}
+    </style>
+    <g class="dr-b">
+      <path d="M48 58 C36 58 26 66 24 94 h48 C70 66 60 58 48 58Z" fill="#3f6212"/>
+      <path d="M30 66 L48 58 L66 66" fill="none" stroke="#4d7c0f" stroke-width="2"/>
+      <ellipse cx="48" cy="46" rx="12" ry="13" fill="#e7b98d"/>
+      <path d="M36 38 Q48 26 60 38 Q58 30 48 28 Q38 30 36 38Z" fill="#365314"/>
+      <path d="M38 30 Q34 16 30 18 Q36 22 40 30" fill="#a3a3a3"/>
+      <path d="M58 30 Q62 16 66 18 Q60 22 56 30" fill="#a3a3a3"/>
+      <g class="dr-m dr-n"><circle class="dr-eye" cx="43" cy="46" r="1.7" fill="#1c1917"/><circle class="dr-eye" cx="53" cy="46" r="1.7" fill="#1c1917"/><path d="M44 52 Q48 54 52 52" fill="none" stroke="#365314" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="dr-m dr-h" fill="none" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round"><path d="M41 47 q2-2.4 4 0"/><path d="M51 47 q2-2.4 4 0"/><path d="M44 52 Q48 55 52 52" stroke="#365314"/></g>
+      <g class="dr-m dr-s"><circle cx="43" cy="47" r="1.6" fill="#1c1917"/><circle cx="53" cy="47" r="1.6" fill="#1c1917"/><path d="M44 53 Q48 50 52 53" fill="none" stroke="#365314" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="dr-m dr-a"><path d="M40 44 L46 46" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M56 44 L50 46" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="43" cy="47" r="1.6" fill="#1c1917"/><circle cx="53" cy="47" r="1.6" fill="#1c1917"/><path d="M44 53 Q48 51 52 53" fill="none" stroke="#365314" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="dr-m dr-u"><circle cx="43" cy="46" r="2.2" fill="#1c1917"/><circle cx="53" cy="46" r="2.2" fill="#1c1917"/><ellipse cx="48" cy="53" rx="2" ry="2.2" fill="#365314"/></g>
+      <g class="dr-m dr-z"><path d="M40 46 Q43 48 46 46" fill="none" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round"/><path d="M50 46 Q53 48 56 46" fill="none" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="48" cy="53" rx="2" ry="1.2" fill="#365314"/></g>
+      <g transform="translate(76,50)"><rect x="-1.4" y="-28" width="2.8" height="46" rx="1.4" fill="#78350f"/><path d="M0 -30 Q8 -24 0 -18 Q-8 -24 0 -30 Z" fill="#65a30d"/></g>
+    </g>
+  </svg>
+  <div class="name">Druid</div><div class="tag">antlers, leaf staff</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- RANGER -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .rg-b{transform-box:fill-box;transform-origin:50% 100%;animation:rg-bob 3s ease-in-out infinite}
+      .rg-m{display:none}
+      svg[data-mood="neutral"] .rg-n,svg[data-mood="happy"] .rg-h,svg[data-mood="sad"] .rg-s,svg[data-mood="angry"] .rg-a,svg[data-mood="surprised"] .rg-u,svg[data-mood="sleeping"] .rg-z{display:inline}
+      .rg-eye{animation:rg-blink 4.2s infinite}
+      @keyframes rg-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.7px)}}
+      @keyframes rg-blink{0%,92%,100%{opacity:1}95%{opacity:.2}}
+    </style>
+    <g class="rg-b">
+      <path d="M48 58 C36 58 26 66 24 94 h48 C70 66 60 58 48 58Z" fill="#166534"/>
+      <path d="M34 52 C34 30 40 20 48 20 C56 20 62 30 62 52 L56 44 L48 40 L40 44 Z" fill="#14532d"/>
+      <ellipse cx="48" cy="46" rx="11" ry="12" fill="#e7b98d"/>
+      <g class="rg-m rg-n"><circle class="rg-eye" cx="43" cy="46" r="1.7" fill="#1c1917"/><circle class="rg-eye" cx="53" cy="46" r="1.7" fill="#1c1917"/><path d="M44 51 L52 51" stroke="#5b3a29" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="rg-m rg-h" fill="none" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round"><path d="M41 47 q2-2.4 4 0"/><path d="M51 47 q2-2.4 4 0"/><path d="M44 51 Q48 54 52 51" stroke="#5b3a29"/></g>
+      <g class="rg-m rg-s"><circle cx="43" cy="47" r="1.6" fill="#1c1917"/><circle cx="53" cy="47" r="1.6" fill="#1c1917"/><path d="M44 52 Q48 49 52 52" fill="none" stroke="#5b3a29" stroke-width="1.1" stroke-linecap="round"/></g>
+      <g class="rg-m rg-a"><path d="M40 44 L46 46" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M56 44 L50 46" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="43" cy="47" r="1.6" fill="#1c1917"/><circle cx="53" cy="47" r="1.6" fill="#1c1917"/><path d="M44 52 Q48 50 52 52" fill="none" stroke="#5b3a29" stroke-width="1.1" stroke-linecap="round"/></g>
+      <g class="rg-m rg-u"><circle cx="43" cy="46" r="2.1" fill="#1c1917"/><circle cx="53" cy="46" r="2.1" fill="#1c1917"/><ellipse cx="48" cy="52" rx="1.9" ry="2.1" fill="#5b3a29"/></g>
+      <g class="rg-m rg-z"><path d="M40 46 Q43 48 46 46" fill="none" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round"/><path d="M50 46 Q53 48 56 46" fill="none" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="48" cy="52" rx="1.9" ry="1.1" fill="#5b3a29"/></g>
+      <g transform="translate(78,54)"><path d="M0 0 L-16 -12 M0 0 L-16 12" stroke="#8b5a2b" stroke-width="2" fill="none"/><path d="M-16 -12 Q-22 0 -16 12" stroke="#8b5a2b" stroke-width="1.5" fill="none"/></g>
+    </g>
+  </svg>
+  <div class="name">Ranger</div><div class="tag">hood, longbow</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- GHOST -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .gh-b{transform-box:fill-box;transform-origin:50% 50%;animation:gh-float 3.4s ease-in-out infinite}
+      .gh-m{display:none}
+      svg[data-mood="neutral"] .gh-n,svg[data-mood="happy"] .gh-h,svg[data-mood="sad"] .gh-s,svg[data-mood="angry"] .gh-a,svg[data-mood="surprised"] .gh-u,svg[data-mood="sleeping"] .gh-z{display:inline}
+      .gh-eye{animation:gh-blink 5s infinite}
+      @keyframes gh-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+      @keyframes gh-blink{0%,94%,100%{opacity:1}97%{opacity:.2}}
+    </style>
+    <g class="gh-b">
+      <path d="M26 74 C26 46 34 30 48 30 C62 30 70 46 70 74 L64 66 L58 74 L52 66 L48 74 L44 66 L38 74 L32 66 Z" fill="#e2e8f0" opacity=".9"/>
+      <ellipse cx="48" cy="46" rx="12" ry="12" fill="#f8fafc" opacity=".6"/>
+      <g class="gh-m gh-n"><ellipse class="gh-eye" cx="43" cy="46" rx="2" ry="3" fill="#334155"/><ellipse class="gh-eye" cx="53" cy="46" rx="2" ry="3" fill="#334155"/><ellipse cx="48" cy="54" rx="2" ry="1.6" fill="#334155"/></g>
+      <g class="gh-m gh-h"><path d="M41 47 q2-2.6 4 0" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round"/><path d="M51 47 q2-2.6 4 0" fill="none" stroke="#334155" stroke-width="1.8" stroke-linecap="round"/><path d="M44 53 q4 3 8 0" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round"/></g>
+      <g class="gh-m gh-s"><ellipse cx="43" cy="47" rx="1.8" ry="2.6" fill="#334155"/><ellipse cx="53" cy="47" rx="1.8" ry="2.6" fill="#334155"/><path d="M45 55 q4-3 8 0" fill="none" stroke="#334155" stroke-width="1.4" stroke-linecap="round"/></g>
+      <g class="gh-m gh-a"><path d="M40 44 L46 47" stroke="#334155" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M56 44 L50 47" stroke="#334155" stroke-width="1.6" stroke-linecap="round" fill="none"/><ellipse cx="43" cy="47" rx="1.8" ry="2.6" fill="#334155"/><ellipse cx="53" cy="47" rx="1.8" ry="2.6" fill="#334155"/><path d="M45 55 q4-3 8 0" fill="none" stroke="#334155" stroke-width="1.4" stroke-linecap="round"/></g>
+      <g class="gh-m gh-u"><ellipse cx="43" cy="46" rx="2.6" ry="3.6" fill="#334155"/><ellipse cx="53" cy="46" rx="2.6" ry="3.6" fill="#334155"/><ellipse cx="48" cy="54" rx="2.4" ry="2.6" fill="#334155"/></g>
+      <g class="gh-m gh-z"><path d="M41 46 h5" stroke="#334155" stroke-width="1.8" stroke-linecap="round"/><path d="M50 46 h5" stroke="#334155" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="48" cy="54" rx="2" ry="1.2" fill="#334155"/></g>
+    </g>
+  </svg>
+  <div class="name">Ghost</div><div class="tag">floating, wispy</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- MUMMY -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .mu-b{transform-box:fill-box;transform-origin:50% 100%;animation:mu-bob 3.6s ease-in-out infinite}
+      .mu-m{display:none}
+      svg[data-mood="neutral"] .mu-n,svg[data-mood="happy"] .mu-h,svg[data-mood="sad"] .mu-s,svg[data-mood="angry"] .mu-a,svg[data-mood="surprised"] .mu-u,svg[data-mood="sleeping"] .mu-z{display:inline}
+      .mu-eye{animation:mu-glow 2.4s ease-in-out infinite}
+      @keyframes mu-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.2px)}}
+      @keyframes mu-glow{0%,100%{opacity:.6}50%{opacity:1}}
+    </style>
+    <g class="mu-b">
+      <path d="M48 58 C36 58 26 66 24 94 h48 C70 66 60 58 48 58Z" fill="#d6c7a1"/>
+      <path d="M28 70 Q48 60 68 70 M30 80 Q48 72 66 80" fill="none" stroke="#b8a87e" stroke-width="2"/>
+      <ellipse cx="48" cy="46" rx="13" ry="14" fill="#e8dcc0"/>
+      <path d="M34 40 Q48 34 62 40 M34 48 Q48 42 62 48 M36 56 Q48 50 60 56" fill="none" stroke="#b8a87e" stroke-width="2"/>
+      <g class="mu-m mu-n"><circle class="mu-eye" cx="43" cy="45" r="1.8" fill="#22d3ee"/><circle class="mu-eye" cx="53" cy="45" r="1.8" fill="#22d3ee"/><path d="M45 53 h6" stroke="#8a7a55" stroke-width="1.4" stroke-linecap="round"/></g>
+      <g class="mu-m mu-h"><path d="M41 46 q2-2.4 4 0" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round"/><path d="M51 46 q2-2.4 4 0" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round"/><path d="M45 53 q3 2 6 0" fill="none" stroke="#8a7a55" stroke-width="1.3" stroke-linecap="round"/></g>
+      <g class="mu-m mu-s"><circle cx="43" cy="46" r="1.6" fill="#60a5fa"/><circle cx="53" cy="46" r="1.6" fill="#60a5fa"/><path d="M45 54 q3-2 6 0" fill="none" stroke="#8a7a55" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="mu-m mu-a"><path d="M40 43 L46 45" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M56 43 L50 45" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="43" cy="46" r="1.6" fill="#ef4444"/><circle cx="53" cy="46" r="1.6" fill="#ef4444"/><path d="M45 54 q3-2 6 0" fill="none" stroke="#8a7a55" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="mu-m mu-u"><circle cx="43" cy="45" r="2.2" fill="#fbbf24"/><circle cx="53" cy="45" r="2.2" fill="#fbbf24"/><ellipse cx="48" cy="54" rx="2" ry="2.2" fill="#8a7a55"/></g>
+      <g class="mu-m mu-z"><path d="M41 45 h6" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round"/><path d="M51 45 h6" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="48" cy="54" rx="2" ry="1.2" fill="#8a7a55"/></g>
+    </g>
+  </svg>
+  <div class="name">Mummy</div><div class="tag">bandages, glowing eyes</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- WEREWOLF -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .ww-b{transform-box:fill-box;transform-origin:50% 100%;animation:ww-bob 2.8s ease-in-out infinite}
+      .ww-m{display:none}
+      svg[data-mood="neutral"] .ww-n,svg[data-mood="happy"] .ww-h,svg[data-mood="sad"] .ww-s,svg[data-mood="angry"] .ww-a,svg[data-mood="surprised"] .ww-u,svg[data-mood="sleeping"] .ww-z{display:inline}
+      .ww-eye{animation:ww-blink 4s infinite}
+      @keyframes ww-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.6px)}}
+      @keyframes ww-blink{0%,90%,100%{opacity:1}94%{opacity:.2}}
+    </style>
+    <g class="ww-b">
+      <path d="M48 58 C36 58 26 66 24 94 h48 C70 66 60 58 48 58Z" fill="#57534e"/>
+      <path d="M34 62 L48 58 L62 62" fill="none" stroke="#44403c" stroke-width="2"/>
+      <ellipse cx="48" cy="46" rx="14" ry="13" fill="#78716c"/>
+      <path d="M36 34 L32 24 L42 32 Z" fill="#57534e"/><path d="M60 34 L64 24 L54 32 Z" fill="#57534e"/>
+      <ellipse cx="48" cy="52" rx="7" ry="5" fill="#a8a29e"/>
+      <ellipse cx="48" cy="50" rx="2.6" ry="2" fill="#1c1917"/>
+      <g class="ww-m ww-n"><ellipse class="ww-eye" cx="42" cy="44" rx="2" ry="2.4" fill="#fbbf24"/><ellipse class="ww-eye" cx="54" cy="44" rx="2" ry="2.4" fill="#fbbf24"/><path d="M44 56 Q48 58 52 56" fill="none" stroke="#292524" stroke-width="1.3" stroke-linecap="round"/></g>
+      <g class="ww-m ww-h"><path d="M39 45 q2-2.6 4 0" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/><path d="M53 45 q2-2.6 4 0" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/><path d="M44 56 q4 3 8 0" fill="none" stroke="#292524" stroke-width="1.4" stroke-linecap="round"/></g>
+      <g class="ww-m ww-s"><ellipse cx="42" cy="45" rx="1.8" ry="2.2" fill="#60a5fa"/><ellipse cx="54" cy="45" rx="1.8" ry="2.2" fill="#60a5fa"/><path d="M45 57 q3-2 6 0" fill="none" stroke="#292524" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="ww-m ww-a"><path d="M38 41 L45 44" stroke="#ef4444" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M58 41 L51 44" stroke="#ef4444" stroke-width="1.8" stroke-linecap="round" fill="none"/><ellipse cx="42" cy="45" rx="1.8" ry="2.2" fill="#ef4444"/><ellipse cx="54" cy="45" rx="1.8" ry="2.2" fill="#ef4444"/><path d="M45 57 q3-2 6 0" fill="none" stroke="#292524" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="ww-m ww-u"><ellipse cx="42" cy="44" rx="2.6" ry="3.2" fill="#fbbf24"/><ellipse cx="54" cy="44" rx="2.6" ry="3.2" fill="#fbbf24"/><ellipse cx="48" cy="56" rx="2.2" ry="2.4" fill="#292524"/></g>
+      <g class="ww-m ww-z"><path d="M39 44 h6" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/><path d="M51 44 h6" stroke="#fbbf24" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="48" cy="56" rx="2" ry="1.2" fill="#292524"/></g>
+    </g>
+  </svg>
+  <div class="name">Werewolf</div><div class="tag">ears, snout, amber eyes</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- VAMPIRE -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .vp-b{transform-box:fill-box;transform-origin:50% 100%;animation:vp-bob 3.4s ease-in-out infinite}
+      .vp-m{display:none}
+      svg[data-mood="neutral"] .vp-n,svg[data-mood="happy"] .vp-h,svg[data-mood="sad"] .vp-s,svg[data-mood="angry"] .vp-a,svg[data-mood="surprised"] .vp-u,svg[data-mood="sleeping"] .vp-z{display:inline}
+      .vp-eye{animation:vp-blink 5s infinite}
+      @keyframes vp-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.3px)}}
+      @keyframes vp-blink{0%,94%,100%{opacity:1}97%{opacity:.2}}
+    </style>
+    <g class="vp-b">
+      <path d="M48 58 C36 58 26 66 24 94 h48 C70 66 60 58 48 58Z" fill="#111827"/>
+      <path d="M26 62 L34 56 L34 90 L26 92 Z M70 62 L62 56 L62 90 L70 92 Z" fill="#0b0f16"/>
+      <path d="M40 60 L48 66 L56 60" fill="#7f1d1d"/>
+      <ellipse cx="48" cy="46" rx="12" ry="13" fill="#f1e6d8"/>
+      <path d="M34 38 Q40 26 48 26 Q56 26 62 38 Q56 32 48 32 Q40 32 34 38Z" fill="#111827"/>
+      <g class="vp-m vp-n"><circle class="vp-eye" cx="43" cy="46" r="1.7" fill="#dc2626"/><circle class="vp-eye" cx="53" cy="46" r="1.7" fill="#dc2626"/><path d="M44 52 L52 52" stroke="#7f1d1d" stroke-width="1.3" stroke-linecap="round"/><path d="M46 52 L46 55 M50 52 L50 55" stroke="#fff" stroke-width="1"/></g>
+      <g class="vp-m vp-h" fill="none" stroke="#dc2626" stroke-width="1.6" stroke-linecap="round"><path d="M41 47 q2-2.4 4 0"/><path d="M51 47 q2-2.4 4 0"/><path d="M44 52 Q48 55 52 52" stroke="#7f1d1d"/></g>
+      <g class="vp-m vp-s"><circle cx="43" cy="47" r="1.6" fill="#dc2626"/><circle cx="53" cy="47" r="1.6" fill="#dc2626"/><path d="M44 53 Q48 50 52 53" fill="none" stroke="#7f1d1d" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="vp-m vp-a"><path d="M40 44 L46 46" stroke="#dc2626" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M56 44 L50 46" stroke="#dc2626" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="43" cy="47" r="1.6" fill="#dc2626"/><circle cx="53" cy="47" r="1.6" fill="#dc2626"/><path d="M44 53 Q48 51 52 53" fill="none" stroke="#7f1d1d" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="vp-m vp-u"><circle cx="43" cy="46" r="2.2" fill="#dc2626"/><circle cx="53" cy="46" r="2.2" fill="#dc2626"/><ellipse cx="48" cy="53" rx="2" ry="2.2" fill="#7f1d1d"/></g>
+      <g class="vp-m vp-z"><path d="M41 46 h5" stroke="#dc2626" stroke-width="1.6" stroke-linecap="round"/><path d="M50 46 h5" stroke="#dc2626" stroke-width="1.6" stroke-linecap="round"/><ellipse cx="48" cy="53" rx="2" ry="1.2" fill="#7f1d1d"/></g>
+    </g>
+  </svg>
+  <div class="name">Vampire</div><div class="tag">cape, red eyes, fangs</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- TROLL -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .tr-b{transform-box:fill-box;transform-origin:50% 100%;animation:tr-bob 3.8s ease-in-out infinite}
+      .tr-m{display:none}
+      svg[data-mood="neutral"] .tr-n,svg[data-mood="happy"] .tr-h,svg[data-mood="sad"] .tr-s,svg[data-mood="angry"] .tr-a,svg[data-mood="surprised"] .tr-u,svg[data-mood="sleeping"] .tr-z{display:inline}
+      .tr-eye{animation:tr-blink 5s infinite}
+      @keyframes tr-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.2px)}}
+      @keyframes tr-blink{0%,95%,100%{opacity:1}98%{opacity:.2}}
+    </style>
+    <g class="tr-b">
+      <path d="M48 58 C32 58 20 66 18 94 h60 C78 66 64 58 48 58Z" fill="#4d7c0f"/>
+      <ellipse cx="48" cy="42" rx="18" ry="17" fill="#65a30d"/>
+      <path d="M30 34 L26 24 L36 30 Z" fill="#4d7c0f"/><path d="M66 34 L70 24 L60 30 Z" fill="#4d7c0f"/>
+      <path d="M42 54 L46 60 L50 60 L54 54" fill="none" stroke="#365314" stroke-width="2" stroke-linecap="round"/>
+      <path d="M40 58 L40 64 M56 58 L56 64" stroke="#f5f5f4" stroke-width="2.4" stroke-linecap="round"/>
+      <g class="tr-m tr-n"><ellipse class="tr-eye" cx="41" cy="42" rx="2.4" ry="2.8" fill="#1c1917"/><ellipse class="tr-eye" cx="55" cy="42" rx="2.4" ry="2.8" fill="#1c1917"/><path d="M43 52 Q48 54 53 52" fill="none" stroke="#1c1917" stroke-width="1.4" stroke-linecap="round"/></g>
+      <g class="tr-m tr-h"><path d="M38 43 q2-2.6 4 0" fill="none" stroke="#1c1917" stroke-width="1.8" stroke-linecap="round"/><path d="M54 43 q2-2.6 4 0" fill="none" stroke="#1c1917" stroke-width="1.8" stroke-linecap="round"/><path d="M43 52 q5 4 10 0" fill="none" stroke="#1c1917" stroke-width="1.6" stroke-linecap="round"/></g>
+      <g class="tr-m tr-s"><ellipse cx="41" cy="43" rx="2.2" ry="2.6" fill="#1c1917"/><ellipse cx="55" cy="43" rx="2.2" ry="2.6" fill="#1c1917"/><path d="M44 53 q4-3 8 0" fill="none" stroke="#1c1917" stroke-width="1.3" stroke-linecap="round"/></g>
+      <g class="tr-m tr-a"><path d="M37 39 L44 43" stroke="#1c1917" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M59 39 L52 43" stroke="#1c1917" stroke-width="1.8" stroke-linecap="round" fill="none"/><ellipse cx="41" cy="43" rx="2.2" ry="2.6" fill="#1c1917"/><ellipse cx="55" cy="43" rx="2.2" ry="2.6" fill="#1c1917"/><path d="M44 53 q4-3 8 0" fill="none" stroke="#1c1917" stroke-width="1.3" stroke-linecap="round"/></g>
+      <g class="tr-m tr-u"><ellipse cx="41" cy="42" rx="3" ry="3.6" fill="#1c1917"/><ellipse cx="55" cy="42" rx="3" ry="3.6" fill="#1c1917"/><ellipse cx="48" cy="53" rx="2.6" ry="2.8" fill="#1c1917"/></g>
+      <g class="tr-m tr-z"><path d="M38 42 h6" stroke="#1c1917" stroke-width="1.8" stroke-linecap="round"/><path d="M52 42 h6" stroke="#1c1917" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="48" cy="53" rx="2.2" ry="1.4" fill="#1c1917"/></g>
+      <g transform="translate(78,58) rotate(20)"><rect x="-2" y="-18" width="4" height="26" fill="#78350f"/><rect x="-6" y="-24" width="12" height="8" rx="2" fill="#57534e"/></g>
+    </g>
+  </svg>
+  <div class="name">Troll</div><div class="tag">tusks, club</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- OGRE -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .og-b{transform-box:fill-box;transform-origin:50% 100%;animation:og-bob 3.9s ease-in-out infinite}
+      .og-m{display:none}
+      svg[data-mood="neutral"] .og-n,svg[data-mood="happy"] .og-h,svg[data-mood="sad"] .og-s,svg[data-mood="angry"] .og-a,svg[data-mood="surprised"] .og-u,svg[data-mood="sleeping"] .og-z{display:inline}
+      .og-eye{animation:og-blink 5.2s infinite}
+      @keyframes og-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}
+      @keyframes og-blink{0%,95%,100%{opacity:1}98%{opacity:.2}}
+    </style>
+    <g class="og-b">
+      <path d="M48 56 C30 56 18 64 16 94 h64 C78 64 66 56 48 56Z" fill="#9a3412"/>
+      <ellipse cx="48" cy="40" rx="19" ry="18" fill="#c2410c"/>
+      <path d="M30 32 Q26 22 32 24 M66 32 Q70 22 64 24" fill="none" stroke="#7c2d12" stroke-width="2"/>
+      <path d="M40 54 L44 60 L52 60 L56 54" fill="#7c2d12"/>
+      <g class="og-m og-n"><circle class="og-eye" cx="40" cy="40" r="2.2" fill="#1c1917"/><circle class="og-eye" cx="56" cy="40" r="2.2" fill="#1c1917"/><path d="M43 50 Q48 52 53 50" fill="none" stroke="#7c2d12" stroke-width="1.4" stroke-linecap="round"/></g>
+      <g class="og-m og-h"><path d="M37 41 q2-2.4 4 0" fill="none" stroke="#1c1917" stroke-width="1.8" stroke-linecap="round"/><path d="M55 41 q2-2.4 4 0" fill="none" stroke="#1c1917" stroke-width="1.8" stroke-linecap="round"/><path d="M43 50 q5 3 10 0" fill="none" stroke="#7c2d12" stroke-width="1.5" stroke-linecap="round"/></g>
+      <g class="og-m og-s"><circle cx="40" cy="41" r="2" fill="#1c1917"/><circle cx="56" cy="41" r="2" fill="#1c1917"/><path d="M44 51 q4-2 8 0" fill="none" stroke="#7c2d12" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="og-m og-a"><path d="M37 37 L44 40" stroke="#1c1917" stroke-width="1.8" stroke-linecap="round" fill="none"/><path d="M59 37 L52 40" stroke="#1c1917" stroke-width="1.8" stroke-linecap="round" fill="none"/><circle cx="40" cy="41" r="2" fill="#1c1917"/><circle cx="56" cy="41" r="2" fill="#1c1917"/><path d="M44 51 q4-2 8 0" fill="none" stroke="#7c2d12" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="og-m og-u"><circle cx="40" cy="40" r="2.8" fill="#1c1917"/><circle cx="56" cy="40" r="2.8" fill="#1c1917"/><ellipse cx="48" cy="51" rx="2.4" ry="2.6" fill="#7c2d12"/></g>
+      <g class="og-m og-z"><path d="M37 40 h6" stroke="#1c1917" stroke-width="1.8" stroke-linecap="round"/><path d="M53 40 h6" stroke="#1c1917" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="48" cy="51" rx="2.2" ry="1.3" fill="#7c2d12"/></g>
+      <g transform="translate(80,60) rotate(22)"><rect x="-2.4" y="-18" width="4.8" height="24" fill="#78350f"/><path d="M-8 -18 Q0 -28 8 -18 L8 -12 L-8 -12 Z" fill="#57534e"/></g>
+    </g>
+  </svg>
+  <div class="name">Ogre</div><div class="tag">big, club</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- PHOENIX -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .px-b{transform-box:fill-box;transform-origin:50% 100%;animation:px-bob 2.6s ease-in-out infinite}
+      .px-m{display:none}
+      svg[data-mood="neutral"] .px-n,svg[data-mood="happy"] .px-h,svg[data-mood="sad"] .px-s,svg[data-mood="angry"] .px-a,svg[data-mood="surprised"] .px-u,svg[data-mood="sleeping"] .px-z{display:inline}
+      .px-eye{animation:px-blink 3.6s infinite}
+      .px-flame{animation:px-flame 1.2s ease-in-out infinite}
+      @keyframes px-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2.4px)}}
+      @keyframes px-blink{0%,90%,100%{opacity:1}94%{opacity:.2}}
+      @keyframes px-flame{0%,100%{opacity:.7;transform:scale(1)}50%{opacity:1;transform:scale(1.06)}}
+    </style>
+    <g class="px-b">
+      <g class="px-flame" style="transform-origin:48px 70px"><path d="M48 94 Q34 80 40 66 Q46 76 52 62 Q58 76 62 66 Q66 82 48 94 Z" fill="#f59e0b"/></g>
+      <path d="M48 62 C38 52 26 44 18 30 C30 34 38 40 44 48 C40 38 42 28 48 22 C52 32 54 42 52 50 C58 42 66 36 78 32 C70 46 58 54 48 62Z" fill="#dc2626"/>
+      <path d="M48 60 C42 52 34 46 28 38 C36 41 42 45 46 50 C44 44 45 38 48 34 C51 40 52 46 50 52 C54 47 58 43 66 40 C60 48 54 54 48 60Z" fill="#f97316"/>
+      <ellipse cx="48" cy="48" rx="6" ry="6" fill="#fbbf24"/>
+      <g class="px-m px-n"><circle class="px-eye" cx="46" cy="47" r="1.4" fill="#7c2d12"/><circle class="px-eye" cx="50" cy="47" r="1.4" fill="#7c2d12"/><path d="M46 51 Q48 52 50 51" fill="none" stroke="#7c2d12" stroke-width="1" stroke-linecap="round"/></g>
+      <g class="px-m px-h"><path d="M45 47 q1.5-1.8 3 0" fill="none" stroke="#7c2d12" stroke-width="1.2" stroke-linecap="round"/><path d="M48 47 q1.5-1.8 3 0" fill="none" stroke="#7c2d12" stroke-width="1.2" stroke-linecap="round"/><ellipse cx="48" cy="51" rx="1.4" ry="1" fill="#7c2d12"/></g>
+      <g class="px-m px-s"><circle cx="46" cy="48" r="1.2" fill="#7c2d12"/><circle cx="50" cy="48" r="1.2" fill="#7c2d12"/><path d="M46 52 Q48 50 50 52" fill="none" stroke="#7c2d12" stroke-width="1" stroke-linecap="round"/></g>
+      <g class="px-m px-a"><path d="M44 45 L47 47" stroke="#7c2d12" stroke-width="1.2" stroke-linecap="round" fill="none"/><path d="M52 45 L49 47" stroke="#7c2d12" stroke-width="1.2" stroke-linecap="round" fill="none"/><circle cx="46" cy="48" r="1.2" fill="#7c2d12"/><circle cx="50" cy="48" r="1.2" fill="#7c2d12"/></g>
+      <g class="px-m px-u"><circle cx="46" cy="47" r="1.8" fill="#7c2d12"/><circle cx="50" cy="47" r="1.8" fill="#7c2d12"/><ellipse cx="48" cy="52" rx="1.6" ry="1.6" fill="#7c2d12"/></g>
+      <g class="px-m px-z"><path d="M45 48 h3" stroke="#7c2d12" stroke-width="1.2" stroke-linecap="round"/><path d="M49 48 h3" stroke="#7c2d12" stroke-width="1.2" stroke-linecap="round"/></g>
+    </g>
+  </svg>
+  <div class="name">Phoenix</div><div class="tag">fire wings, ember</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- GRIFFIN -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .gf-b{transform-box:fill-box;transform-origin:50% 100%;animation:gf-bob 2.8s ease-in-out infinite}
+      .gf-m{display:none}
+      svg[data-mood="neutral"] .gf-n,svg[data-mood="happy"] .gf-h,svg[data-mood="sad"] .gf-s,svg[data-mood="angry"] .gf-a,svg[data-mood="surprised"] .gf-u,svg[data-mood="sleeping"] .gf-z{display:inline}
+      .gf-eye{animation:gf-blink 4s infinite}
+      @keyframes gf-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+      @keyframes gf-blink{0%,92%,100%{opacity:1}96%{opacity:.2}}
+    </style>
+    <g class="gf-b">
+      <path d="M48 62 C38 62 30 70 28 94 h40 C66 70 58 62 48 62Z" fill="#b45309"/>
+      <path d="M28 60 C20 44 22 30 30 26 C34 38 34 48 38 58 Z" fill="#a16207"/>
+      <path d="M68 60 C76 44 74 30 66 26 C62 38 62 48 58 58 Z" fill="#a16207"/>
+      <ellipse cx="48" cy="48" rx="13" ry="13" fill="#fef3c7"/>
+      <path d="M40 36 L44 30 L48 36" fill="#fbbf24"/>
+      <path d="M48 54 L56 56 L48 58 Z" fill="#f59e0b"/>
+      <g class="gf-m gf-n"><circle class="gf-eye" cx="43" cy="46" r="1.8" fill="#b45309"/><circle class="gf-eye" cx="53" cy="46" r="1.8" fill="#b45309"/><path d="M46 52 L50 52" stroke="#92400e" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="gf-m gf-h"><path d="M41 47 q2-2.4 4 0" fill="none" stroke="#92400e" stroke-width="1.6" stroke-linecap="round"/><path d="M51 47 q2-2.4 4 0" fill="none" stroke="#92400e" stroke-width="1.6" stroke-linecap="round"/><path d="M46 52 q2 2 4 0" fill="none" stroke="#92400e" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="gf-m gf-s"><circle cx="43" cy="47" r="1.6" fill="#b45309"/><circle cx="53" cy="47" r="1.6" fill="#b45309"/><path d="M46 53 q2-1.6 4 0" fill="none" stroke="#92400e" stroke-width="1.1" stroke-linecap="round"/></g>
+      <g class="gf-m gf-a"><path d="M40 44 L46 46" stroke="#b45309" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M56 44 L50 46" stroke="#b45309" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="43" cy="47" r="1.6" fill="#b45309"/><circle cx="53" cy="47" r="1.6" fill="#b45309"/></g>
+      <g class="gf-m gf-u"><circle cx="43" cy="46" r="2.3" fill="#b45309"/><circle cx="53" cy="46" r="2.3" fill="#b45309"/><ellipse cx="49" cy="53" rx="1.8" ry="2" fill="#92400e"/></g>
+      <g class="gf-m gf-z"><path d="M41 46 h5" stroke="#b45309" stroke-width="1.6" stroke-linecap="round"/><path d="M50 46 h5" stroke="#b45309" stroke-width="1.6" stroke-linecap="round"/></g>
+    </g>
+  </svg>
+  <div class="name">Griffin</div><div class="tag">eagle head, wings, beak</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- MAINFRAME -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .mf-b{transform-box:fill-box;transform-origin:50% 100%;animation:mf-bob 4s ease-in-out infinite}
+      .mf-m{display:none}
+      svg[data-mood="neutral"] .mf-n,svg[data-mood="happy"] .mf-h,svg[data-mood="sad"] .mf-s,svg[data-mood="angry"] .mf-a,svg[data-mood="surprised"] .mf-u,svg[data-mood="sleeping"] .mf-z{display:inline}
+      .mf-led{animation:mf-blink 1.2s steps(1) infinite}
+      @keyframes mf-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}
+      @keyframes mf-blink{0%,49%{opacity:1}50%,100%{opacity:.3}}
+    </style>
+    <g class="mf-b">
+      <rect x="18" y="18" width="60" height="72" rx="4" fill="#334155" stroke="#1e293b" stroke-width="2"/>
+      <rect x="24" y="24" width="48" height="10" rx="1" fill="#0f172a"/>
+      <circle class="mf-led" cx="28" cy="29" r="1.6" fill="#22d3ee"/><circle cx="34" cy="29" r="1.6" fill="#22c55e"/><circle cx="40" cy="29" r="1.6" fill="#fbbf24"/>
+      <rect x="24" y="40" width="48" height="26" rx="2" fill="#0f172a"/>
+      <rect x="24" y="70" width="48" height="6" rx="1" fill="#1e293b"/>
+      <circle cx="30" cy="73" r="1.2" fill="#22d3ee"/><circle cx="38" cy="73" r="1.2" fill="#22d3ee"/>
+      <g class="mf-m mf-n"><rect x="32" y="48" width="8" height="4" rx="1" fill="#22d3ee"/><rect x="46" y="48" width="8" height="4" rx="1" fill="#22d3ee"/><rect x="40" y="58" width="6" height="2" fill="#334155"/></g>
+      <g class="mf-m mf-h"><path d="M32 51 L36 47 L40 51" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round"/><path d="M46 51 L50 47 L54 51" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round"/><path d="M38 59 q4 3 8 0" fill="none" stroke="#334155" stroke-width="1.6" stroke-linecap="round"/></g>
+      <g class="mf-m mf-s"><rect x="32" y="49" width="8" height="3" fill="#60a5fa"/><rect x="46" y="49" width="8" height="3" fill="#60a5fa"/><path d="M40 59 q4-2 6 0" fill="none" stroke="#334155" stroke-width="1.4" stroke-linecap="round"/></g>
+      <g class="mf-m mf-a"><path d="M31 47 L39 50" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M55 47 L47 50" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round" fill="none"/><rect x="32" y="50" width="8" height="3" fill="#ef4444"/><rect x="46" y="50" width="8" height="3" fill="#ef4444"/></g>
+      <g class="mf-m mf-u"><rect x="32" y="47" width="9" height="6" rx="1" fill="#fbbf24"/><rect x="45" y="47" width="9" height="6" rx="1" fill="#fbbf24"/><rect x="38" y="59" width="10" height="3" fill="#334155"/></g>
+      <g class="mf-m mf-z"><rect x="32" y="49" width="8" height="2" fill="#22d3ee"/><rect x="46" y="49" width="8" height="2" fill="#22d3ee"/><rect x="40" y="59" width="6" height="2" fill="#334155"/></g>
+    </g>
+  </svg>
+  <div class="name">Mainframe</div><div class="tag">cabinet, blinking LEDs</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- PROBE -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .pb-b{transform-box:fill-box;transform-origin:50% 50%;animation:pb-float 2.6s ease-in-out infinite}
+      .pb-m{display:none}
+      svg[data-mood="neutral"] .pb-n,svg[data-mood="happy"] .pb-h,svg[data-mood="sad"] .pb-s,svg[data-mood="angry"] .pb-a,svg[data-mood="surprised"] .pb-u,svg[data-mood="sleeping"] .pb-z{display:inline}
+      .pb-eye{animation:pb-blink 3.4s infinite}
+      @keyframes pb-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+      @keyframes pb-blink{0%,90%,100%{opacity:1}94%{opacity:.2}}
+    </style>
+    <g class="pb-b">
+      <path d="M48 30 C30 30 22 44 24 58 C26 70 36 74 48 74 C60 74 70 70 72 58 C74 44 66 30 48 30Z" fill="#94a3b8" stroke="#475569" stroke-width="1.5"/>
+      <path d="M30 40 L18 34 M66 40 L78 34" stroke="#475569" stroke-width="2"/>
+      <circle cx="18" cy="33" r="2.4" fill="#22d3ee"/><circle cx="78" cy="33" r="2.4" fill="#22d3ee"/>
+      <circle cx="48" cy="52" r="12" fill="#0f172a"/>
+      <g class="pb-m pb-n"><circle class="pb-eye" cx="48" cy="52" r="5" fill="#22d3ee"/><circle cx="48" cy="52" r="2" fill="#0f172a"/><path d="M42 64 h12" stroke="#475569" stroke-width="1.4" stroke-linecap="round"/></g>
+      <g class="pb-m pb-h"><path d="M43 54 q5 5 10-1" fill="none" stroke="#34d399" stroke-width="2" stroke-linecap="round"/><circle cx="48" cy="48" r="2" fill="#34d399"/></g>
+      <g class="pb-m pb-s"><circle cx="48" cy="53" r="4.4" fill="#60a5fa"/><path d="M43 57 q5-4 10 0" fill="none" stroke="#0f172a" stroke-width="1.8" stroke-linecap="round"/></g>
+      <g class="pb-m pb-a"><circle cx="48" cy="52" r="5" fill="#ef4444"/><circle cx="48" cy="52" r="2" fill="#0f172a"/><path d="M41 44 L48 48 L55 44" fill="none" stroke="#ef4444" stroke-width="1.8" stroke-linecap="round"/></g>
+      <g class="pb-m pb-u"><circle cx="48" cy="52" r="6.4" fill="#fbbf24"/><circle cx="48" cy="52" r="2.6" fill="#0f172a"/></g>
+      <g class="pb-m pb-z"><path d="M42 52 h12" stroke="#22d3ee" stroke-width="2" stroke-linecap="round"/><path d="M44 57 h8" stroke="#22d3ee" stroke-width="1.4" stroke-linecap="round" opacity=".5"/></g>
+    </g>
+  </svg>
+  <div class="name">Probe</div><div class="tag">floating sensor pod</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- NANOBOT -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .nb-b{transform-box:fill-box;transform-origin:50% 50%;animation:nb-float 2.2s ease-in-out infinite}
+      .nb-m{display:none}
+      svg[data-mood="neutral"] .nb-n,svg[data-mood="happy"] .nb-h,svg[data-mood="sad"] .nb-s,svg[data-mood="angry"] .nb-a,svg[data-mood="surprised"] .nb-u,svg[data-mood="sleeping"] .nb-z{display:inline}
+      .nb-eye{animation:nb-blink 3s infinite}
+      .nb-orbit{transform-box:fill-box;transform-origin:50% 50%;animation:nb-spin 4s linear infinite}
+      @keyframes nb-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+      @keyframes nb-blink{0%,88%,100%{opacity:1}93%{opacity:.2}}
+      @keyframes nb-spin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+    </style>
+    <g class="nb-b">
+      <circle class="nb-orbit" cx="48" cy="48" r="28" fill="none" stroke="#22d3ee" stroke-width="1.2" stroke-dasharray="3 6" opacity=".55"/>
+      <circle cx="48" cy="48" r="18" fill="#1f2937" stroke="#334155" stroke-width="1.5"/>
+      <circle cx="48" cy="48" r="12" fill="#0f172a"/>
+      <g class="nb-m nb-n"><circle class="nb-eye" cx="44" cy="47" r="2.4" fill="#22d3ee"/><circle class="nb-eye" cx="52" cy="47" r="2.4" fill="#22d3ee"/><path d="M45 53 h6" stroke="#334155" stroke-width="1.4" stroke-linecap="round"/></g>
+      <g class="nb-m nb-h"><path d="M42 48 q2-2.4 4 0" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round"/><path d="M50 48 q2-2.4 4 0" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round"/><path d="M45 53 q3 2 6 0" fill="none" stroke="#334155" stroke-width="1.3" stroke-linecap="round"/></g>
+      <g class="nb-m nb-s"><circle cx="44" cy="48" r="2" fill="#60a5fa"/><circle cx="52" cy="48" r="2" fill="#60a5fa"/><path d="M45 54 q3-2 6 0" fill="none" stroke="#334155" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="nb-m nb-a"><path d="M41 45 L46 47" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M55 45 L50 47" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="44" cy="48" r="2" fill="#ef4444"/><circle cx="52" cy="48" r="2" fill="#ef4444"/></g>
+      <g class="nb-m nb-u"><circle cx="44" cy="47" r="3" fill="#fbbf24"/><circle cx="52" cy="47" r="3" fill="#fbbf24"/><ellipse cx="48" cy="54" rx="2.2" ry="2.4" fill="#334155"/></g>
+      <g class="nb-m nb-z"><path d="M42 48 h4" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round"/><path d="M50 48 h4" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round"/><path d="M45 54 h6" stroke="#334155" stroke-width="1.3" stroke-linecap="round"/></g>
+      <circle cx="22" cy="30" r="2" fill="#22d3ee" opacity=".7"/><circle cx="74" cy="64" r="1.6" fill="#22d3ee" opacity=".6"/><circle cx="68" cy="26" r="1.4" fill="#22d3ee" opacity=".6"/>
+    </g>
+  </svg>
+  <div class="name">Nanobot</div><div class="tag">tiny orb, orbit</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- SERVICE BOT -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .sv-b{transform-box:fill-box;transform-origin:50% 100%;animation:sv-bob 2.8s ease-in-out infinite}
+      .sv-m{display:none}
+      svg[data-mood="neutral"] .sv-n,svg[data-mood="happy"] .sv-h,svg[data-mood="sad"] .sv-s,svg[data-mood="angry"] .sv-a,svg[data-mood="surprised"] .sv-u,svg[data-mood="sleeping"] .sv-z{display:inline}
+      .sv-eye{animation:sv-blink 3.6s infinite}
+      @keyframes sv-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.4px)}}
+      @keyframes sv-blink{0%,90%,100%{opacity:1}94%{opacity:.2}}
+    </style>
+    <g class="sv-b">
+      <rect x="26" y="56" width="44" height="30" rx="6" fill="#64748b"/>
+      <rect x="26" y="78" width="44" height="8" rx="4" fill="#1e293b"/>
+      <circle cx="36" cy="82" r="3" fill="#0b0f16"/><circle cx="60" cy="82" r="3" fill="#0b0f16"/>
+      <rect x="30" y="60" width="36" height="6" rx="2" fill="#334155"/>
+      <rect x="32" y="26" width="32" height="28" rx="7" fill="#94a3b8" stroke="#475569" stroke-width="1.5"/>
+      <rect x="38" y="36" width="20" height="8" rx="2" fill="#0f172a"/>
+      <path d="M48 26 L48 18" stroke="#475569" stroke-width="2"/><circle cx="48" cy="16" r="2.2" fill="#22d3ee"/>
+      <rect x="24" y="62" width="6" height="18" rx="2" fill="#64748b"/>
+      <rect x="66" y="62" width="6" height="18" rx="2" fill="#64748b"/>
+      <g transform="translate(72,58)"><rect x="0" y="0" width="16" height="4" rx="1" fill="#94a3b8"/><circle cx="4" cy="-2" r="2.6" fill="#e2e8f0"/><circle cx="11" cy="-1" r="2" fill="#fbbf24"/></g>
+      <g class="sv-m sv-n"><circle class="sv-eye" cx="43" cy="40" r="1.8" fill="#22d3ee"/><circle class="sv-eye" cx="53" cy="40" r="1.8" fill="#22d3ee"/><rect x="44" y="50" width="8" height="2" fill="#334155"/></g>
+      <g class="sv-m sv-h"><path d="M41 41 q2-2.4 4 0" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round"/><path d="M51 41 q2-2.4 4 0" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-linecap="round"/><path d="M44 50 q4 3 8 0" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round"/></g>
+      <g class="sv-m sv-s"><circle cx="43" cy="41" r="1.6" fill="#60a5fa"/><circle cx="53" cy="41" r="1.6" fill="#60a5fa"/><path d="M45 51 q3-2 6 0" fill="none" stroke="#334155" stroke-width="1.3" stroke-linecap="round"/></g>
+      <g class="sv-m sv-a"><path d="M40 38 L46 40" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M56 38 L50 40" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round" fill="none"/><circle cx="43" cy="41" r="1.6" fill="#ef4444"/><circle cx="53" cy="41" r="1.6" fill="#ef4444"/></g>
+      <g class="sv-m sv-u"><circle cx="43" cy="40" r="2.4" fill="#fbbf24"/><circle cx="53" cy="40" r="2.4" fill="#fbbf24"/><ellipse cx="48" cy="51" rx="2" ry="2.2" fill="#334155"/></g>
+      <g class="sv-m sv-z"><path d="M41 40 h4" stroke="#22d3ee" stroke-width="1.8" stroke-linecap="round"/><path d="M51 40 h4" stroke="#22d3ee" stroke-width="1.8" stroke-linecap="round"/><rect x="44" y="51" width="8" height="2" fill="#334155"/></g>
+    </g>
+  </svg>
+  <div class="name">Service Bot</div><div class="tag">tray, wheels</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+<!-- CARGO BOT -->
+<div class="card">
+  <svg viewBox="0 0 96 96" data-mood="neutral">
+    <style>
+      .cg-b{transform-box:fill-box;transform-origin:50% 100%;animation:cg-bob 3.2s ease-in-out infinite}
+      .cg-m{display:none}
+      svg[data-mood="neutral"] .cg-n,svg[data-mood="happy"] .cg-h,svg[data-mood="sad"] .cg-s,svg[data-mood="angry"] .cg-a,svg[data-mood="surprised"] .cg-u,svg[data-mood="sleeping"] .cg-z{display:inline}
+      .cg-eye{animation:cg-blink 3.8s infinite}
+      @keyframes cg-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.2px)}}
+      @keyframes cg-blink{0%,91%,100%{opacity:1}95%{opacity:.2}}
+    </style>
+    <g class="cg-b">
+      <rect x="22" y="58" width="52" height="28" rx="5" fill="#78716c"/>
+      <rect x="22" y="78" width="52" height="8" rx="4" fill="#292524"/>
+      <circle cx="34" cy="82" r="3.4" fill="#0b0f16"/><circle cx="62" cy="82" r="3.4" fill="#0b0f16"/>
+      <rect x="28" y="26" width="40" height="28" rx="6" fill="#a8a29e" stroke="#57534e" stroke-width="1.5"/>
+      <rect x="34" y="36" width="28" height="8" rx="2" fill="#0f172a"/>
+      <path d="M32 30 L26 24 M64 30 L70 24" stroke="#57534e" stroke-width="2"/>
+      <g transform="translate(74,52)"><rect x="0" y="0" width="18" height="14" rx="2" fill="#b45309"/><path d="M0 4 h18 M6 0 v14" stroke="#78350f" stroke-width="1.4"/></g>
+      <g class="cg-m cg-n"><rect class="cg-eye" x="39" y="38" width="7" height="4" rx="1" fill="#fbbf24"/><rect class="cg-eye" x="50" y="38" width="7" height="4" rx="1" fill="#fbbf24"/><rect x="44" y="48" width="8" height="2" fill="#57534e"/></g>
+      <g class="cg-m cg-h"><path d="M39 41 L42 37 L45 41" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-linecap="round"/><path d="M51 41 L54 37 L57 41" fill="none" stroke="#fbbf24" stroke-width="1.6" stroke-linecap="round"/><path d="M44 48 q4 3 8 0" fill="none" stroke="#57534e" stroke-width="1.4" stroke-linecap="round"/></g>
+      <g class="cg-m cg-s"><rect x="39" y="39" width="7" height="3" fill="#60a5fa"/><rect x="50" y="39" width="7" height="3" fill="#60a5fa"/><path d="M45 49 q3-2 6 0" fill="none" stroke="#57534e" stroke-width="1.2" stroke-linecap="round"/></g>
+      <g class="cg-m cg-a"><path d="M38 37 L45 40" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round" fill="none"/><path d="M58 37 L51 40" stroke="#ef4444" stroke-width="1.6" stroke-linecap="round" fill="none"/><rect x="39" y="40" width="7" height="3" fill="#ef4444"/><rect x="50" y="40" width="7" height="3" fill="#ef4444"/></g>
+      <g class="cg-m cg-u"><rect x="39" y="38" width="8" height="6" rx="1" fill="#fbbf24"/><rect x="49" y="38" width="8" height="6" rx="1" fill="#fbbf24"/><ellipse cx="48" cy="49" rx="2.2" ry="2.4" fill="#57534e"/></g>
+      <g class="cg-m cg-z"><rect x="39" y="39" width="7" height="2" fill="#fbbf24"/><rect x="50" y="39" width="7" height="2" fill="#fbbf24"/><rect x="44" y="49" width="8" height="2" fill="#57534e"/></g>
+    </g>
+  </svg>
+  <div class="name">Cargo Bot</div><div class="tag">crate, hauling</div>
+  <div class="moodbar" data-moods="neutral,happy,sad,angry,surprised,sleeping"></div>
+</div>
+
+</div>
+<script>
+document.querySelectorAll('.card').forEach(card=>{
+  const svg = card.querySelector('svg');
+  if(!svg) return;
+  const bar = card.querySelector('.moodbar');
+  if(!bar) return;
+  const moods = (bar.dataset.moods||'neutral').split(',');
+  moods.forEach(m=>{
+    const b = document.createElement('button');
+    b.textContent = m;
+    if(m===svg.getAttribute('data-mood')) b.classList.add('on');
+    b.onclick = ()=>{
+      svg.setAttribute('data-mood', m);
+      bar.querySelectorAll('button').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on');
+    };
+    bar.appendChild(b);
+  });
+});
+</script>
+</body>
+</html>

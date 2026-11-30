@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subscriptions - PowerAgent</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<script src="/assets/embed.js"></script>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font:13px/1.5 var(--sans)}
+  body{padding:12px 14px 26px}
+  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+  h1{font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0}
+  .bar{margin-left:auto;display:flex;gap:8px;align-items:center}
+  #status{font-size:11.5px;color:var(--dim2);min-height:16px}
+  #status.ok{color:var(--green)} #status.bad{color:#fca5a5}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:0 0 12px}
+  .card h2{font:600 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim2);margin:0 0 8px}
+  .hint{font-size:11.5px;color:var(--dim2);margin:4px 0 8px}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{text-align:left;font:600 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim2);padding:4px 6px;border-bottom:1px solid var(--line)}
+  td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+  td.acts{text-align:right;white-space:nowrap}
+  .lbl{font-weight:600}
+  .id{font:11px var(--mono);color:var(--dim2)}
+  select,input,textarea{background:#0b1020;border:1px solid var(--line);border-radius:7px;color:var(--txt);font:12.5px var(--sans);padding:5px 7px;outline:none}
+  input{width:100%} textarea{width:100%;min-height:52px;resize:vertical}
+  select:focus,input:focus,textarea:focus{border-color:var(--cyan)}
+  button{font:600 12px var(--sans);padding:5px 11px;border-radius:8px;border:1px solid var(--line);background:#131a2e;color:var(--txt);cursor:pointer;white-space:nowrap}
+  button:hover{border-color:var(--cyan);color:var(--cyan)}
+  button.primary{border-color:rgba(34,211,238,.5);color:#a5f3fc;background:rgba(34,211,238,.1)}
+  button.mini{font-size:11px;padding:2px 8px}
+  button.danger{color:#fca5a5;border-color:rgba(252,165,165,.35)}
+  .row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:8px 0 0}
+  .row > .f{flex:1 1 180px;min-width:0}
+  label{display:block;font-size:10.5px;color:var(--dim2);text-transform:uppercase;letter-spacing:.07em;margin:0 0 3px}
+  .cat{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+  .cat .item{border:1px solid var(--line);border-radius:10px;padding:9px 10px;background:rgba(0,0,0,.18)}
+  .cat .item b{display:block;margin:0 0 2px}
+  .cat .item .hint{margin:2px 0 6px}
+  .empty{color:var(--dim2);font-size:12px;padding:6px 0}
+  .pill{font:10.5px var(--mono);padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--dim2)}
+  .pill.y{color:#86efac;border-color:rgba(134,239,172,.4)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Subscriptions</h1>
+  <div class="bar"><span id="status"></span></div>
+</header>
+
+<div class="card">
+  <h2>Where it goes</h2>
+  <div id="target" class="hint">loading...</div>
+  <div class="row">
+    <button id="testWa" class="mini">test whatsapp</button>
+    <button id="testEmail" class="mini">test email</button>
+    <span class="hint" style="margin:0">A test sends a real message, so a broken channel is found now rather than at the first send.</span>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Ready-made</h2>
+  <div class="hint">Press subscribe and the routine exists immediately. You can change the channel or the timing under "Yours" afterwards.</div>
+  <div id="catalogue" class="cat"><div class="empty">loading...</div></div>
+</div>
+
+<div class="card">
+  <h2>Yours</h2>
+  <table>
+    <thead><tr><th>What</th><th>Channel</th><th>Every</th><th>On</th><th></th></tr></thead>
+    <tbody id="rows"><tr><td colspan="5" class="empty">nothing yet</td></tr></tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>Add your own</h2>
+  <div class="hint">The prompt is what the agent is asked to produce each time; it can use any tool it has. Write it as an instruction to a person: "summarise today's mail that needs a reply, three lines".</div>
+  <div class="row">
+    <div class="f"><label for="fId">id</label><input id="fId" placeholder="mail-summary"></div>
+    <div class="f"><label for="fLabel">name</label><input id="fLabel" placeholder="Mail worth a reply"></div>
+    <div class="f" style="flex:0 0 140px"><label for="fChannel">channel</label>
+      <select id="fChannel"><option value="whatsapp">whatsapp</option><option value="email">email</option><option value="both">both</option><option value="ticker">ticker (header)</option></select></div>
+    <div class="f" style="flex:0 0 120px"><label for="fEvery">every (min)</label><input id="fEvery" value="1440" inputmode="numeric"></div>
+  </div>
+  <div class="row">
+    <div class="f"><label for="fPrompt">prompt</label><textarea id="fPrompt" placeholder="Summarise the mail that needs a reply today, three lines, no preamble."></textarea></div>
+  </div>
+  <div class="row"><button id="addBtn" class="primary">subscribe</button></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function say(t, ok) { const s = $("status"); s.textContent = t || ""; s.className = ok === undefined ? "" : (ok ? "ok" : "bad"); }
+
+async function getJson(url, opts) {
+  const r = await fetch(url, opts);
+  const t = await r.text();
+  let j = null;
+  try { j = t ? JSON.parse(t) : null; } catch (e) { throw new Error(t.slice(0, 160) || ("HTTP " + r.status)); }
+  if (!r.ok || (j && j.ok === false)) throw new Error((j && j.error) || ("HTTP " + r.status));
+  return j;
+}
+const post = (url, body) => getJson(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+
+function paint(state) {
+  const t = state.target || {};
+  $("target").innerHTML = "Everything goes to <b>" + esc(t.name || "the primary user") + "</b>: " +
+    (t.email ? esc(t.email) : "<i>no email in the profile</i>") + " / " +
+    (t.whatsapp ? esc(t.whatsapp) : "<i>no WhatsApp number in the profile</i>") +
+    ". Fill those in under Settings &gt; Me and security.";
+
+  const subs = (state.subscriptions || []).filter(Boolean);
+  $("rows").innerHTML = subs.length ? subs.map(s => {
+    const ch = ["whatsapp", "email", "both", "ticker"].map(c => '<option value="' + c + '"' + (c === s.channel ? " selected" : "") + ">" + c + "</option>").join("");
+    return "<tr><td><span class='lbl'>" + esc(s.label) + "</span><br><span class='id'>" + esc(s.id) + "</span></td>" +
+      "<td><select data-ch='" + esc(s.id) + "'>" + ch + "</select></td>" +
+      "<td><input data-every='" + esc(s.id) + "' value='" + s.every_minutes + "' style='width:70px' inputmode='numeric'> min</td>" +
+      "<td><input type='checkbox' data-on='" + esc(s.id) + "'" + (s.enabled ? " checked" : "") + "></td>" +
+      "<td class='acts'><button class='mini danger' data-del='" + esc(s.id) + "'>remove</button></td></tr>";
+  }).join("") : "<tr><td colspan='5' class='empty'>nothing yet - pick one above</td></tr>";
+
+  const cat = (state.catalogue || []).filter(Boolean);
+  const have = new Set(subs.map(s => s.id));
+  $("catalogue").innerHTML = cat.map(c => {
+    const on = have.has(c.id);
+    return "<div class='item'><b>" + esc(c.label) + "</b><span class='pill'>" + esc(c.channel) + "</span>" +
+      (on ? " <span class='pill y'>subscribed</span>" : "") +
+      "<div class='hint'>" + esc(c.prompt).slice(0, 140) + "...</div>" +
+      "<button class='mini" + (on ? "" : " primary") + "' data-cat='" + esc(c.id) + "'" + (on ? " disabled" : "") + ">" + (on ? "already on" : "subscribe") + "</button></div>";
+  }).join("") || "<div class='empty'>no catalogue</div>";
+}
+
+async function load() {
+  try {
+    const st = await getJson("/api/modules/subscriptions/state");
+    paint(st);
+    say("", true);
+  } catch (e) { say(String(e.message || e), false); }
+}
+
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("button");
+  if (!b) return;
+  try {
+    if (b.id === "testWa" || b.id === "testEmail") {
+      say("sending...");
+      const r = await post("/api/modules/subscriptions/test", { channel: b.id === "testWa" ? "whatsapp" : "email" });
+      say(r.result || "sent", !!(r.result || "").match(/sent/));
+      return;
+    }
+    if (b.dataset.cat) {
+      const st = await getJson("/api/modules/subscriptions/state");
+      const c = (st.catalogue || []).find(x => x && x.id === b.dataset.cat);
+      if (!c) return;
+      say("subscribing...");
+      await post("/api/modules/subscriptions/save", c);
+      await load();
+      say("subscribed to " + c.label, true);
+      return;
+    }
+    if (b.dataset.del) {
+      say("removing...");
+      await post("/api/modules/subscriptions/remove", { id: b.dataset.del });
+      await load();
+      say("removed", true);
+      return;
+    }
+    if (b.id === "addBtn") {
+      const id = ($("fId").value || "").trim().toLowerCase();
+      const prompt = ($("fPrompt").value || "").trim();
+      if (!id || !prompt) { say("an id and a prompt are needed", false); return; }
+      say("saving...");
+      await post("/api/modules/subscriptions/save", {
+        id, label: ($("fLabel").value || id).trim(), prompt,
+        channel: $("fChannel").value, every_minutes: parseInt($("fEvery").value || "1440", 10) || 1440, enabled: true
+      });
+      $("fId").value = ""; $("fLabel").value = ""; $("fPrompt").value = "";
+      await load();
+      say("subscribed", true);
+    }
+  } catch (e) { say(String(e.message || e), false); }
+});
+
+document.addEventListener("change", async ev => {
+  const el = ev.target;
+  try {
+    if (el.dataset.on) {
+      const st = await getJson("/api/modules/subscriptions/state");
+      const s = (st.subscriptions || []).find(x => x && x.id === el.dataset.on);
+      if (!s) return;
+      await post("/api/modules/subscriptions/save", Object.assign({}, s, { enabled: !!el.checked }));
+      say(s.id + (el.checked ? " on" : " off"), true);
+      return;
+    }
+    if (el.dataset.ch || el.dataset.every) {
+      const id = el.dataset.ch || el.dataset.every;
+      const st = await getJson("/api/modules/subscriptions/state");
+      const s = (st.subscriptions || []).find(x => x && x.id === id);
+      if (!s) return;
+      const next = Object.assign({}, s);
+      if (el.dataset.ch) { next.channel = el.value; } else { next.every_minutes = parseInt(el.value || "1440", 10) || 1440; }
+      await post("/api/modules/subscriptions/save", next);
+      say(id + " updated", true);
+    }
+  } catch (e) { say(String(e.message || e), false); }
+});
+
+load();
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Two tumbling dice in a swirl">
+  <rect width="512" height="512" rx="24" fill="#6b3f8f"/>
+  <path d="M96 256c0-88 72-160 160-160s160 72 160 160-72 160-160 160" fill="none" stroke="#8d5cb8" stroke-width="26" stroke-linecap="round"/>
+  <path d="M416 256c0 60-50 108-112 108" fill="none" stroke="#a97ccf" stroke-width="16" stroke-linecap="round"/>
+  <g transform="rotate(-16 210 250)">
+    <rect x="140" y="180" width="140" height="140" rx="28" fill="#fdfbf4" stroke="#2a1b36" stroke-width="8"/>
+    <g fill="#2a1b36">
+      <circle cx="180" cy="220" r="12"/><circle cx="210" cy="250" r="12"/><circle cx="240" cy="280" r="12"/>
+    </g>
+  </g>
+  <g transform="rotate(18 330 316)">
+    <rect x="270" y="256" width="130" height="130" rx="26" fill="#ffd44d" stroke="#2a1b36" stroke-width="8"/>
+    <g fill="#2a1b36">
+      <circle cx="300" cy="286" r="10"/><circle cx="368" cy="286" r="10"/>
+      <circle cx="334" cy="322" r="10"/>
+      <circle cx="300" cy="356" r="10"/><circle cx="368" cy="356" r="10"/>
+    </g>
+  </g>
+  <g fill="#f3e6ff">
+    <path d="M120 120l6 16 16 6-16 6-6 16-6-16-16-6 16-6z"/>
+    <circle cx="410" cy="120" r="7"/>
+    <circle cx="96" cy="360" r="6"/>
+  </g>
+</svg>

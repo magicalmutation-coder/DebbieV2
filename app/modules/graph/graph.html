@@ -1,0 +1,1760 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mail, calendar and files</title>
+<style>
+:root{
+  --bg:#070d14; --panel:#0b1420; --panel2:#0e1826; --line:rgba(120,180,220,.16);
+  --line2:rgba(120,180,220,.09); --txt:#e6f1fb; --dim:#8fa8bf; --dim2:#63788c;
+  --cyan:#22d3ee; --accent:#a5f3fc; --warn:#fbbf24; --bad:#f87171; --ok:#34d399;
+  --mono:ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--panel2);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:rgba(34,211,238,.45);background:rgba(34,211,238,.08)}
+button.primary{background:rgba(34,211,238,.16);border-color:rgba(34,211,238,.45);color:var(--accent)}
+button.ghost{background:transparent}
+input,select,textarea{background:#0a1220;border:1px solid var(--line);border-radius:8px;padding:7px 9px;outline:0;width:100%}
+input:focus,textarea:focus,select:focus{border-color:rgba(34,211,238,.55)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+
+/* ---- top bar ---- */
+.top{display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+/* The core Files tab embeds this page with ?view=files&embed=1: no second
+   dashboard header or "back" link inside the pane. */
+body.embed .top{display:none}
+body.embed .scopenote{display:none}
+.brand{font:600 12px/1 var(--mono);letter-spacing:.14em;color:var(--dim);text-transform:uppercase}
+.brand b{color:var(--txt)}
+.who{font:11px var(--mono);color:var(--dim);border:1px solid var(--line);border-radius:999px;padding:4px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:34vw}
+.seg{display:flex;gap:2px;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{border:0;background:transparent;padding:6px 12px;border-radius:7px;font:600 11.5px/1 var(--sans,system-ui);letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
+.seg button.on{background:rgba(34,211,238,.16);color:var(--accent);box-shadow:inset 0 0 0 1px rgba(34,211,238,.35)}
+.spacer{flex:1 1 auto}
+
+/* ---- three panes ---- */
+.views{flex:1 1 auto;display:flex;min-height:0}
+.rail{width:210px;flex:0 0 auto;border-right:1px solid var(--line);background:var(--panel);padding:10px;display:flex;flex-direction:column;gap:10px;overflow:auto}
+.rail .compose{width:100%;padding:9px;font-weight:600}
+.folders{display:flex;flex-direction:column;gap:2px}
+.folder{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;cursor:pointer;color:var(--dim)}
+.folder:hover{background:rgba(255,255,255,.03);color:var(--txt)}
+.folder.on{background:rgba(34,211,238,.12);color:var(--accent)}
+.folder .n{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folder .u{font:10.5px var(--mono);background:rgba(34,211,238,.18);color:var(--accent);border-radius:999px;padding:1px 6px}
+
+.listpane{width:38%;min-width:300px;max-width:560px;flex:1 1 auto;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel2)}
+.listhead{display:flex;gap:8px;align-items:center;padding:9px 10px;border-bottom:1px solid var(--line2)}
+.listhead .search{flex:1 1 auto}
+.rows{flex:1 1 auto;overflow:auto}
+.row{display:grid;grid-template-columns:14px 1fr auto;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line2);cursor:pointer}
+.row:hover{background:rgba(255,255,255,.025)}
+.row.on{background:rgba(34,211,238,.10)}
+.row .dot{width:7px;height:7px;border-radius:50%;background:transparent;margin-top:6px}
+.row.unread .dot{background:var(--cyan);box-shadow:0 0 6px var(--cyan)}
+.row .subj{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row.unread .subj{font-weight:650}
+.row .meta{font:10.5px var(--mono);color:var(--dim2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .prev{color:var(--dim);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.row .when{font:10.5px var(--mono);color:var(--dim2);text-align:right;white-space:nowrap}
+
+.readpane{flex:1 1 auto;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+.readhead{padding:12px 16px;border-bottom:1px solid var(--line)}
+.readhead h1{margin:0 0 6px;font-size:16px;font-weight:600}
+.actions{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.actions button{font-size:12px;padding:5px 9px}
+.actions select{width:auto;font-size:12px;padding:5px 7px}
+.actions .danger:hover{border-color:rgba(248,113,113,.6);color:#fecaca}
+.readmeta{display:flex;flex-wrap:wrap;gap:10px;font:11px var(--mono);color:var(--dim)}
+.readbody{flex:1 1 auto;min-height:0;background:#fff}
+.readbody iframe{width:100%;height:100%;border:0;background:#fff}
+.replybar{border-top:1px solid var(--line);padding:10px;display:flex;gap:8px;align-items:flex-end;background:var(--panel)}
+.replybar textarea{min-height:54px;max-height:160px;resize:vertical}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:100%;color:var(--dim);font-size:12px;padding:24px;text-align:center}
+
+/* ---- calendar ---- */
+.cal{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;padding:10px 12px 14px}
+.calbar{display:flex;align-items:center;gap:8px;padding-bottom:10px}
+.calbar h2{margin:0;font-size:14px;font-weight:600;min-width:200px}
+.calgrid{flex:1 1 auto;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.calhead{display:grid;grid-template-columns:56px repeat(7,1fr);position:sticky;top:0;background:var(--panel2);border-bottom:1px solid var(--line);z-index:2}
+.calhead div{padding:7px 6px;font:11px var(--mono);color:var(--dim);text-align:center;border-left:1px solid var(--line2)}
+.calhead div.today{color:var(--accent)}
+.calbody{display:grid;grid-template-columns:56px repeat(7,1fr);position:relative}
+.hours{display:flex;flex-direction:column}
+.hours div{height:48px;border-bottom:1px solid var(--line2);font:10px var(--mono);color:var(--dim2);text-align:right;padding:2px 5px}
+.daycol{position:relative;border-left:1px solid var(--line2);min-height:calc(48px * 15)}
+.daycol .slot{height:48px;border-bottom:1px solid var(--line2);cursor:pointer}
+.daycol .slot:hover{background:rgba(34,211,238,.05)}
+.ev{position:absolute;left:2px;right:2px;border-radius:6px;padding:3px 5px;font-size:10.5px;overflow:hidden;background:rgba(34,211,238,.20);border:1px solid rgba(34,211,238,.45);color:#dff9ff;cursor:pointer}
+.ev b{display:block;font-weight:600;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev span{font:9.5px var(--mono);color:#a8d8e6}
+
+/* ---- files: tree | list | preview ---- */
+.fm{flex:1 1 auto;display:grid;grid-template-columns:210px minmax(320px,1fr) 390px;min-height:0;position:relative}
+.fmtree{border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.fmtreehead{display:flex;align-items:center;gap:6px;padding:9px 10px;border-bottom:1px solid var(--line);font:10.5px var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.07em}
+.fmtreehead .quota{margin-left:auto;color:var(--dim2);font-size:9.5px;text-transform:none;letter-spacing:0}
+.fmtreescroll{flex:1 1 auto;overflow:auto;padding:5px 4px 12px}
+.tnode{display:flex;align-items:center;gap:5px;padding:4px 6px;border-radius:7px;cursor:pointer;color:var(--dim);white-space:nowrap;overflow:hidden;font-size:12px}
+.tnode:hover{background:rgba(255,255,255,.04);color:var(--txt)}
+.tnode.on{background:rgba(34,211,238,.12);color:var(--accent)}
+.tnode .tw{width:13px;flex:0 0 13px;text-align:center;color:var(--dim2);font-size:10px}
+.tnode .tico{width:15px;flex:0 0 15px;text-align:center;font-size:11px}
+.tnode .tname{overflow:hidden;text-overflow:ellipsis}
+.tnode.muted{color:var(--dim2);cursor:default}
+.fmmain{display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--bg)}
+.fmbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);background:var(--panel2)}
+.fmbar .search{flex:1 1 190px;min-width:130px}
+.fmbar select{width:auto;padding:6px 8px;font-size:11px}
+.fmbar button{padding:6px 9px;font-size:11.5px}
+.crumbs{display:flex;align-items:center;gap:2px;font:11px var(--mono);color:var(--dim);overflow:hidden;white-space:nowrap;max-width:38%}
+.crumbs button{border:0;background:transparent;padding:2px 3px;color:var(--accent);font:inherit;border-radius:4px}
+.crumbs button:hover{background:rgba(34,211,238,.1)}
+.crumbs .sep{color:var(--dim2)}
+.fmlistwrap{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
+.fmhead,.fmrow{display:grid;grid-template-columns:minmax(170px,1fr) 118px 78px 86px;gap:8px;align-items:center}
+.fmhead{padding:6px 12px;font:9.5px var(--mono);text-transform:uppercase;letter-spacing:.07em;color:var(--dim2);border-bottom:1px solid var(--line2);position:sticky;top:0;background:var(--panel2);z-index:1;cursor:pointer;user-select:none}
+.fmhead span:hover{color:var(--accent)}
+.fmhead .sorted{color:var(--accent)}
+.fmrows{flex:1 1 auto;overflow:auto}
+.fmrow{padding:7px 12px;border-bottom:1px solid var(--line2);cursor:pointer;font-size:12.5px;min-height:40px}
+.fmrow:hover{background:rgba(255,255,255,.03)}
+.fmrow.on{background:rgba(34,211,238,.10)}
+.frowname{display:flex;align-items:center;gap:8px;min-width:0}
+.ftextwrap{min-width:0;overflow:hidden}
+.ftext{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fpath{font:9.5px var(--mono);color:var(--dim2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:1px}
+.fmeta{font:10px var(--mono);color:var(--dim2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fbadge{flex:0 0 29px;width:29px;height:24px;border-radius:6px;display:grid;place-items:center;font:600 8px var(--mono);letter-spacing:.02em;background:rgba(255,255,255,.07);color:var(--dim);border:1px solid rgba(255,255,255,.06)}
+.fbadge.folder{background:rgba(251,191,36,.16);color:#fde68a;border-color:rgba(251,191,36,.22)}
+.fbadge.img{background:rgba(52,211,153,.15);color:#a7f3d0;border-color:rgba(52,211,153,.2)}
+.fbadge.pdf{background:rgba(248,113,113,.17);color:#fecaca;border-color:rgba(248,113,113,.22)}
+.fbadge.office{background:rgba(96,165,250,.17);color:#bfdbfe;border-color:rgba(96,165,250,.22)}
+.fbadge.code{background:rgba(167,139,250,.17);color:#ddd6fe;border-color:rgba(167,139,250,.22)}
+.fbadge.zip{background:rgba(251,146,60,.17);color:#fed7aa;border-color:rgba(251,146,60,.22)}
+.fbadge.media{background:rgba(244,114,182,.16);color:#fbcfe8;border-color:rgba(244,114,182,.2)}
+.fmrow.search{grid-template-columns:minmax(180px,1fr) 118px 78px 86px}
+.fmrow.search .snip{grid-column:1/5;font:11.5px/1.45 "Segoe UI",system-ui,sans-serif;color:#cfe4f5;background:rgba(255,255,255,.025);border-left:2px solid rgba(34,211,238,.45);padding:4px 8px;margin:4px 0 0 37px;border-radius:0 5px 5px 0;overflow:hidden;text-overflow:ellipsis}
+.fmrow.search mark{background:rgba(251,191,36,.35);color:#fff;border-radius:2px;padding:0 1px}
+.fmfoot{padding:5px 12px;border-top:1px solid var(--line2);font:10px var(--mono);color:var(--dim2);display:flex;gap:12px;align-items:center;min-height:26px}
+.fmfoot .more{margin-left:auto;border:0;background:transparent;color:var(--accent);cursor:pointer;font:10px var(--mono)}
+.fmpreview{border-left:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-width:0;min-height:0}
+.pvhead{padding:9px 11px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:flex-start}
+.pvhead .pvt{min-width:0;flex:1 1 auto}
+.pvhead .pvname{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pvhead .pvpath{font:9.5px var(--mono);color:var(--dim2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:2px}
+.pvhead .pvclose{display:none;padding:2px 7px;font-size:14px;line-height:1}
+.pvacts{display:flex;flex-wrap:wrap;gap:4px;padding:7px 10px;border-bottom:1px solid var(--line2);background:var(--panel2)}
+.pvacts button{font-size:10.5px;padding:4px 7px}
+.pv{flex:1 1 auto;overflow:auto;padding:10px;min-height:0}
+.pv img{max-width:100%;max-height:100%;object-fit:contain;display:block;margin:0 auto;border-radius:4px}
+.pv iframe{width:100%;height:100%;border:0;background:#fff;border-radius:4px;min-height:320px}
+.pv pre{margin:0;white-space:pre-wrap;word-break:break-word;font:11.5px/1.5 var(--mono);color:#cfe4f5}
+.pv .big{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;height:100%;min-height:180px;color:var(--dim);font-size:12px;text-align:center}
+.pv .big .fbadge{width:44px;height:36px;font-size:11px;flex:0 0 44px}
+.pvnote{display:flex;align-items:center;gap:8px;font:10.5px var(--mono);color:var(--dim);background:rgba(34,211,238,.06);border:1px solid rgba(34,211,238,.22);border-radius:6px;padding:6px 8px;margin-bottom:8px}
+.pvnote button{padding:3px 7px;font-size:10px}
+.pvmeta{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font:10px var(--mono);color:var(--dim2);padding:9px 11px;border-top:1px solid var(--line2)}
+.pvmeta b{color:var(--dim);font-weight:500}
+.fmmenu{position:fixed;z-index:60;background:var(--panel);border:1px solid rgba(34,211,238,.28);border-radius:9px;box-shadow:0 16px 44px rgba(0,0,0,.55);padding:5px;min-width:190px}
+.fmmenu button{display:block;width:100%;text-align:left;border:0;background:transparent;padding:6px 9px;border-radius:6px;font-size:12px}
+.fmmenu button:hover{background:rgba(34,211,238,.12)}
+.fmmenu button.danger{color:#fecaca}
+.fmmenu .sep{height:1px;background:var(--line2);margin:4px 2px}
+.fmpick{max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-top:6px}
+.fmpick .prow{display:flex;align-items:center;gap:8px;padding:7px 9px;cursor:pointer;border-bottom:1px solid var(--line2);font-size:12px}
+.fmpick .prow:hover{background:rgba(255,255,255,.04)}
+.fmpick .prow .pn{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fmpick .prow .go{color:var(--dim2);font:10px var(--mono)}
+.fmpick .pempty{padding:12px;color:var(--dim2);font:11px var(--mono)}
+@media(max-width:1120px){
+  .fm{grid-template-columns:190px minmax(280px,1fr)}
+  .fmpreview{display:none;position:absolute;right:0;top:0;bottom:0;width:min(430px,92vw);z-index:9;box-shadow:-18px 0 40px rgba(0,0,0,.45)}
+  .fmpreview.open{display:flex}
+  .pvhead .pvclose{display:inline-block}
+  .crumbs{max-width:100%;order:10}
+}
+@media(max-width:760px){
+  .fm{grid-template-columns:1fr}
+  .fmtree{display:none}
+  .fmrow,.fmhead{grid-template-columns:minmax(150px,1fr) 86px 70px}
+  .fmhead span:nth-child(4),.fmrow .ftype{display:none}
+  .fmbar .spacer{display:none}
+}
+
+/* ---- sign-in and modal ---- */
+.auth{flex:1 1 auto;display:flex;align-items:center;justify-content:center;padding:30px}
+.authcard{max-width:520px;width:100%;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+.authcard h2{margin:0 0 8px;font-size:16px}
+.authcard p{color:var(--dim);font-size:12.5px;margin:0 0 14px}
+.code{font:600 26px/1 var(--mono);letter-spacing:.22em;color:var(--accent);background:rgba(34,211,238,.10);border:1px dashed rgba(34,211,238,.5);border-radius:10px;padding:14px;text-align:center;margin:12px 0}
+.hint{font:11px var(--mono);color:var(--dim2)}
+.modal{position:fixed;inset:0;background:rgba(3,7,12,.6);display:flex;align-items:flex-start;justify-content:center;padding-top:8vh;z-index:40}
+.modal[hidden]{display:none}
+.sheet{width:min(680px,94vw);background:var(--panel);border:1px solid rgba(34,211,238,.3);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.55);overflow:hidden}
+.sheet header{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--line);font-weight:600}
+.sheet .body{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.sheet .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sheet footer{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;border-top:1px solid var(--line)}
+label.f{display:flex;flex-direction:column;gap:4px;font:10.5px var(--mono);color:var(--dim2);letter-spacing:.06em;text-transform:uppercase}
+.bad{color:var(--bad);font:11.5px var(--mono)}
+.status{font:11px var(--mono);color:var(--dim2)}
+/* An ungranted scope is not a decoration: mail_send quietly writes a draft. */
+.scopenote{padding:6px 12px;background:rgba(251,191,36,.09);border-bottom:1px solid rgba(251,191,36,.32);
+  color:#fde68a;font:11px var(--mono)}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="brand"><b>PowerAgent</b> &middot; mail</div>
+  <div class="who" id="who">not signed in</div>
+  <span class="hint" id="acctLbl" style="margin:0 6px 0 4px;color:var(--dim2);font-size:11px">account: me</span>
+  <div class="seg" id="viewSeg">
+    <button data-view="mail" class="on">Mail</button>
+    <button data-view="calendar">Calendar</button>
+    <button data-view="files">Files</button>
+  </div>
+  <div class="spacer"></div>
+  <span class="status" id="status"></span>
+  <span class="seg" id="acctSeg" title="which Microsoft account this page uses">
+    <button data-acct="me" class="on">Me</button>
+    <button data-acct="agent">Agent</button>
+  </span>
+  <button id="btnSignOut" hidden>sign out</button>
+  <a class="hint" href="/">back to poweragent</a>
+</div>
+<div class="scopenote" id="scopeNote" hidden></div>
+
+<div class="views" id="views">
+  <aside class="rail" id="rail">
+    <button class="primary compose" id="btnCompose">New message</button>
+    <div class="folders" id="folders"></div>
+  </aside>
+  <section class="listpane" id="listpane">
+    <div class="listhead">
+      <input class="search" id="search" placeholder="Search mail (words, or subject:...)" spellcheck="false">
+      <button class="ghost" id="btnRefresh" title="refresh">refresh</button>
+    </div>
+    <div class="rows" id="rows"></div>
+  </section>
+  <section class="readpane" id="readpane">
+    <div class="empty">Pick a message</div>
+  </section>
+</div>
+
+<div class="views" id="calview" hidden>
+  <div class="cal">
+    <div class="calbar">
+      <button id="calPrev">&larr;</button>
+      <button id="calToday">this week</button>
+      <button id="calNext">&rarr;</button>
+      <h2 id="calTitle"></h2>
+      <div class="spacer"></div>
+      <span class="hint">click a slot to create</span>
+    </div>
+    <div class="calgrid" id="calgrid"></div>
+  </div>
+</div>
+
+<div class="views" id="filesview" hidden>
+  <div class="fm">
+    <aside class="fmtree">
+      <div class="fmtreehead"><span>OneDrive</span><span class="quota" id="fmQuota"></span></div>
+      <div class="fmtreescroll" id="fmTree"><div class="tnode muted">loading...</div></div>
+    </aside>
+    <section class="fmmain">
+      <div class="fmbar">
+        <button class="ghost" id="fmUp" title="up one level">&uarr;</button>
+        <button class="ghost" id="fmRefresh" title="refresh this folder">refresh</button>
+        <nav class="crumbs" id="fmCrumbs"></nav>
+        <div class="spacer"></div>
+        <input class="search" id="fmq" placeholder="Search files and content" spellcheck="false">
+        <select id="fmScope" title="search where">
+          <option value="all">all OneDrive</option>
+          <option value="folder">this folder</option>
+        </select>
+        <button class="ghost" id="fmSearch">search</button>
+        <button class="ghost" id="fmClear" hidden>clear</button>
+        <button class="ghost" id="fmUpload" title="upload files into this folder">upload</button>
+        <button class="ghost" id="fmNewFolder" title="new folder here">new folder</button>
+        <button class="ghost" id="fmSync" title="copy this folder into workspace\graph so the local RAG index can cover it">sync</button>
+        <input type="file" id="fmFile" multiple hidden>
+      </div>
+      <div class="fmlistwrap">
+        <div class="fmhead" id="fmHead">
+          <span data-sort="name">Name</span>
+          <span data-sort="modified">Modified</span>
+          <span data-sort="size">Size</span>
+          <span data-sort="type">Type</span>
+        </div>
+        <div class="fmrows" id="fmRows"><div class="empty">loading...</div></div>
+        <div class="fmfoot" id="fmFoot"></div>
+      </div>
+    </section>
+    <aside class="fmpreview" id="fmPreview">
+      <div class="pvhead"><div class="pvt"><div class="pvname">Nothing selected</div><div class="pvpath">Open the Files view and pick a file</div></div><button class="ghost pvclose" id="fmPvClose" title="close">×</button></div>
+      <div class="pv"><div class="empty">Pick a file or folder</div></div>
+    </aside>
+  </div>
+</div>
+
+<div class="auth" id="auth" hidden>
+  <div class="authcard">
+    <h2>Connect Microsoft 365</h2>
+    <p>Sign in once with your Microsoft account. The app keeps a refresh token, encrypted with your Windows account, in <code>jobs\graph-tokens.json</code>. Nothing else leaves this machine except the Graph calls you ask for.</p>
+    <p class="hint">The client id and secret live in <a href="/#settings" target="_top">Settings &gt; Microsoft 365</a>, and the Tenant there must be your tenant id - not <code>common</code> - because the app registration is single-tenant.</p>
+    <p class="hint">Add this <b>Redirect URI</b> to the app registration (Authentication &gt; Web): <code id="authRedirect">http://localhost:7796/api/modules/graph/callback</code></p>
+    <button class="primary" id="btnConnect">Sign in with Microsoft</button>
+    <button class="ghost" id="btnDevice" style="margin-left:6px">use a device code</button>
+    <div class="code" id="authCode" hidden></div>
+    <div class="hint" id="authMsg"></div>
+    <p class="hint" id="authErr" style="color:var(--bad)"></p>
+  </div>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="sheet">
+    <header id="modalTitle">New message</header>
+    <div class="body" id="modalBody"></div>
+    <footer>
+      <span class="bad" id="modalErr"></span>
+      <button class="ghost" id="modalCancel">cancel</button>
+      <button class="primary" id="modalOk">send</button>
+    </footer>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const STATE = {
+  acct: "me",
+  view: "mail",
+  folders: [],
+  folder: null,        // null = all mail
+  messages: [],
+  selected: null,
+  status: null,
+  weekStart: null,
+  events: [],
+  poll: 0
+};
+
+function apiPath(path) {
+  if (STATE.acct && STATE.acct !== "me") {
+    return path + (path.indexOf("?") >= 0 ? "&" : "?") + "account=" + encodeURIComponent(STATE.acct);
+  }
+  return path;
+}
+
+async function api(path, opts) {
+  const r = await fetch("/api/modules/graph/" + apiPath(path), Object.assign({ cache: "no-store" }, opts || {}));
+  let j = null;
+  try { j = await r.json(); } catch (e) { j = { ok: false, error: "the server sent no JSON (" + r.status + ")" }; }
+  if (!j) j = { ok: false, error: "empty answer" };
+  if (!r.ok || j.ok === false) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+const json = body => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+/* ---------------- sign-in ---------------- */
+function setAcct(name) {
+  STATE.acct = name === "agent" ? "agent" : "me";
+  localStorage.setItem("graph.acct", STATE.acct);
+  [...$("acctSeg").children].forEach(b => b.classList.toggle("on", b.dataset.acct === STATE.acct));
+  $("acctLbl").textContent = "account: " + STATE.acct;
+  // Switching account means the old mail/folders/events belong to someone else:
+  // clear them so loadStatus fetches the new mailbox instead of reusing the old
+  // list (it only reloads when the list is empty).
+  STATE.messages = [];
+  STATE.folders = [];
+  STATE.events = [];
+  STATE.selected = null;
+  STATE.status = null;
+  FM.init = false;
+  FM.tree = {};
+  loadStatus();
+}
+$("acctSeg").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-acct]");
+  if (b) setAcct(b.dataset.acct);
+});
+async function loadStatus() {
+  STATE.status = await api("status?account=" + encodeURIComponent(STATE.acct));
+  const s = STATE.status;
+  $("who").textContent = s.signedIn ? (s.account || "signed in") : "not signed in";
+  if ($("authRedirect") && s.redirect) $("authRedirect").textContent = s.redirect;
+  $("btnSignOut").hidden = !s.signedIn;
+  $("auth").hidden = s.signedIn;
+  $("views").hidden = !s.signedIn;
+  $("calview").hidden = true;
+  $("filesview").hidden = true;
+  $("status").textContent = s.signedIn
+    ? ((s.grantedScopes || []).length
+        ? ((s.grantedScopes || []).length + "/" + ((s.requestedScopes || []).length) + " scopes")
+        : "")
+    : (s.clientId ? "app registration set" : "add the app registration in Settings > Microsoft 365");
+  // The sentence is the honest summary and the lists are the evidence; both live
+  // in the tooltip, and a missing scope also gets a visible bar - a draft written
+  // instead of a message sent is exactly the kind of thing that is silent.
+  $("status").title = s.signedIn
+    ? (s.sentence || "") +
+      "\ngranted: " + ((s.grantedScopes || []).join(" ") || "(none)") +
+      "\nrequested: " + ((s.requestedScopes || []).join(" ") || "(none)") +
+      ((s.missingScopes || []).length ? ("\nmissing: " + s.missingScopes.join(" ")) : "")
+    : "";
+  const note = $("scopeNote");
+  if (note) {
+    const missing = s.missingScopes || [];
+    note.hidden = !(s.signedIn && missing.length);
+    note.textContent = (s.signedIn && missing.length) ? (s.sentence || "") : "";
+  }
+  if (s.signedIn) {
+    $("views").hidden = STATE.view !== "mail";
+    $("calview").hidden = STATE.view !== "calendar";
+    $("filesview").hidden = STATE.view !== "files";
+    [...$("viewSeg").children].forEach(x => x.classList.toggle("on", x.dataset.view === STATE.view));
+    if (!STATE.folders.length) loadFolders();
+    if (!STATE.messages.length) loadMessages();
+    if (STATE.view === "files") fmInit();
+  }
+}
+
+$("btnConnect").onclick = async () => {
+  $("authErr").textContent = "";
+  $("authMsg").textContent = "opening the Microsoft sign-in page...";
+  try {
+    const r = await api("authurl?account=" + encodeURIComponent(STATE.acct));
+    location.href = r.url;
+  } catch (e) {
+    $("authErr").textContent = e.message;
+    $("authMsg").textContent = "";
+  }
+};
+
+$("btnDevice").onclick = async () => {
+  $("authErr").textContent = "";
+  $("authMsg").textContent = "asking Microsoft for a code...";
+  try {
+    const r = await api("connect", { method: "POST" });
+    $("authCode").hidden = false;
+    $("authCode").textContent = r.user_code;
+    $("authMsg").innerHTML = 'go to <a href="' + esc(r.verification_uri) + '" target="_blank" rel="noopener">' + esc(r.verification_uri) + "</a> and enter the code. This page will notice when you are done.";
+    clearInterval(STATE.poll);
+    STATE.poll = setInterval(pollSignIn, 5000);
+  } catch (e) {
+    $("authErr").textContent = e.message;
+    $("authMsg").textContent = "";
+  }
+};
+
+async function pollSignIn() {
+  try {
+    const r = await api("poll?account=" + encodeURIComponent(STATE.acct), { method: "POST" });
+    if (r.status === "connected") {
+      clearInterval(STATE.poll);
+      $("authMsg").textContent = "signed in";
+      await loadStatus();
+    }
+  } catch (e) {
+    clearInterval(STATE.poll);
+    $("authErr").textContent = e.message;
+  }
+}
+
+$("btnSignOut").onclick = async () => {
+  if (!confirm("Forget the saved sign-in on this machine?")) return;
+  await api("disconnect?account=" + encodeURIComponent(STATE.acct), { method: "POST" });
+  STATE.folders = []; STATE.messages = []; STATE.selected = null;
+  await loadStatus();
+};
+
+/* ---------------- mail ---------------- */
+async function loadFolders() {
+  try {
+    const r = await api("folders");
+    STATE.folders = r.folders || [];
+    $("folders").innerHTML =
+      '<div class="folder' + (STATE.folder ? "" : " on") + '" data-folder="">' +
+        '<span class="n">All mail</span></div>' +
+      STATE.folders.map(f =>
+        '<div class="folder' + (STATE.folder === f.id ? " on" : "") + '" data-folder="' + esc(f.id) + '">' +
+          '<span class="n">' + esc(f.name) + "</span>" +
+          (f.unread ? '<span class="u">' + f.unread + "</span>" : "") + "</div>").join("");
+  } catch (e) { $("status").textContent = e.message; }
+}
+
+$("folders").onclick = ev => {
+  const f = ev.target.closest("[data-folder]");
+  if (!f) return;
+  STATE.folder = f.dataset.folder || null;
+  $("search").value = "";
+  loadFolders();
+  loadMessages();
+};
+
+function whenText(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return iso;
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  return sameDay ? d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                 : d.toLocaleDateString([], { day: "2-digit", month: "short" });
+}
+
+async function loadMessages() {
+  const q = $("search").value.trim();
+  const url = "messages?top=40" + (q ? "&q=" + encodeURIComponent(q) : "") + (STATE.folder ? "&folder=" + encodeURIComponent(STATE.folder) : "");
+  try {
+    const r = await api(url);
+    STATE.messages = r.messages || [];
+    renderMessages();
+  } catch (e) {
+    $("rows").innerHTML = '<div class="empty">' + esc(e.message) + "</div>";
+  }
+}
+
+function renderMessages() {
+  if (!STATE.messages.length) {
+    $("rows").innerHTML = '<div class="empty">Nothing here</div>';
+    return;
+  }
+  $("rows").innerHTML = STATE.messages.map(m =>
+    '<div class="row' + (m.unread ? " unread" : "") + (STATE.selected === m.id ? " on" : "") + '" data-id="' + esc(m.id) + '">' +
+      '<span class="dot"></span>' +
+      "<div><div class=\"subj\">" + esc(m.subject || "(no subject)") + "</div>" +
+      '<div class="meta">' + esc(m.fromName || m.fromAddress) + (m.attachments ? " &middot; attachment" : "") + "</div>" +
+      '<div class="prev">' + esc(m.preview || "") + "</div></div>" +
+      '<span class="when">' + esc(whenText(m.when)) + "</span></div>").join("");
+}
+
+function openPopout(id) {
+  // A real window, not a bigger pane: the point is to read a long thread beside
+  // something else. The name is stable per message so double-clicking twice
+  // reuses the window instead of piling them up.
+  window.open("/api/modules/graph/messageview?id=" + encodeURIComponent(id),
+    "pa-msg-" + String(id).replace(/[^A-Za-z0-9]/g, "").slice(-24),
+    "width=1100,height=860,resizable=yes,scrollbars=yes");
+}
+
+$("rows").onclick = ev => {
+  const row = ev.target.closest("[data-id]");
+  if (row) openMessage(row.dataset.id);
+};
+// Double-click is the client convention for "open it properly"; single click
+// still previews in the pane, so a mis-click costs nothing.
+$("rows").ondblclick = ev => {
+  const row = ev.target.closest("[data-id]");
+  if (row) openPopout(row.dataset.id);
+};
+$("search").onkeydown = ev => { if (ev.key === "Enter") loadMessages(); };
+$("btnRefresh").onclick = () => { loadFolders(); loadMessages(); };
+
+async function openMessage(id) {
+  STATE.selected = id;
+  renderMessages();
+  try {
+    const m = await api("message?id=" + encodeURIComponent(id));
+    const moveOpts = ['<option value="">move to...</option>']
+      .concat((STATE.folders || []).map(f => '<option value="' + esc(f.id) + '">' + esc(f.name) + "</option>")).join("");
+    $("readpane").innerHTML =
+      '<div class="readhead"><h1>' + esc(m.subject || "(no subject)") + "</h1>" +
+        '<div class="readmeta" style="margin-bottom:6px"><span>' + esc(m.from) + "</span><span>" + esc(m.when) + "</span></div>" +
+        '<div class="readmeta"><span>to ' + esc(m.to) + "</span>" + (m.cc ? "<span>cc " + esc(m.cc) + "</span>" : "") +
+        '<span><a href="' + esc(m.webUrl) + '" target="_blank" rel="noopener">open in Outlook</a></span></div></div>' +
+      '<div class="actions" id="msgActions">' +
+        '<button data-act="reply">reply</button>' +
+        '<button data-act="replyall">reply all</button>' +
+        '<button data-act="forward">forward</button>' +
+        '<button data-act="flag">flag</button>' +
+        '<button data-act="unread">mark unread</button>' +
+        '<button data-act="popout" title="open this message in its own window">pop out</button>' +
+        '<button data-act="archive">archive</button>' +
+        '<button class="danger" data-act="delete">delete</button>' +
+        '<select id="moveTo" title="file this message under another folder">' + moveOpts + "</select>" +
+      "</div>" +
+      '<div class="readbody"><iframe id="bodyframe" sandbox referrerpolicy="no-referrer"></iframe></div>' +
+      '<div class="replybar"><textarea id="replyText" placeholder="Reply to ' + esc(m.from) + '..."></textarea>' +
+        '<button class="primary" id="btnReply">reply</button></div>';
+    $("bodyframe").srcdoc = m.html || ("<pre>" + esc(m.text) + "</pre>");
+
+    const say = t => { $("status").textContent = t; };
+    const done = async (what) => {
+      say(what);
+      $("readpane").innerHTML = '<div class="empty">' + esc(what) + "</div>";
+      STATE.selected = null;
+      loadFolders();
+      loadMessages();
+    };
+
+    $("btnReply").onclick = async () => {
+      const body = $("replyText").value.trim();
+      if (!body) return;
+      try { await api("reply", json({ id: id, body: body })); $("replyText").value = ""; say("reply sent"); }
+      catch (e) { say(e.message); }
+    };
+
+    $("msgActions").onclick = async ev => {
+      const b = ev.target.closest("[data-act]");
+      if (!b) return;
+      const act = b.dataset.act;
+      try {
+        if (act === "reply") { $("replyText").focus(); return; }
+        if (act === "replyall") {
+          const body = $("replyText").value.trim();
+          if (!body) { $("replyText").focus(); say("type the reply above, then press reply all"); return; }
+          await api("reply", json({ id: id, body: body, all: true }));
+          $("replyText").value = "";
+          return say("reply sent to everyone");
+        }
+        if (act === "forward") {
+          showModal("Forward",
+            '<label class="f">To<input id="fwTo" placeholder="name@example.com; ..."></label>' +
+            '<label class="f">Note (optional)<textarea id="fwBody" rows="5"></textarea></label>',
+            "forward",
+            async () => {
+              const to = $("fwTo").value.trim();
+              if (!to) throw new Error("at least one recipient");
+              await api("forward", json({ id: id, to: to, body: $("fwBody").value }));
+              await done("forwarded");
+            });
+          return;
+        }
+        if (act === "flag") { await api("flag", json({ id: id, flagged: true })); return say("flagged"); }
+        if (act === "popout") { openPopout(id); return; }
+        if (act === "unread") { await api("read", json({ id: id, read: false })); return done("marked unread"); }
+        if (act === "archive") { await api("move", json({ id: id, folder: "archive" })); return done("archived"); }
+        if (act === "delete") { await api("delete", json({ id: id })); return done("moved to Deleted Items"); }
+      } catch (e) { say(e.message); }
+    };
+
+    $("moveTo").onchange = async ev => {
+      const f = ev.target.value;
+      if (!f) return;
+      try { await api("move", json({ id: id, folder: f })); await done("filed"); }
+      catch (e) { say(e.message); }
+    };
+
+    if (m.unread) {
+      api("read", json({ id: id, read: true })).catch(() => {});
+      const idx = STATE.messages.findIndex(x => x.id === id);
+      if (idx >= 0) { STATE.messages[idx].unread = false; renderMessages(); }
+    }
+  } catch (e) {
+    $("readpane").innerHTML = '<div class="empty">' + esc(e.message) + "</div>";
+  }
+}
+
+/* ---------------- compose ---------------- */
+function showModal(title, bodyHtml, okText, onOk) {
+  $("modalTitle").textContent = title;
+  $("modalBody").innerHTML = bodyHtml;
+  $("modalErr").textContent = "";
+  $("modalOk").textContent = okText;
+  $("modal").hidden = false;
+  $("modalOk").onclick = async () => {
+    try { await onOk(); $("modal").hidden = true; }
+    catch (e) { $("modalErr").textContent = e.message; }
+  };
+  const first = $("modalBody").querySelector("input,textarea");
+  if (first) first.focus();
+}
+$("modalCancel").onclick = () => { $("modal").hidden = true; };
+$("modal").onclick = ev => { if (ev.target === $("modal")) $("modal").hidden = true; };
+
+$("btnCompose").onclick = () => {
+  showModal("New message",
+    '<label class="f">To<input id="cpTo" placeholder="name@example.com; another@example.com"></label>' +
+    '<label class="f">Subject<input id="cpSubject"></label>' +
+    '<label class="f">Message<textarea id="cpBody" rows="9"></textarea></label>' +
+    '<label class="f">Cc (optional)<input id="cpCc"></label>',
+    "send",
+    async () => {
+      const to = $("cpTo").value.trim(), subject = $("cpSubject").value.trim(), body = $("cpBody").value;
+      if (!to) throw new Error("at least one recipient");
+      await api("send", json({ to: to, cc: $("cpCc").value.trim(), subject: subject, body: "<pre style=\"font:13px/1.5 Segoe UI,sans-serif;white-space:pre-wrap\">" + esc(body) + "</pre>" }));
+      $("status").textContent = "sent";
+      loadMessages();
+    });
+};
+
+/* ---------------- calendar ---------------- */
+function mondayOf(d) {
+  const x = new Date(d);
+  const day = (x.getDay() + 6) % 7;
+  x.setDate(x.getDate() - day);
+  x.setHours(0, 0, 0, 0);
+  return x;
+}
+const pad = n => String(n).padStart(2, "0");
+const isoLocal = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":00";
+
+async function loadCalendar() {
+  if (!STATE.weekStart) STATE.weekStart = mondayOf(new Date());
+  const start = new Date(STATE.weekStart);
+  const end = new Date(STATE.weekStart); end.setDate(end.getDate() + 7);
+  $("calTitle").textContent = start.toLocaleDateString([], { day: "numeric", month: "short" }) + " - " +
+    new Date(end - 1).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" });
+  try {
+    const r = await api("events?start=" + encodeURIComponent(isoLocal(start)) + "&end=" + encodeURIComponent(isoLocal(end)));
+    STATE.events = r.events || [];
+    renderCalendar();
+  } catch (e) {
+    $("calgrid").innerHTML = '<div class="empty">' + esc(e.message) + "</div>";
+  }
+}
+
+function renderCalendar() {
+  const days = [];
+  for (let i = 0; i < 7; i++) { const d = new Date(STATE.weekStart); d.setDate(d.getDate() + i); days.push(d); }
+  const today = new Date().toDateString();
+  let html = '<div class="calhead"><div></div>' + days.map(d =>
+    '<div class="' + (d.toDateString() === today ? "today" : "") + '">' +
+      d.toLocaleDateString([], { weekday: "short" }) + " " + d.getDate() + "</div>").join("") + "</div>";
+  html += '<div class="calbody"><div class="hours">';
+  for (let h = 7; h <= 21; h++) html += "<div>" + pad(h) + ":00</div>";
+  html += "</div>";
+  days.forEach((d, i) => {
+    html += '<div class="daycol" data-day="' + i + '">';
+    for (let h = 7; h <= 21; h++) html += '<div class="slot" data-h="' + h + '"></div>';
+    const dayEvents = STATE.events.filter(e => {
+      const s = new Date(e.start);
+      return s.toDateString() === d.toDateString();
+    });
+    dayEvents.forEach(e => {
+      const s = new Date(e.start), en = new Date(e.end);
+      let top = (s.getHours() + s.getMinutes() / 60 - 7) * 48;
+      let height = Math.max(22, ((en - s) / 3600000) * 48);
+      if (top < -48) { top = 0; }
+      html += '<div class="ev" style="top:' + Math.max(0, top) + 'px;height:' + height + 'px" title="' + esc(e.subject) + '">' +
+        "<b>" + esc(e.subject || "(no subject)") + "</b>" +
+        "<span>" + esc(s.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })) + "</span></div>";
+    });
+    html += "</div>";
+  });
+  html += "</div>";
+  $("calgrid").innerHTML = html;
+}
+
+$("calgrid").onclick = ev => {
+  const evEl = ev.target.closest(".ev");
+  if (evEl) return;
+  const slot = ev.target.closest(".slot");
+  if (!slot) return;
+  const day = new Date(STATE.weekStart);
+  day.setDate(day.getDate() + Number(slot.parentElement.dataset.day));
+  day.setHours(Number(slot.dataset.h), 0, 0, 0);
+  const end = new Date(day); end.setHours(end.getHours() + 1);
+  const fmt = d => isoLocal(d).slice(0, 16);
+  showModal("New event",
+    '<label class="f">Subject<input id="evSubject"></label>' +
+    '<div class="grid2"><label class="f">Starts<input id="evStart" type="datetime-local" value="' + fmt(day) + '"></label>' +
+    '<label class="f">Ends<input id="evEnd" type="datetime-local" value="' + fmt(end) + '"></label></div>' +
+    '<label class="f">Where<input id="evWhere"></label>' +
+    '<label class="f">Attendees (optional)<input id="evWho" placeholder="name@example.com; ..."></label>' +
+    '<label class="f">Notes<textarea id="evBody" rows="3"></textarea></label>',
+    "create",
+    async () => {
+      const s = $("evStart").value, e = $("evEnd").value;
+      if (!s || !e) throw new Error("start and end are required");
+      await api("event", json({
+        subject: $("evSubject").value, start: s + ":00", end: e + ":00",
+        location: $("evWhere").value, attendees: $("evWho").value, body: $("evBody").value
+      }));
+      loadCalendar();
+    });
+};
+$("calPrev").onclick = () => { STATE.weekStart.setDate(STATE.weekStart.getDate() - 7); loadCalendar(); };
+$("calNext").onclick = () => { STATE.weekStart.setDate(STATE.weekStart.getDate() + 7); loadCalendar(); };
+$("calToday").onclick = () => { STATE.weekStart = mondayOf(new Date()); loadCalendar(); };
+
+/* ---------------- files ---------------- */
+const FM = {
+  init: false, seq: 0, pvSeq: 0,
+  driveId: "", folderId: "root", folder: null, items: [], next: "",
+  crumbs: [{ id: "root", name: "My files" }], selected: null,
+  mode: "browse", query: "", results: [], source: "",
+  sortKey: "name", sortDir: 1, tree: {}, viewItems: [], status: "", busy: false,
+  // The local branch: one file manager means the operator's own drives sit beside
+  // OneDrive in the same pane. local=true switches every loader to the local routes.
+  local: false, localPath: "", localDrives: [], localDrivesLoaded: false,
+  localTree: {}, localCrumbs: []
+};
+const PICK = { id: "root", crumbs: [] };
+
+function fmStatus(text) { FM.status = text || ""; fmRenderFoot(); }
+function fmFmtSize(n) {
+  n = Number(n || 0);
+  if (!n) return "";
+  if (n >= 1099511627776) return (n / 1099511627776).toFixed(2) + " TB";
+  if (n >= 1073741824) return (n / 1073741824).toFixed(1) + " GB";
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + " MB";
+  if (n >= 1024) return Math.round(n / 1024) + " KB";
+  return n + " B";
+}
+function fmFmtDate(s) {
+  if (!s) return "";
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return String(s).slice(0, 16).replace("T", " ");
+  return d.toLocaleDateString([], { year: "numeric", month: "short", day: "2-digit" });
+}
+function fmFmtWhen(s) {
+  if (!s) return "";
+  const d = new Date(s);
+  if (isNaN(d.getTime())) return String(s);
+  return d.toLocaleDateString([], { year: "numeric", month: "short", day: "2-digit" }) + " " +
+    d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+function fmExt(item) { return String(item.ext || "").toLowerCase(); }
+function fmKind(item) {
+  if (item.isFolder) return "folder";
+  const e = fmExt(item);
+  const m = String(item.mimeType || "").toLowerCase();
+  if (m.indexOf("image/") === 0 || ["png","jpg","jpeg","gif","webp","bmp","svg","heic","avif"].indexOf(e) >= 0) return "img";
+  if (m === "application/pdf" || e === "pdf") return "pdf";
+  if (["doc","docx","xls","xlsx","ppt","pptx","odt","ods","odp","rtf"].indexOf(e) >= 0) return "office";
+  if (["zip","7z","rar","gz","tar","bz2","xz"].indexOf(e) >= 0) return "zip";
+  if (m.indexOf("audio/") === 0 || m.indexOf("video/") === 0 || ["mp3","wav","m4a","flac","ogg","mp4","mov","avi","mkv","webm"].indexOf(e) >= 0) return "media";
+  if (["txt","md","json","csv","xml","yml","yaml","ps1","psm1","js","ts","html","css","php","py","cs","java","sql","sh","bat","cmd","log","ini","conf"].indexOf(e) >= 0) return "code";
+  return "file";
+}
+function fmBadge(item) {
+  const k = fmKind(item);
+  if (k === "folder") return '<span class="fbadge folder">DIR</span>';
+  if (k === "img") return '<span class="fbadge img">IMG</span>';
+  if (k === "pdf") return '<span class="fbadge pdf">PDF</span>';
+  if (k === "office") return '<span class="fbadge office">' + esc((fmExt(item) || "doc").slice(0, 4).toUpperCase()) + "</span>";
+  if (k === "zip") return '<span class="fbadge zip">ZIP</span>';
+  if (k === "media") return '<span class="fbadge media">' + ((String(item.mimeType || "").toLowerCase().indexOf("video/") === 0) ? "VID" : "AUD") + "</span>";
+  if (k === "code") return '<span class="fbadge code">' + esc((fmExt(item) || "txt").slice(0, 4).toUpperCase()) + "</span>";
+  return '<span class="fbadge">FILE</span>';
+}
+function fmType(item) {
+  if (item.isFolder) return "Folder";
+  const e = fmExt(item);
+  if (e) return e.toUpperCase() + " file";
+  return item.mimeType || "File";
+}
+function fmIsOffice(item) {
+  if (!item || item.isFolder) return false;
+  const e = fmExt(item);
+  if (["doc","docx","docm","xls","xlsx","xlsm","ppt","pptx","pptm","odt","ods","odp","rtf"].indexOf(e) >= 0) return true;
+  return /officedocument|ms-word|ms-excel|ms-powerpoint|opendocument/i.test(String(item.mimeType || ""));
+}
+function fmOpenCloud(item) {
+  if (!item || !item.webUrl) { fmStatus("this item has no OneDrive/SharePoint link"); return; }
+  // The Office editor is a page on Microsoft's origin. It refuses to be framed
+  // by another site and it authenticates with the browser's Microsoft session,
+  // not this app's server token - so a pop-up window is the honest way to edit.
+  // One named window for all documents: a second Edit reuses it instead of
+  // leaving a trail of Office windows behind.
+  const w = Math.min(1440, Math.max(900, Math.round((window.screen && screen.availWidth ? screen.availWidth : 1440) * 0.78)));
+  const h = Math.min(1000, Math.max(650, Math.round((window.screen && screen.availHeight ? screen.availHeight : 900) * 0.86)));
+  const left = Math.max(0, Math.round(((window.screen && screen.availWidth ? screen.availWidth : w) - w) / 2));
+  const top = Math.max(0, Math.round(((window.screen && screen.availHeight ? screen.availHeight : h) - h) / 2));
+  const win = window.open(item.webUrl, "pa-office",
+    "popup=yes,noopener,width=" + w + ",height=" + h + ",left=" + left + ",top=" + top + ",resizable=yes,scrollbars=yes");
+  // A popup blocker may refuse the sized window; fall back to a tab rather than
+  // leaving the button looking dead.
+  if (!win) window.open(item.webUrl, "_blank", "noopener");
+}
+function fmSort(list) {
+  const key = FM.sortKey, dir = FM.sortDir;
+  return list.slice().sort((a, b) => {
+    if (a.isFolder !== b.isFolder) return a.isFolder ? -1 : 1;
+    let x, y;
+    if (key === "size") { x = Number(a.size || 0); y = Number(b.size || 0); }
+    else if (key === "modified") { x = String(a.modified || ""); y = String(b.modified || ""); }
+    else if (key === "type") { x = fmType(a).toLowerCase(); y = fmType(b).toLowerCase(); }
+    else { x = String(a.name || "").toLowerCase(); y = String(b.name || "").toLowerCase(); }
+    if (x < y) return -1 * dir;
+    if (x > y) return 1 * dir;
+    return 0;
+  });
+}
+function fmHighlight(text, q) {
+  const s = esc(text || "");
+  if (!q) return s;
+  const words = [];
+  String(q).split(/\s+/).forEach(w => { if (w.length >= 2 && words.indexOf(w) < 0) words.push(w); });
+  let out = s;
+  for (const w of words) {
+    const re = new RegExp("(" + w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig");
+    out = out.replace(re, "<mark>$1</mark>");
+  }
+  return out;
+}
+
+function fmRenderCrumbs() {
+  $("fmCrumbs").innerHTML = FM.crumbs.map((c, i) =>
+    (i ? '<span class="sep">/</span>' : "") +
+    (i === FM.crumbs.length - 1
+      ? "<span>" + esc(c.name) + "</span>"
+      : '<button type="button" data-crumb="' + i + '">' + esc(c.name) + "</button>")
+  ).join("");
+}
+function fmRenderHead() {
+  const h = $("fmHead");
+  h.hidden = FM.mode === "search";
+  Array.from(h.querySelectorAll("[data-sort]")).forEach(el => el.classList.toggle("sorted", el.dataset.sort === FM.sortKey));
+}
+function fmRowHtml(item, i, search) {
+  const name = '<div class="frowname">' + fmBadge(item) +
+    '<div class="ftextwrap"><div class="ftext">' + fmHighlight(item.name, search ? FM.query : "") + "</div>" +
+    (search ? '<div class="fpath">' + esc(item.path || "") + "</div>" : "") + "</div></div>";
+  let h = '<div class="fmrow' + (search ? " search" : "") +
+    (FM.selected && FM.selected.id === item.id ? " on" : "") +
+    '" data-i="' + i + '" data-id="' + esc(item.id) + '">' + name +
+    '<div class="fmeta">' + esc(fmFmtDate(item.modified)) + "</div>" +
+    '<div class="fmeta">' + esc(item.isFolder ? "" : fmFmtSize(item.size)) + "</div>" +
+    '<div class="fmeta ftype">' + esc(item.isFolder ? ((item.childCount || 0) + " items") : fmType(item)) + "</div>";
+  if (search && item.summary) h += '<div class="snip">' + fmHighlight(item.summary, FM.query) + "</div>";
+  return h + "</div>";
+}
+function fmRenderRows() {
+  FM.viewItems = FM.mode === "search" ? FM.results.slice() : fmSort(FM.items);
+  if (!FM.viewItems.length) {
+    $("fmRows").innerHTML = '<div class="empty">' +
+      (FM.mode === "search" ? "No file or content matches that." : "This folder is empty.") + "</div>";
+    return;
+  }
+  $("fmRows").innerHTML = FM.viewItems.map((it, i) => fmRowHtml(it, i, FM.mode === "search")).join("");
+}
+function fmRenderFoot() {
+  const more = (FM.mode === "browse" && FM.next) ? '<button class="more" type="button" id="fmMore">load more</button>' : "";
+  $("fmFoot").innerHTML = "<span>" + esc(FM.status || "") + "</span>" + more;
+  const b = $("fmMore");
+  if (b) b.onclick = fmLoadMore;
+}
+function fmTreeHtml(id, depth) {
+  const n = FM.tree[id];
+  if (!n) return "";
+  const has = !n.loaded || (n.children && n.children.length);
+  const pad = 4 + depth * 13;
+  let h = '<div class="tnode' + (FM.folderId === id ? " on" : "") + '" data-tree="' + esc(id) + '" style="padding-left:' + pad + 'px">' +
+    '<span class="tw" data-tw="' + esc(id) + '">' + (n.open ? "▾" : (has ? "▸" : "")) + "</span>" +
+    '<span class="tico">' + (id === "root" ? "⌂" : "▣") + "</span>" +
+    '<span class="tname">' + esc(n.name || "") + "</span></div>";
+  if (n.open) {
+    if (!n.loaded) h += '<div class="tnode muted" style="padding-left:' + (pad + 18) + 'px">loading...</div>';
+    else if (!n.children.length) h += '<div class="tnode muted" style="padding-left:' + (pad + 18) + 'px">no subfolders</div>';
+    else for (const c of n.children) h += fmTreeHtml(c, depth + 1);
+  }
+  return h;
+}
+function fmRenderTree() {
+  const local = fmLocalTreeHtml();
+  if (!FM.tree.root) { $("fmTree").innerHTML = local + '<div class="tnode muted">OneDrive not loaded</div>'; return; }
+  $("fmTree").innerHTML = local + fmTreeHtml("root", 0);
+}
+function fmRenderAll() {
+  fmRenderCrumbs();
+  fmRenderHead();
+  fmRenderRows();
+  fmRenderTree();
+  fmRenderFoot();
+  $("fmClear").hidden = FM.mode !== "search";
+}
+
+async function fmLoadTree(id) {
+  const node = FM.tree[id] || (FM.tree[id] = { id: id, name: id === "root" ? "My files" : id, parentId: "", loaded: false, open: false, children: [] });
+  if (node.loading) return;
+  node.loading = true;
+  try {
+    const r = await api("children?folder=" + encodeURIComponent(id) + "&driveId=" + encodeURIComponent(FM.driveId) + "&top=999");
+    node.children = (r.children || []).filter(x => x.isFolder).map(x => {
+      const child = FM.tree[x.id] || (FM.tree[x.id] = { id: x.id, name: x.name, parentId: id, loaded: false, open: false, children: [] });
+      child.name = x.name;
+      return x.id;
+    });
+    node.loaded = true;
+    node.loading = false;
+    node.more = !!r.next;
+    fmRenderTree();
+  } catch (e) {
+    node.loading = false;
+    fmStatus("tree: " + e.message);
+  }
+}
+function fmToggleTree(id) {
+  const n = FM.tree[id];
+  if (!n) return;
+  n.open = !n.open;
+  fmRenderTree();
+  if (n.open && !n.loaded) fmLoadTree(id);
+}
+function fmCrumbsForTree(id) {
+  const out = [];
+  let cur = id, guard = 0;
+  while (cur && guard++ < 40) {
+    const n = FM.tree[cur];
+    if (!n) break;
+    out.unshift({ id: cur, name: n.name });
+    if (cur === "root") break;
+    cur = n.parentId;
+  }
+  if (!out.length || out[0].id !== "root") out.unshift({ id: "root", name: "My files" });
+  return out;
+}
+async function fmExpandCrumbs() {
+  for (let i = 0; i < FM.crumbs.length; i++) {
+    const c = FM.crumbs[i];
+    if (!FM.tree[c.id] && i > 0 && FM.tree[FM.crumbs[i - 1].id]) await fmLoadTree(FM.crumbs[i - 1].id);
+    const n = FM.tree[c.id];
+    if (n) {
+      n.open = true;
+      if (!n.loaded) await fmLoadTree(c.id);
+    }
+  }
+  fmRenderTree();
+}
+
+async function fmLoad(folderId, opts) {
+  opts = opts || {};
+  FM.local = false;
+  const seq = ++FM.seq;
+  FM.busy = true;
+  fmStatus("loading...");
+  try {
+    const r = await api("children?folder=" + encodeURIComponent(folderId) + "&driveId=" + encodeURIComponent(FM.driveId) + "&top=200");
+    if (seq !== FM.seq) return;
+    FM.folderId = folderId;
+    FM.folder = r.folder || null;
+    FM.items = r.children || [];
+    FM.next = r.next || "";
+    FM.mode = "browse";
+    FM.query = "";
+    FM.results = [];
+    FM.selected = null;
+    if (opts.crumbs) FM.crumbs = opts.crumbs.slice();
+    else if (folderId === "root") FM.crumbs = [{ id: "root", name: "My files" }];
+    else if (opts.appendCrumb) FM.crumbs = FM.crumbs.concat([{ id: folderId, name: opts.name || (r.folder && r.folder.name) || "folder" }]);
+    if (!FM.crumbs.length || FM.crumbs[FM.crumbs.length - 1].id !== folderId) {
+      try {
+        const p = await api("path?driveId=" + encodeURIComponent(FM.driveId) + "&itemId=" + encodeURIComponent(folderId));
+        if (seq !== FM.seq) return;
+        if (p.chain && p.chain.length) FM.crumbs = p.chain.map(x => ({ id: x.id, name: x.name }));
+      } catch (e) { }
+    }
+    fmClearPreview();
+    fmRenderAll();
+    fmStatus(FM.items.length + " item(s)" + (FM.next ? ", more available" : ""));
+    fmExpandCrumbs();
+  } catch (e) {
+    if (seq === FM.seq) {
+      $("fmRows").innerHTML = '<div class="empty">' + esc(e.message) + "</div>";
+      fmStatus("could not open that folder");
+    }
+  } finally {
+    if (seq === FM.seq) FM.busy = false;
+  }
+}
+async function fmLoadMore() {
+  if (!FM.next || FM.busy) return;
+  const seq = ++FM.seq;
+  FM.busy = true;
+  fmStatus("loading more...");
+  try {
+    const r = await api("children?folder=" + encodeURIComponent(FM.folderId) + "&driveId=" + encodeURIComponent(FM.driveId) + "&top=200&next=" + encodeURIComponent(FM.next));
+    if (seq !== FM.seq) return;
+    FM.items = FM.items.concat(r.children || []);
+    FM.next = r.next || "";
+    fmRenderRows();
+    fmStatus(FM.items.length + " item(s)" + (FM.next ? ", more available" : ""));
+  } catch (e) {
+    fmStatus("could not load more: " + e.message);
+  } finally {
+    if (seq === FM.seq) FM.busy = false;
+  }
+}
+async function fmNavigate(id, name, opts) {
+  if (id === FM.folderId && !(opts && opts.force)) return;
+  await fmLoad(id, Object.assign({ appendCrumb: true, name: name || id }, opts || {}));
+  $("fmq").value = "";
+  $("fmClear").hidden = true;
+}
+
+function fmClearPreview() {
+  $("fmPreview").innerHTML = '<div class="pvhead"><div class="pvt"><div class="pvname">Nothing selected</div><div class="pvpath">Pick a file or folder</div></div>' +
+    '<button class="ghost pvclose" data-fmclose="1" title="close">×</button></div>' +
+    '<div class="pv"><div class="empty">Pick a file or folder</div></div>';
+  $("fmPreview").classList.remove("open");
+}
+function fmPreviewShell(item, bodyHtml) {
+  const office = fmIsOffice(item);
+  let acts;
+  if (item.local) {
+    // Local files are read-only here: preview, and download if you want to edit.
+    acts = item.isFolder ? [["open", "Open"]] : [["download", "Download"]];
+  } else if (item.isFolder) {
+    acts = [["open", "Open"], ["newfolder", "New folder"], ["rename", "Rename"], ["move", "Move"], ["copy", "Copy"], ["share", "Share link"], ["delete", "Delete"]];
+  } else {
+    acts = [[office ? "opencloud" : "openweb", office ? "Edit in Office" : "Open in OneDrive"], ["download", "Download"], ["share", "Share link"], ["rename", "Rename"], ["move", "Move"], ["copy", "Copy"], ["versions", "Versions"], ["delete", "Delete"]];
+  }
+  const btn = a => '<button type="button" data-fmact="' + a[0] + '"' + (a[0] === "delete" ? ' class="danger"' : "") + ">" + esc(a[1]) + "</button>";
+  const meta = '<div class="pvmeta">' +
+    "<b>Type</b><span>" + esc(item.isFolder ? "Folder" : (item.mimeType || fmType(item))) + "</span>" +
+    "<b>Size</b><span>" + esc(item.isFolder ? "" : fmFmtSize(item.size)) + "</span>" +
+    "<b>Modified</b><span>" + esc(fmFmtWhen(item.modified)) + "</span>" +
+    "<b>Created</b><span>" + esc(fmFmtWhen(item.created)) + "</span>" +
+    "<b>Path</b><span>" + esc(item.path || "") + "</span>" +
+    "</div>";
+  $("fmPreview").innerHTML = '<div class="pvhead"><div class="pvt"><div class="pvname">' + esc(item.name) + "</div>" +
+    '<div class="pvpath">' + esc(item.path || "") + "</div></div>" +
+    '<button class="ghost pvclose" data-fmclose="1" title="close">×</button></div>' +
+    '<div class="pvacts">' + acts.map(btn).join("") + "</div>" +
+    '<div class="pv">' + bodyHtml + "</div>" + meta;
+  $("fmPreview").classList.add("open");
+}
+async function fmPreview(item) {
+  if (!item) return;
+  if (item.local) { fmPreviewLocal(item); return; }
+  if (item.isFolder) {
+    fmPreviewShell(item, '<div class="big">' + fmBadge(item) + "<div>" + esc(item.name) + "</div><div class='hint'>" + (item.childCount || 0) + " item(s)</div></div>");
+    return;
+  }
+  const seq = ++FM.pvSeq;
+  fmPreviewShell(item, '<div class="big">' + fmBadge(item) + "<div>loading preview...</div></div>");
+  try {
+    const p = await api("preview?driveId=" + encodeURIComponent(FM.driveId) + "&itemId=" + encodeURIComponent(item.id));
+    if (seq !== FM.pvSeq) return;
+    fmRenderPreview(p);
+  } catch (e) {
+    if (seq === FM.pvSeq) fmPreviewShell(item, '<div class="big">' + fmBadge(item) + "<div>" + esc(e.message) + "</div></div>");
+  }
+}
+function fmRenderPreview(p) {
+  const item = p.item || FM.selected || {};
+  const mime = String(item.mimeType || "").toLowerCase();
+  let body = "";
+  if (p.kind === "text") {
+    body = "<pre>" + fmHighlight(p.text || "", FM.query) + "</pre>";
+  } else if (p.kind === "image") {
+    body = '<img src="' + esc(p.url) + '" alt="' + esc(item.name) + '">';
+  } else if (p.kind === "pdf") {
+    const officeDoc = fmIsOffice(item);
+    body = (officeDoc
+      ? '<div class="pvnote">Read-only PDF preview &middot; <button type="button" data-fmact="opencloud">Edit in Office</button></div>'
+      : "") + '<iframe src="' + esc(p.url) + '" title="PDF preview"></iframe>';
+  } else if (p.kind === "office") {
+    body = '<iframe src="' + esc(p.url) + '" title="Document preview" referrerpolicy="no-referrer"></iframe>';
+  } else if (p.kind === "media") {
+    body = mime.indexOf("audio/") === 0
+      ? '<audio controls src="' + esc(p.url) + '" style="width:100%"></audio>'
+      : '<video controls src="' + esc(p.url) + '" style="max-width:100%;max-height:100%"></video>';
+  } else {
+    body = '<div class="big">' + fmBadge(item) + "<div>" + esc(p.note || "No inline preview for this type.") + "</div>" +
+      '<button type="button" data-fmact="openweb">Open in OneDrive</button></div>';
+  }
+  fmPreviewShell(item, body);
+  if (p.kind === "image") {
+    const img = document.querySelector("#fmPreview .pv img");
+    if (img) {
+      const raw = "/api/modules/graph/raw?driveId=" + encodeURIComponent(FM.driveId) + "&itemId=" + encodeURIComponent(item.id);
+      const retry = () => {
+        if ((!img.complete || !img.naturalWidth) && img.src !== raw) img.src = raw;
+      };
+      img.addEventListener("error", retry, { once: true });
+      setTimeout(retry, 2500);
+    }
+  }
+}
+function fmSelect(item) {
+  FM.selected = item;
+  Array.from($("fmRows").querySelectorAll(".fmrow")).forEach(r => r.classList.toggle("on", r.dataset.id === item.id));
+  fmPreview(item);
+}
+
+function fmDownload(item) {
+  if (item.local) { location.href = fmLocalUrl(item); return; }
+  location.href = "/api/modules/graph/download?driveId=" + encodeURIComponent(FM.driveId) + "&itemId=" + encodeURIComponent(item.id);
+}
+async function fmShare(item) {
+  try {
+    const r = await api("share", json({ driveId: FM.driveId, itemId: item.id, type: "view", scope: "anonymous" }));
+    showModal("Share " + item.name,
+      '<p class="hint">Anyone with this link can view it.</p><label class="f">Link<input id="fmShareUrl" readonly value="' + esc(r.url) + '"></label>',
+      "copy",
+      async () => {
+        const el = $("fmShareUrl");
+        try { await navigator.clipboard.writeText(r.url); }
+        catch (e) { el.select(); document.execCommand("copy"); }
+      });
+  } catch (e) { fmStatus("share: " + e.message); }
+}
+function fmRename(item) {
+  showModal("Rename",
+    '<label class="f">Name<input id="fmRenameName" value="' + esc(item.name) + '"></label>',
+    "rename",
+    async () => {
+      const name = $("fmRenameName").value.trim();
+      if (!name) throw new Error("a name is required");
+      await api("rename", json({ driveId: FM.driveId, itemId: item.id, name: name }));
+      await fmLoad(FM.folderId, { force: true, crumbs: FM.crumbs });
+      fmLoadTree(item.parentId || FM.folderId);
+      const again = FM.items.filter(x => x.id === item.id)[0];
+      if (again) fmSelect(again);
+    });
+}
+function fmNewFolder(parentId) {
+  showModal("New folder",
+    '<label class="f">Folder name<input id="fmNewFolderName" placeholder="New folder"></label>',
+    "create",
+    async () => {
+      const name = $("fmNewFolderName").value.trim();
+      if (!name) throw new Error("a folder name is required");
+      const r = await api("mkdir", json({ driveId: FM.driveId, parentId: parentId || FM.folderId, name: name }));
+      await fmLoad(FM.folderId, { force: true, crumbs: FM.crumbs });
+      fmLoadTree(parentId || FM.folderId);
+      const again = FM.items.filter(x => x.id === r.item.id)[0];
+      if (again) fmSelect(again);
+    });
+}
+function fmPicker(title, okText, item, isCopy) {
+  PICK.id = FM.folderId;
+  PICK.crumbs = FM.crumbs.slice();
+  showModal(title,
+    '<div class="crumbs" id="fmPickCrumbs"></div><div class="fmpick" id="fmPickList"><div class="pempty">loading...</div></div>',
+    okText,
+    async () => {
+      if (PICK.id === item.id) throw new Error("choose a different folder");
+      const method = isCopy ? "copy" : "move";
+      await api(method, json({ driveId: FM.driveId, itemId: item.id, parentId: PICK.id }));
+      if (isCopy) {
+        fmStatus("copy started - Microsoft finishes it in the background");
+        fmLoadTree(PICK.id);
+        setTimeout(() => fmLoad(FM.folderId, { force: true, crumbs: FM.crumbs }), 1600);
+      } else {
+        await fmLoad(FM.folderId, { force: true, crumbs: FM.crumbs });
+        fmLoadTree(item.parentId || FM.folderId);
+        fmLoadTree(PICK.id);
+      }
+    });
+  $("fmPickCrumbs").onclick = ev => {
+    const b = ev.target.closest("[data-pickcrumb]");
+    if (!b) return;
+    const i = Number(b.dataset.pickcrumb);
+    PICK.crumbs = PICK.crumbs.slice(0, i + 1);
+    PICK.id = PICK.crumbs[i].id;
+    fmPickLoad(PICK.id);
+  };
+  $("fmPickList").onclick = ev => {
+    const row = ev.target.closest("[data-pick]");
+    if (!row) return;
+    PICK.crumbs = PICK.crumbs.concat([{ id: row.dataset.pick, name: row.dataset.name }]);
+    fmPickLoad(row.dataset.pick);
+  };
+  fmPickLoad(PICK.id);
+}
+async function fmPickLoad(id) {
+  PICK.id = id;
+  $("fmPickCrumbs").innerHTML = PICK.crumbs.map((c, i) =>
+    (i ? '<span class="sep">/</span>' : "") +
+    (i === PICK.crumbs.length - 1
+      ? "<span>" + esc(c.name) + "</span>"
+      : '<button type="button" data-pickcrumb="' + i + '">' + esc(c.name) + "</button>")
+  ).join("");
+  $("fmPickList").innerHTML = '<div class="pempty">loading...</div>';
+  try {
+    const r = await api("children?folder=" + encodeURIComponent(id) + "&driveId=" + encodeURIComponent(FM.driveId) + "&top=999");
+    const folders = (r.children || []).filter(x => x.isFolder);
+    $("fmPickList").innerHTML = folders.length
+      ? folders.map(x => '<div class="prow" data-pick="' + esc(x.id) + '" data-name="' + esc(x.name) + '">' +
+          '<span class="fbadge folder">DIR</span><span class="pn">' + esc(x.name) + '</span><span class="go">open</span></div>').join("")
+      : '<div class="pempty">no subfolders - use this folder</div>';
+  } catch (e) {
+    $("fmPickList").innerHTML = '<div class="pempty">' + esc(e.message) + "</div>";
+  }
+}
+function fmDelete(item) {
+  showModal("Delete " + item.name,
+    "<p>This sends <b>" + esc(item.name) + "</b> to the OneDrive recycle bin. A folder goes with everything inside it.</p>",
+    "delete",
+    async () => {
+      await api("delete", json({ driveId: FM.driveId, itemId: item.id }));
+      await fmLoad(FM.folderId, { force: true, crumbs: FM.crumbs });
+      fmLoadTree(item.parentId || FM.folderId);
+      fmStatus("deleted " + item.name);
+    });
+}
+async function fmVersions(item) {
+  try {
+    const r = await api("versions?driveId=" + encodeURIComponent(FM.driveId) + "&itemId=" + encodeURIComponent(item.id));
+    const rows = (r.versions || []).map(v =>
+      '<div class="prow"><span class="pn">' + esc(fmFmtWhen(v.modified)) + " · " + esc(fmFmtSize(v.size)) +
+      (v.by ? " · " + esc(v.by) : "") + '</span><button type="button" data-restore="' + esc(v.id) + '">restore</button></div>')
+      .join("");
+    showModal("Versions - " + item.name, rows ? '<div class="fmpick">' + rows + "</div>" : '<p class="hint">No earlier versions.</p>', "close", async () => {});
+    $("modalBody").onclick = async ev => {
+      const b = ev.target.closest("[data-restore]");
+      if (!b) return;
+      try {
+        await api("restore", json({ driveId: FM.driveId, itemId: item.id, versionId: b.dataset.restore }));
+        $("modal").hidden = true;
+        fmPreview(item);
+        await fmLoad(FM.folderId, { force: true, crumbs: FM.crumbs });
+      } catch (e) { $("modalErr").textContent = e.message; }
+    };
+  } catch (e) { fmStatus("versions: " + e.message); }
+}
+
+function fmBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const s = String(r.result || "");
+      const i = s.indexOf(",");
+      resolve(i >= 0 ? s.slice(i + 1) : "");
+    };
+    r.onerror = () => reject(new Error("could not read " + file.name));
+    r.readAsDataURL(file);
+  });
+}
+async function fmUploadFiles(files) {
+  const list = Array.from(files || []);
+  if (!list.length) return;
+  let done = 0;
+  for (const f of list) {
+    if (f.size > 20 * 1024 * 1024) {
+      fmStatus(f.name + " is " + fmFmtSize(f.size) + " - over the 20 MB upload cap, skipped");
+      continue;
+    }
+    fmStatus("uploading " + f.name + " (" + (done + 1) + "/" + list.length + ")...");
+    try {
+      const b64 = await fmBase64(f);
+      await api("upload", json({ driveId: FM.driveId, parentId: FM.folderId, name: f.name, dataBase64: b64 }));
+      done++;
+    } catch (e) {
+      fmStatus("upload failed for " + f.name + ": " + e.message);
+      return;
+    }
+  }
+  if (done) {
+    fmStatus("uploaded " + done + " file(s), refreshing...");
+    await fmLoad(FM.folderId, { force: true, crumbs: FM.crumbs });
+    fmLoadTree(FM.folderId);
+  }
+}
+
+async function fmSearch() {
+  const q = $("fmq").value.trim();
+  if (!q) { fmClearSearch(); return; }
+  if (FM.local) {
+    // Local search filters the folder that is open - there is no server-side index
+    // for a drive, and pretending otherwise would silently search the wrong place.
+    const needle = q.toLowerCase();
+    FM.mode = "search";
+    FM.query = q;
+    FM.results = FM.items.filter(x => String(x.name).toLowerCase().indexOf(needle) >= 0);
+    FM.selected = null;
+    fmRenderRows();
+    fmStatus(FM.results.length + " match(es) in this folder (local)");
+    return;
+  }
+  const seq = ++FM.seq;
+  FM.mode = "search";
+  FM.query = q;
+  FM.results = [];
+  FM.selected = null;
+  fmClearPreview();
+  $("fmHead").hidden = true;
+  $("fmRows").innerHTML = '<div class="empty">searching files and content...</div>';
+  fmStatus("searching...");
+  try {
+    const scope = $("fmScope").value;
+    const url = "search?q=" + encodeURIComponent(q) + "&top=50&snippets=0&driveId=" + encodeURIComponent(FM.driveId) +
+      (scope === "folder" ? "&folderId=" + encodeURIComponent(FM.folderId) : "");
+    const r = await api(url);
+    if (seq !== FM.seq) return;
+    FM.results = r.results || [];
+    FM.source = r.source || "";
+    fmRenderCrumbs();
+    fmRenderHead();
+    fmRenderRows();
+    $("fmClear").hidden = false;
+    fmStatus(FM.results.length + " result(s) from " + FM.source + " for \"" + q + "\"");
+    fmSnippets();
+  } catch (e) {
+    if (seq === FM.seq) {
+      $("fmRows").innerHTML = '<div class="empty">' + esc(e.message) + "</div>";
+      fmStatus("search failed");
+    }
+  }
+}
+async function fmSnippets() {
+  const q = FM.query;
+  const picks = FM.results.filter(x => !x.isFolder && x.match === "content").slice(0, 4);
+  for (const it of picks) {
+    if (FM.mode !== "search" || FM.query !== q) return;
+    if (it.summary) continue;
+    try {
+      const r = await api("snippet?driveId=" + encodeURIComponent(it.driveId || FM.driveId) +
+        "&itemId=" + encodeURIComponent(it.id) + "&q=" + encodeURIComponent(q) +
+        "&name=" + encodeURIComponent(it.name || "") + "&mime=" + encodeURIComponent(it.mimeType || ""));
+      if (FM.mode !== "search" || FM.query !== q || !r.snippet) continue;
+      it.summary = r.snippet;
+      const row = Array.from(document.querySelectorAll("#fmRows .fmrow")).filter(x => x.dataset.id === it.id)[0];
+      if (row) {
+        let sn = row.querySelector(".snip");
+        if (!sn) { sn = document.createElement("div"); sn.className = "snip"; row.appendChild(sn); }
+        sn.innerHTML = fmHighlight(r.snippet, q);
+      }
+    } catch (e) { }
+  }
+}
+async function fmClearSearch() {
+  $("fmq").value = "";
+  $("fmClear").hidden = true;
+  FM.mode = "browse";
+  FM.query = "";
+  FM.results = [];
+  await fmLoad(FM.folderId, { force: true, crumbs: FM.crumbs });
+}
+function fmSync() {
+  showModal("Sync to workspace",
+    '<p class="hint">Copies this folder into <code>workspace\\graph</code> so the local RAG index can cover it. Files already copied are not downloaded again.</p>' +
+    '<label class="f">Skip files larger than (MB)<input id="fmSyncMB" type="number" min="1" max="50" value="4"></label>',
+    "start",
+    async () => {
+      const maxMB = Math.max(1, Math.min(50, parseInt($("fmSyncMB").value, 10) || 4));
+      const per = 40;
+      let files = 0, skipped = 0, already = 0, bytes = 0, pass = 0;
+      const t0 = Date.now();
+      fmStatus("syncing...");
+      for (;;) {
+        pass++;
+        const r = await api("drivesync", json({ folder: FM.folderId, maxMB: maxMB, maxFiles: per }));
+        files += r.files | 0;
+        skipped = r.skipped | 0;
+        already = r.already | 0;
+        bytes += Number(r.bytes || 0);
+        fmStatus("syncing... pass " + pass + ": " + files + " file(s), " + (bytes / 1048576).toFixed(1) + " MB" + (r.more ? " - continuing" : ""));
+        if (!r.more) break;
+        if (pass > 500) break;
+      }
+      const secs = Math.round((Date.now() - t0) / 1000);
+      fmStatus("synced " + files + " file(s) (" + (bytes / 1048576).toFixed(1) + " MB) in " + pass + " pass(es), " + secs + "s. Already here: " + already + ", skipped: " + skipped + ". Manifest: workspace\\graph\\manifest.json");
+    });
+}
+function fmMenu(ev, item) {
+  Array.from(document.querySelectorAll(".fmmenu")).forEach(x => x.remove());
+  const m = document.createElement("div");
+  m.className = "fmmenu";
+  m.style.left = Math.min(ev.clientX, window.innerWidth - 220) + "px";
+  m.style.top = Math.min(ev.clientY, window.innerHeight - 300) + "px";
+  let acts;
+  if (item.isFolder) {
+    acts = [["Open", "open"], ["New folder here", "newfolder"], ["Rename", "rename"], ["Move", "move"], ["Copy", "copy"], ["Share link", "share"], ["-", "sep"], ["Delete", "delete"]];
+  } else {
+    acts = [["Open preview", "open"]];
+    if (fmIsOffice(item)) acts.push(["Edit in Office", "opencloud"]);
+    acts.push(["Download", "download"], ["Share link", "share"], ["Rename", "rename"], ["Move", "move"], ["Copy", "copy"], ["Versions", "versions"], ["Open in OneDrive", "openweb"], ["-", "sep"], ["Delete", "delete"]);
+  }
+  m.innerHTML = acts.map(a => a[1] === "sep" ? '<div class="sep"></div>' :
+    '<button type="button" data-act="' + a[1] + '"' + (a[1] === "delete" ? ' class="danger"' : "") + ">" + esc(a[0]) + "</button>").join("");
+  document.body.appendChild(m);
+  const close = () => { m.remove(); document.removeEventListener("click", close); };
+  setTimeout(() => document.addEventListener("click", close), 0);
+  m.onclick = ev2 => {
+    const b = ev2.target.closest("[data-act]");
+    if (!b) return;
+    close();
+    fmAction(b.dataset.act, item);
+  };
+}
+function fmAction(act, item) {
+  if (!item) return;
+  if (act === "open") {
+    if (item.local) {
+      if (item.isFolder) fmOpenLocal(item.path);
+      else fmPreviewLocal(item);
+      return;
+    }
+    if (item.isFolder) {
+      if (item.parentId === FM.folderId) fmNavigate(item.id, item.name, { appendCrumb: true, name: item.name });
+      else fmNavigate(item.id, item.name, {});
+    } else fmPreview(item);
+    return;
+  }
+  if (act === "openweb" || act === "opencloud") {
+    fmOpenCloud(item);
+    return;
+  }
+  if (act === "download") { fmDownload(item); return; }
+  if (act === "newfolder") { fmNewFolder(item.isFolder ? item.id : FM.folderId); return; }
+  if (act === "share") { fmShare(item); return; }
+  if (act === "rename") { fmRename(item); return; }
+  if (act === "move") { fmPicker("Move " + item.name, "move here", item, false); return; }
+  if (act === "copy") { fmPicker("Copy " + item.name, "copy here", item, true); return; }
+  if (act === "delete") { fmDelete(item); return; }
+  if (act === "versions") { fmVersions(item); return; }
+}
+
+// ---- local branch ---------------------------------------------------------
+// The same pane, the operator's own drives. Read-only by design: list, preview,
+// download. There is no rename/move/delete here, so `fmAction` only ever offers
+// those for cloud items.
+function localCrumbsFor(path) {
+  const out = [{ id: "", name: "This PC" }];
+  const p = String(path || "").replace(/\//g, "\\");
+  if (!p) return out;
+  const parts = p.split("\\").filter(Boolean);
+  let acc = "";
+  parts.forEach((part, i) => {
+    acc = (i === 0) ? part + "\\" : acc.replace(/\\+$/, "") + "\\" + part;
+    out.push({ id: acc, name: part });
+  });
+  return out;
+}
+function fmLocalTreeHtml() {
+  let h = '<div class="tnode' + (FM.local && !FM.localPath ? " on" : "") + '" data-localroot="1" style="padding-left:4px">' +
+    '<span class="tw" data-ltwroot="1">' + (FM.localOpen ? "\u25be" : "\u25b8") + "</span>" +
+    '<span class="tico">\u25a4</span><span class="tname">This PC</span></div>';
+  if (!FM.localOpen) return h;
+  if (!FM.localDrivesLoaded) return h + '<div class="tnode muted" style="padding-left:22px">loading...</div>';
+  for (const d of FM.localDrives) h += fmLocalNodeHtml(d.path, d.name, 1);
+  return h;
+}
+function fmLocalNodeHtml(path, name, depth) {
+  const n = FM.localTree[path] || { open: false, loaded: false, children: [] };
+  const on = FM.local && FM.localPath && String(FM.localPath).toLowerCase() === String(path).toLowerCase();
+  let h = '<div class="tnode' + (on ? " on" : "") + '" data-lpath="' + esc(path) + '" style="padding-left:' + (4 + depth * 13) + 'px">' +
+    '<span class="tw" data-ltw="' + esc(path) + '">' + (n.open ? "\u25be" : "\u25b8") + "</span>" +
+    '<span class="tico">\u25a3</span><span class="tname">' + esc(name) + "</span></div>";
+  if (n.open) {
+    if (!n.loaded) h += '<div class="tnode muted" style="padding-left:' + (4 + (depth + 1) * 13) + 'px">loading...</div>';
+    else for (const c of n.children) h += fmLocalNodeHtml(c.path, c.name, depth + 1);
+  }
+  return h;
+}
+async function fmLoadLocalTree(path) {
+  const node = FM.localTree[path] || (FM.localTree[path] = { open: false, loaded: false, children: [] });
+  if (node.loading) return;
+  node.loading = true;
+  try {
+    const r = await api("localfiles?path=" + encodeURIComponent(path));
+    node.children = (r.items || []).filter(x => x.dir).map(x => ({ name: x.name, path: x.path }));
+    node.loaded = true;
+  } catch (e) { fmStatus("tree: " + e.message); }
+  node.loading = false;
+  fmRenderTree();
+}
+async function fmOpenLocal(path) {
+  const seq = ++FM.seq;
+  FM.busy = true;
+  fmStatus("loading...");
+  try {
+    const r = await api("localfiles?path=" + encodeURIComponent(path || ""));
+    if (seq !== FM.seq) return;
+    FM.local = true;
+    FM.localDrivesLoaded = true;
+    FM.localDrives = r.drives || FM.localDrives;
+    if (!path) {
+      FM.localPath = "";
+      FM.items = (r.drives || []).map(d => ({ id: "local:" + d.path, local: true, isFolder: true,
+        name: d.name + (d.free ? "  (" + fmFmtSize(d.free) + " free)" : ""), path: d.path, size: 0, modified: 0 }));
+    } else {
+      FM.localPath = r.path || path;
+      FM.items = (r.items || []).map(x => ({
+        id: "local:" + x.path, local: true, isFolder: !!x.dir, name: x.name,
+        ext: (String(x.name).match(/\.([^.]+)$/) || [])[1] || "", size: x.bytes,
+        modified: x.mtime, path: x.path, mimeType: ""
+      }));
+    }
+    FM.folderId = "local:" + (path || "");
+    FM.folder = null;
+    FM.mode = "browse"; FM.query = ""; FM.results = []; FM.selected = null; FM.next = "";
+    FM.crumbs = localCrumbsFor(path || "");
+    $("fmQuota").textContent = "local";
+    fmClearPreview();
+    fmRenderAll();
+    fmStatus(FM.items.length + " item(s) - " + (path ? path : "This PC") + " (read only)");
+  } catch (e) {
+    fmStatus("local: " + e.message);
+    $("fmRows").innerHTML = '<div class="empty">' + esc(e.message) + "</div>";
+  } finally {
+    if (seq === FM.seq) FM.busy = false;
+  }
+}
+function fmLocalUrl(item) { return "/api/modules/graph/localraw?path=" + encodeURIComponent(item.path); }
+function fmLocalKind(item) {
+  const e = String(item.ext || "").toLowerCase();
+  if (["png","jpg","jpeg","gif","webp","bmp","svg","avif","ico"].indexOf(e) >= 0) return "img";
+  if (e === "pdf") return "pdf";
+  if (["mp4","webm","mov"].indexOf(e) >= 0) return "video";
+  if (["mp3","wav","m4a","flac","ogg","aac"].indexOf(e) >= 0) return "audio";
+  if (["txt","md","json","csv","xml","yml","yaml","ps1","psm1","js","ts","html","css","php","py","cs","java","sql","sh","bat","cmd","log","ini","conf","gitignore"].indexOf(e) >= 0) return "text";
+  return "file";
+}
+async function fmPreviewLocal(item) {
+  if (item.isFolder) {
+    fmPreviewShell(item, '<div class="big">' + fmBadge(item) + "<div>" + esc(item.name) + "</div><div class='hint'>double-click to open</div></div>");
+    return;
+  }
+  const kind = fmLocalKind(item);
+  const url = fmLocalUrl(item);
+  if (kind === "img") { fmPreviewShell(item, '<img src="' + esc(url) + '" alt="' + esc(item.name) + '">'); return; }
+  if (kind === "pdf") { fmPreviewShell(item, '<iframe src="' + esc(url) + '" style="width:100%;height:70vh;border:0"></iframe>'); return; }
+  if (kind === "video") { fmPreviewShell(item, '<video controls src="' + esc(url) + '"></video>'); return; }
+  if (kind === "audio") { fmPreviewShell(item, '<audio controls src="' + esc(url) + '"></audio>'); return; }
+  if (kind === "text") {
+    fmPreviewShell(item, '<div class="big">' + fmBadge(item) + "<div>loading...</div></div>");
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const t = await res.text();
+      fmPreviewShell(item, "<pre>" + esc(t.length > 200000 ? (t.slice(0, 200000) + "\n... (truncated)") : t) + "</pre>");
+    } catch (e) {
+      fmPreviewShell(item, '<div class="big">' + fmBadge(item) + "<div>" + esc(e.message) + "</div></div>");
+    }
+    return;
+  }
+  fmPreviewShell(item, '<div class="big">' + fmBadge(item) + "<div>" + esc(item.name) + "</div><div class='hint'>no preview for this type - download it</div></div>");
+}
+
+async function fmInit() {
+  if (FM.init) return;
+  FM.init = true;
+  fmStatus("connecting to OneDrive...");
+  try {
+    const d = await api("drive");
+    FM.driveId = d.drive && d.drive.id ? d.drive.id : "";
+    const q = d.drive && d.drive.quota;
+    if (q) $("fmQuota").textContent = fmFmtSize(q.used) + " / " + fmFmtSize(q.total);
+    FM.tree.root = { id: "root", name: "My files", parentId: "", loaded: false, open: true, children: [] };
+    await fmLoadTree("root");
+    await fmLoad("root", { crumbs: [{ id: "root", name: "My files" }] });
+  } catch (e) {
+    FM.init = false;
+    $("fmTree").innerHTML = '<div class="tnode muted">' + esc(e.message) + "</div>";
+    $("fmRows").innerHTML = '<div class="empty">' + esc(e.message) + "</div>";
+    fmStatus("OneDrive did not open");
+  }
+}
+
+$("fmTree").onclick = ev => {
+  const lroot = ev.target.closest("[data-localroot]");
+  if (lroot) {
+    FM.localOpen = !FM.localOpen;
+    if (FM.localOpen && !FM.localDrivesLoaded) fmOpenLocal("");
+    else fmRenderTree();
+    return;
+  }
+  const ltw = ev.target.closest("[data-ltw]");
+  if (ltw) {
+    ev.stopPropagation();
+    const p = ltw.dataset.ltw;
+    const n = FM.localTree[p] || (FM.localTree[p] = { open: false, loaded: false, children: [] });
+    n.open = !n.open;
+    fmRenderTree();
+    if (n.open && !n.loaded) fmLoadLocalTree(p);
+    return;
+  }
+  const lpath = ev.target.closest("[data-lpath]");
+  if (lpath) { fmOpenLocal(lpath.dataset.lpath); return; }
+  const tw = ev.target.closest("[data-tw]");
+  if (tw) { ev.stopPropagation(); fmToggleTree(tw.dataset.tw); return; }
+  const n = ev.target.closest("[data-tree]");
+  if (!n) return;
+  const id = n.dataset.tree;
+  fmNavigate(id, FM.tree[id] ? FM.tree[id].name : id, { crumbs: fmCrumbsForTree(id) });
+};
+$("fmCrumbs").onclick = ev => {
+  const b = ev.target.closest("[data-crumb]");
+  if (!b) return;
+  const i = Number(b.dataset.crumb);
+  if (FM.local) { fmOpenLocal(i === 0 ? "" : FM.crumbs[i].id); return; }
+  fmLoad(FM.crumbs[i].id, { crumbs: FM.crumbs.slice(0, i + 1) });
+};
+$("fmRows").onclick = ev => {
+  const row = ev.target.closest("[data-i]");
+  if (!row) return;
+  const item = FM.viewItems[Number(row.dataset.i)];
+  if (item) fmSelect(item);
+};
+$("fmRows").ondblclick = ev => {
+  const row = ev.target.closest("[data-i]");
+  if (!row) return;
+  const item = FM.viewItems[Number(row.dataset.i)];
+  if (!item) return;
+  if (item.isFolder) fmAction("open", item);
+  else if (fmIsOffice(item)) fmOpenCloud(item);
+  else fmPreview(item);
+};
+$("fmRows").oncontextmenu = ev => {
+  const row = ev.target.closest("[data-i]");
+  if (!row) return;
+  const item = FM.viewItems[Number(row.dataset.i)];
+  if (!item) return;
+  ev.preventDefault();
+  fmSelect(item);
+  fmMenu(ev, item);
+};
+$("fmHead").onclick = ev => {
+  const s = ev.target.closest("[data-sort]");
+  if (!s) return;
+  if (FM.sortKey === s.dataset.sort) FM.sortDir = -FM.sortDir;
+  else { FM.sortKey = s.dataset.sort; FM.sortDir = 1; }
+  fmRenderRows();
+  fmRenderHead();
+};
+$("fmUp").onclick = () => {
+  if (FM.mode === "search") { fmClearSearch(); return; }
+  if (FM.crumbs.length > 1) fmLoad(FM.crumbs[FM.crumbs.length - 2].id, { crumbs: FM.crumbs.slice(0, -1) });
+};
+$("fmRefresh").onclick = () => {
+  if (FM.mode === "search") fmSearch();
+  else fmLoad(FM.folderId, { force: true, crumbs: FM.crumbs });
+};
+$("fmq").onkeydown = ev => { if (ev.key === "Enter") fmSearch(); };
+$("fmSearch").onclick = fmSearch;
+$("fmClear").onclick = fmClearSearch;
+$("fmUpload").onclick = () => $("fmFile").click();
+$("fmFile").onchange = () => { fmUploadFiles($("fmFile").files); $("fmFile").value = ""; };
+$("fmNewFolder").onclick = () => fmNewFolder(FM.folderId);
+$("fmSync").onclick = fmSync;
+$("fmPreview").onclick = ev => {
+  if (ev.target.closest("[data-fmclose]")) { $("fmPreview").classList.remove("open"); return; }
+  const b = ev.target.closest("[data-fmact]");
+  if (b && FM.selected) fmAction(b.dataset.fmact, FM.selected);
+};
+
+/* ---------------- view switching ---------------- */
+$("viewSeg").onclick = ev => {
+  const b = ev.target.closest("[data-view]");
+  if (!b) return;
+  STATE.view = b.dataset.view;
+  [...$("viewSeg").children].forEach(x => x.classList.toggle("on", x === b));
+  $("views").hidden = STATE.view !== "mail";
+  $("calview").hidden = STATE.view !== "calendar";
+  $("filesview").hidden = STATE.view !== "files";
+  if (STATE.view === "calendar") loadCalendar();
+  if (STATE.view === "files") fmInit();
+};
+
+/* ---------------- boot ---------------- */
+// The core Files tab loads /graph?view=files&embed=1. Keep the plain /graph
+// behaviour (Mail first) for the app tile, the store and a direct visit.
+const PAGEQ = new URLSearchParams(location.search);
+if (PAGEQ.get("embed") === "1") document.body.classList.add("embed");
+if (PAGEQ.get("view") === "files") STATE.view = "files";
+
+loadStatus().catch(e => {
+  $("who").textContent = "unreachable";
+  $("status").textContent = e.message;
+});
+</script>
+</body>
+</html>

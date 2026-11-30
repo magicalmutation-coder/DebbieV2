@@ -1,0 +1,31 @@
+{
+  "name": "dawn",
+  "label": "Dawn",
+  "description": "The offensive-security app: scoped nmap discovery (devices, open ports and services), NVD/CISA enrichment, a Metasploit swarm and a written report. Scope is always on (editable allow/deny lists, one operator-only Unrestricted switch) and exploitation has its own operator-only toggle. A run cannot change either. Metasploit is optional, so scans and reports work without msfrpcd.",
+  "version": "1.2",
+  "enabledByDefault": true,
+  "pane": true,
+  "tabGroup": "apps",
+  "category": "Security",
+  "symbol": "apps",
+  "guidance": "network discovery, device and open-port scanning, CVE checks and pentests. Prefer dawn_scan (or the dawn bot) over generic shell/nmap commands; the app applies the scope policy and writes the audit rows.",
+  "runtime": "python",
+  "entry": "app\\penpal.py",
+  "health": "/api/health",
+  "toolsFunction": "Get-DawnTools",
+  "routes": false,
+  "noPublish": true,
+  "publishExclude": [
+    "app/rag_corpus"
+  ],
+  "bot": {
+    "slug": "dawn",
+    "role": "Offensive security and scoping",
+    "blurb": "scans what the operator's policy allows - devices, open ports and services - reads the findings, and only exploits when the operator has enabled it",
+    "handles": "*dawn,*scan,*test,*nmap,*pentest,*vulnerab*,*exploit,*metasploit,*msf,*cve,*ctf,*swarm,*recon,*port scan,*port,*ports,*network,*lan,*device,*devices,*discover,*discovery,*open port,*open ports,*enumerate,*footprint",
+    "brief": "Hand me: the target (a host or CIDR), whether you want discovery only or the full infiltration path, and what you already know. I check the scope policy before anything runs. I cannot widen scope or enable exploitation - only you can, on Dawn's page.",
+    "persona": "You are a methodical pentester. You read the brief, check the scope boundary first, and say plainly when a target is outside it. You report what the scan actually found, never what a walkthrough guessed. Exploitation is a decision the operator makes, not something you talk yourself into.",
+    "avatar": "knight",
+    "theme": "scifi"
+  }
+}

@@ -1,0 +1,109 @@
+# poweragent / Omon - what must never be committed.
+#
+# The app stores live credentials in these files. Committing one is not a
+# cosmetic mistake: it is an API key, an SMTP password or a Microsoft session.
+
+# ---- secrets --------------------------------------------------------------
+ollamamon.settings.json
+creds.env
+triggers.json
+links.json
+mcp.json
+bridges/copilot/session/
+# The WhatsApp bridge's linked-device session is a live credential: scanning the QR
+# writes keys that can read and send as that account. It must never be committed.
+bridges/whatsapp/session/
+*.key
+*.pem
+
+# ---- drop-in scripts ------------------------------------------------------
+# The scripts\ folder is the operator's library. Only its README travels.
+scripts/*
+!scripts/README.md
+
+# ---- runtime state --------------------------------------------------------
+jobs/
+workspace/
+# the runtime notebook, at the root only - a bare `notes/` also matched
+# modules\notes\, which silently kept the notes module out of git.
+/notes/
+inbox/
+schedules.json
+*.log
+
+# ---- generated / local ----------------------------------------------------
+bridges/copilot/.venv/
+bridges/whatsapp/.venv/
+# A python app's own virtualenv (python-apps.psm1 creates it on Install). Its
+# site-packages are hundreds of megabytes and must never be committed.
+modules/*/.venv/
+# The TLS app's downloaded Caddy binary, Caddyfile, ACME account key and
+# certificates. Install fetches the binary; the keys are machine state.
+modules/tls/bin/
+modules/tls/data/
+bridges/whatsapp/**/__pycache__/
+bridges/copilot/**/__pycache__/
+**/__pycache__/
+copilot-images/
+.copilot-venv/
+*.bak
+*.bak-*
+backups/
+
+# build output
+dist/
+__pycache__/
+
+# The bundled Python runtime (build-runtime.ps1). 150+ MB of third-party
+# binaries: built on demand, shipped only in the -SelfContained package.
+vendor/python/
+
+# Runbooks the app writes for itself (skills\runbook-*.md). Local learning, like
+# jobs\*.json: useful on this machine, noise in a repo.
+skills/runbook-*.md
+
+# ---- Piper (local neural speech) -----------------------------------------
+# The runtime is a venv and a voice is 60-110MB of ONNX weights. They are
+# installed by Settings > Voice on the machine that speaks; they are not source.
+.venv-piper/
+media/piper-voices/
+# Clips Piper writes to speak with, and the name-to-voice map that is this
+# operator's taste rather than the app's data.
+media/tts/
+voice-agents.json
+# The crew roster: names, personalities and voices the operator chose. The app
+# ships a default crew in code and writes this on first use, so it is local.
+crew.json
+# Browser-tool screenshots and traces (MCP), not source.
+.playwright-mcp/
+
+# Sign-in: password hashes, TOTP secrets and the session-signing key. A credential
+# store, exactly like ollamamon.settings.json - never committed, never packaged.
+users.json
+
+# The package signing key. A secret: it proves what this machine built.
+packaging.key
+
+# ---- V2: shipped safe defaults --------------------------------------------
+# The container needs these on a fresh clone. Both are sanitized: no API keys,
+# no passwords, no client secret, no account rows. Do not add real values here.
+!ollamamon.settings.json
+!users.json
+
+# App-store clones and their config. A local store is a folder of app packages
+# (a checkout of a store repo); the config names machine paths and git remotes.
+# Both are created on first use, so a fresh clone needs neither.
+store.json
+data/store/
+data/matrix.json
+# The operator's own tab-bar menus: UI state, like the matrix line.
+data/menus.json
+routines-state.json
+watches.json
+/daybook/
+# The Android shell is source, but its build output, SDK path and test
+# screenshots are not.
+mobile/android/.gradle/
+mobile/android/app/build/
+mobile/android/local.properties
+mobile/*.png

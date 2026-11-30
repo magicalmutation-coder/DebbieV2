@@ -1,0 +1,18 @@
+{
+  "name": "battleships",
+  "label": "Battleships",
+  "description": "Two seats, a 10x10 sea, five ships each and one shot per turn. The fleets are placed for you, so there is no setup turn; click a cell in the 'your shots' grid to fire. Hidden information: you see your own fleet and your own hits, never the other fleet's layout.",
+  "version": "1.0",
+  "enabledByDefault": true,
+  "pane": true,
+  "tabGroup": "apps",
+  "routes": false,
+  "category": "Play",
+  "game": {
+    "name": "battleships",
+    "minPlayers": 2,
+    "maxPlayers": 2,
+    "teams": false,
+    "turnSteps": 1
+  }
+}

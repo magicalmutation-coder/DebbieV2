@@ -1,0 +1,58 @@
+{
+  "name": "graph",
+  "label": "Microsoft 365",
+  "description": "Microsoft Graph for the app's own account: mail, calendar, and a full OneDrive file manager - folder tree, previews, search of names and file content, upload, share links and the usual file actions. Sign-in is a device code against your own app registration; tokens are DPAPI-protected in jobs\\ and never leave the machine.",
+  "version": "1.2",
+  "enabledByDefault": true,
+  "toolsFunction": "Get-GraphTools",
+  "routes": true,
+  "pane": true,
+  "tabGroup": "comms",
+  "tabLabel": "Files",
+  "tabQuery": "view=files&embed=1",
+  "symbol": "files",
+  "help": {
+    "steps": [
+      [
+        "Open the Files tab",
+        "Use the core Files tab in the dashboard bar, or press Files inside /graph. The left pane is the folder tree, the middle the current folder, the right a preview and the item's details. Double-click a folder to open it; single-click a file to preview it."
+      ],
+      [
+        "Search names and content",
+        "The search box matches file names and indexed file content. Choose all OneDrive or this folder. Results show the path and a snippet around the match; clicking one previews it."
+      ],
+      [
+        "Change something",
+        "The toolbar has new folder and upload; right-click a row (or use the preview buttons) for rename, move, copy, delete, share and versions. Delete goes to the OneDrive recycle bin."
+      ],
+      [
+        "Preview types",
+        "Text, images and PDFs render in the pane; Word, Excel and PowerPoint are converted to PDF for a read-only preview. Press Edit in Office (or double-click the file) to edit it in the real cloud app - that opens a new tab because Microsoft does not allow its editor to be framed by another site, and it uses your browser's Microsoft sign-in, not the dashboard's server token."
+      ]
+    ],
+    "fixes": [
+      [
+        "A file will not preview",
+        "Use Download or Open in OneDrive. Office conversion can take a few seconds the first time; a file over 25 MB is served as a download rather than proxied through the dashboard."
+      ],
+      [
+        "Search this folder finds less than all OneDrive",
+        "That is the point: the personal-drive search answers with the whole drive, so this app keeps only results whose path is inside the current folder."
+      ],
+      [
+        "Upload refuses a file",
+        "The browser upload cap is 20 MB per file, the same as the agent's drive_write. Larger files belong in the OneDrive client or the Sync button (workspace\\graph)."
+      ],
+      [
+        "Copy seems to do nothing",
+        "Graph copies asynchronously. The status says the copy started; press refresh after a moment for a large file or folder."
+      ],
+      [
+        "Edit in Office asks me to sign in",
+        "That tab is the real Office web app, so it needs the same Microsoft account signed in in that browser. The dashboard's own Graph token authenticates the file manager, not the editor page."
+      ]
+    ],
+    "shortcuts": [],
+    "slash": []
+  }
+}

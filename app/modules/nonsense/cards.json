@@ -1,0 +1,655 @@
+{
+  "version": 1,
+  "title": "Absolute Nonsense",
+  "note": "Effects are data; the pack evaluates kind + n. Rival-targeted kinds: steal, damage, duel, swap, curse.",
+  "cards": [
+    {
+      "id": "MIS01",
+      "name": "Petty Vandalism",
+      "type": "Mischief",
+      "effect": {
+        "kind": "steal",
+        "n": 1
+      },
+      "text": "Take 1 Gold from a rival.",
+      "line": "The narrator would like it noted that this was avoidable."
+    },
+    {
+      "id": "MIS02",
+      "name": "Borrowed Goat",
+      "type": "Mischief",
+      "effect": {
+        "kind": "steal",
+        "n": 2
+      },
+      "text": "Take 2 Gold from a rival.",
+      "line": "Somewhere, a goose approves."
+    },
+    {
+      "id": "MIS03",
+      "name": "Suspicious Invoice",
+      "type": "Mischief",
+      "effect": {
+        "kind": "gold",
+        "n": 2
+      },
+      "text": "Gain 2 Gold.",
+      "line": "The rules were consulted. The rules have left the building."
+    },
+    {
+      "id": "MIS04",
+      "name": "Strategic Sneeze",
+      "type": "Mischief",
+      "effect": {
+        "kind": "curse"
+      },
+      "text": "Curse a rival: they gain no upkeep Gold next turn.",
+      "line": "This is legally distinct from competence."
+    },
+    {
+      "id": "MIS05",
+      "name": "The Wrong Twin",
+      "type": "Mischief",
+      "effect": {
+        "kind": "swap"
+      },
+      "text": "Swap hands with a rival.",
+      "line": "A decision was made. History will judge it."
+    },
+    {
+      "id": "MIS06",
+      "name": "Loud Silence",
+      "type": "Mischief",
+      "effect": {
+        "kind": "steal",
+        "n": 3
+      },
+      "text": "Take 3 Gold from a rival.",
+      "line": "The table has collectively lowered its standards."
+    },
+    {
+      "id": "MIS07",
+      "name": "Aggressive Politeness",
+      "type": "Mischief",
+      "effect": {
+        "kind": "gold",
+        "n": 3
+      },
+      "text": "Gain 3 Gold.",
+      "line": "Nobody involved will be telling this story accurately."
+    },
+    {
+      "id": "MIS08",
+      "name": "A Small Fire",
+      "type": "Mischief",
+      "effect": {
+        "kind": "damage",
+        "n": 1
+      },
+      "text": "Deal 1 damage to a rival.",
+      "line": "This is what happens when you let the dice speak."
+    },
+    {
+      "id": "MIS09",
+      "name": "The Last Biscuit",
+      "type": "Mischief",
+      "effect": {
+        "kind": "steal",
+        "n": 2
+      },
+      "text": "Take 2 Gold from a rival.",
+      "line": "The narrator has written this down for the recap."
+    },
+    {
+      "id": "MIS10",
+      "name": "Unpaid Intern",
+      "type": "Mischief",
+      "effect": {
+        "kind": "fame",
+        "n": 1
+      },
+      "text": "Gain 1 Fame.",
+      "line": "It is not the worst thing that has happened tonight."
+    },
+    {
+      "id": "MIS11",
+      "name": "Confiscated Sock",
+      "type": "Mischief",
+      "effect": {
+        "kind": "gold",
+        "n": 1
+      },
+      "text": "Gain 1 Gold.",
+      "line": "The narrator would like it noted that this was avoidable."
+    },
+    {
+      "id": "MIS12",
+      "name": "Mild Treason",
+      "type": "Mischief",
+      "effect": {
+        "kind": "curse"
+      },
+      "text": "Curse a rival: they gain no upkeep Gold next turn.",
+      "line": "Somewhere, a goose approves."
+    },
+    {
+      "id": "ITE01",
+      "name": "Cursed Ladle",
+      "type": "Items",
+      "effect": {
+        "kind": "power",
+        "n": 2
+      },
+      "text": "Gain 2 Power this turn.",
+      "line": "The rules were consulted. The rules have left the building."
+    },
+    {
+      "id": "ITE02",
+      "name": "Suspicious Sausage",
+      "type": "Items",
+      "effect": {
+        "kind": "gold",
+        "n": 2
+      },
+      "text": "Gain 2 Gold.",
+      "line": "This is legally distinct from competence."
+    },
+    {
+      "id": "ITE03",
+      "name": "The Good Chair",
+      "type": "Items",
+      "effect": {
+        "kind": "heal",
+        "n": 2
+      },
+      "text": "Heal 2 HP.",
+      "line": "A decision was made. History will judge it."
+    },
+    {
+      "id": "ITE04",
+      "name": "Emergency Boot",
+      "type": "Items",
+      "effect": {
+        "kind": "draw",
+        "n": 1
+      },
+      "text": "Draw 1 card(s).",
+      "line": "The table has collectively lowered its standards."
+    },
+    {
+      "id": "ITE05",
+      "name": "Gravy Boat",
+      "type": "Items",
+      "effect": {
+        "kind": "power",
+        "n": 3
+      },
+      "text": "Gain 3 Power this turn.",
+      "line": "Nobody involved will be telling this story accurately."
+    },
+    {
+      "id": "ITE06",
+      "name": "Folding Goat",
+      "type": "Items",
+      "effect": {
+        "kind": "companion",
+        "n": 1
+      },
+      "text": "Gain a companion: +1 Gold every upkeep.",
+      "line": "This is what happens when you let the dice speak."
+    },
+    {
+      "id": "ITE07",
+      "name": "A Large Rock",
+      "type": "Items",
+      "effect": {
+        "kind": "gold",
+        "n": 1
+      },
+      "text": "Gain 1 Gold.",
+      "line": "The narrator has written this down for the recap."
+    },
+    {
+      "id": "ITE08",
+      "name": "The Spare Key",
+      "type": "Items",
+      "effect": {
+        "kind": "heal",
+        "n": 1
+      },
+      "text": "Heal 1 HP.",
+      "line": "It is not the worst thing that has happened tonight."
+    },
+    {
+      "id": "ITE09",
+      "name": "Questionable Map",
+      "type": "Items",
+      "effect": {
+        "kind": "power",
+        "n": 1
+      },
+      "text": "Gain 1 Power this turn.",
+      "line": "The narrator would like it noted that this was avoidable."
+    },
+    {
+      "id": "ITE10",
+      "name": "Lucky Pebble",
+      "type": "Items",
+      "effect": {
+        "kind": "draw",
+        "n": 2
+      },
+      "text": "Draw 2 card(s).",
+      "line": "Somewhere, a goose approves."
+    },
+    {
+      "id": "ITE11",
+      "name": "Rusty Crown",
+      "type": "Items",
+      "effect": {
+        "kind": "companion",
+        "n": 1
+      },
+      "text": "Gain a companion: +1 Gold every upkeep.",
+      "line": "The rules were consulted. The rules have left the building."
+    },
+    {
+      "id": "ITE12",
+      "name": "Umbrella of Regret",
+      "type": "Items",
+      "effect": {
+        "kind": "power",
+        "n": 2
+      },
+      "text": "Gain 2 Power this turn.",
+      "line": "This is legally distinct from competence."
+    },
+    {
+      "id": "MON01",
+      "name": "Angry Goose",
+      "type": "Monsters",
+      "effect": {
+        "kind": "damage",
+        "n": 1
+      },
+      "text": "Deal 1 damage to a rival.",
+      "line": "A decision was made. History will judge it."
+    },
+    {
+      "id": "MON02",
+      "name": "Tax Dragon",
+      "type": "Monsters",
+      "effect": {
+        "kind": "boss",
+        "n": 2
+      },
+      "text": "Deal 2 damage to the boss.",
+      "line": "The table has collectively lowered its standards."
+    },
+    {
+      "id": "MON03",
+      "name": "Unionised Cheese Wheel",
+      "type": "Monsters",
+      "effect": {
+        "kind": "damage",
+        "n": 2
+      },
+      "text": "Deal 2 damage to a rival.",
+      "line": "Nobody involved will be telling this story accurately."
+    },
+    {
+      "id": "MON04",
+      "name": "Ancient Goose King",
+      "type": "Monsters",
+      "effect": {
+        "kind": "boss",
+        "n": 3
+      },
+      "text": "Deal 3 damage to the boss.",
+      "line": "This is what happens when you let the dice speak."
+    },
+    {
+      "id": "MON05",
+      "name": "Karen the Eternal",
+      "type": "Monsters",
+      "effect": {
+        "kind": "power",
+        "n": 2
+      },
+      "text": "Gain 2 Power this turn.",
+      "line": "The narrator has written this down for the recap."
+    },
+    {
+      "id": "MON06",
+      "name": "Derek, Destroyer of Tuesdays",
+      "type": "Monsters",
+      "effect": {
+        "kind": "damage",
+        "n": 3
+      },
+      "text": "Deal 3 damage to a rival.",
+      "line": "It is not the worst thing that has happened tonight."
+    },
+    {
+      "id": "MON07",
+      "name": "The Unlicensed Wizard",
+      "type": "Monsters",
+      "effect": {
+        "kind": "boss",
+        "n": 1
+      },
+      "text": "Deal 1 damage to the boss.",
+      "line": "The narrator would like it noted that this was avoidable."
+    },
+    {
+      "id": "MON08",
+      "name": "A Very Tall Sheep",
+      "type": "Monsters",
+      "effect": {
+        "kind": "damage",
+        "n": 2
+      },
+      "text": "Deal 2 damage to a rival.",
+      "line": "Somewhere, a goose approves."
+    },
+    {
+      "id": "MON09",
+      "name": "Office Gremlin",
+      "type": "Monsters",
+      "effect": {
+        "kind": "boss",
+        "n": 2
+      },
+      "text": "Deal 2 damage to the boss.",
+      "line": "The rules were consulted. The rules have left the building."
+    },
+    {
+      "id": "MON10",
+      "name": "Sentient Fog",
+      "type": "Monsters",
+      "effect": {
+        "kind": "damage",
+        "n": 1
+      },
+      "text": "Deal 1 damage to a rival.",
+      "line": "This is legally distinct from competence."
+    },
+    {
+      "id": "MON11",
+      "name": "The Second Goose",
+      "type": "Monsters",
+      "effect": {
+        "kind": "power",
+        "n": 1
+      },
+      "text": "Gain 1 Power this turn.",
+      "line": "A decision was made. History will judge it."
+    },
+    {
+      "id": "MON12",
+      "name": "Landlord of the Deep",
+      "type": "Monsters",
+      "effect": {
+        "kind": "boss",
+        "n": 3
+      },
+      "text": "Deal 3 damage to the boss.",
+      "line": "The table has collectively lowered its standards."
+    },
+    {
+      "id": "EVE01",
+      "name": "Mandatory Karaoke",
+      "type": "Events",
+      "effect": {
+        "kind": "allgold",
+        "n": 1
+      },
+      "text": "Every seat gains 1 Gold.",
+      "line": "Nobody involved will be telling this story accurately."
+    },
+    {
+      "id": "EVE02",
+      "name": "The Moon Is Late",
+      "type": "Events",
+      "effect": {
+        "kind": "draw",
+        "n": 2
+      },
+      "text": "Draw 2 card(s).",
+      "line": "This is what happens when you let the dice speak."
+    },
+    {
+      "id": "EVE03",
+      "name": "Everyone Gets a Hat",
+      "type": "Events",
+      "effect": {
+        "kind": "allgold",
+        "n": 2
+      },
+      "text": "Every seat gains 2 Gold.",
+      "line": "The narrator has written this down for the recap."
+    },
+    {
+      "id": "EVE04",
+      "name": "National Nap Day",
+      "type": "Events",
+      "effect": {
+        "kind": "randomgold",
+        "n": 3
+      },
+      "text": "A random rival loses 3 Gold.",
+      "line": "It is not the worst thing that has happened tonight."
+    },
+    {
+      "id": "EVE05",
+      "name": "The Rents Due",
+      "type": "Events",
+      "effect": {
+        "kind": "heal",
+        "n": 2
+      },
+      "text": "Heal 2 HP.",
+      "line": "The narrator would like it noted that this was avoidable."
+    },
+    {
+      "id": "EVE06",
+      "name": "Sudden Pigeons",
+      "type": "Events",
+      "effect": {
+        "kind": "alldraw",
+        "n": 1
+      },
+      "text": "Every seat draws 1 card(s).",
+      "line": "Somewhere, a goose approves."
+    },
+    {
+      "id": "EVE07",
+      "name": "A Door Appears",
+      "type": "Events",
+      "effect": {
+        "kind": "gold",
+        "n": 2
+      },
+      "text": "Gain 2 Gold.",
+      "line": "The rules were consulted. The rules have left the building."
+    },
+    {
+      "id": "EVE08",
+      "name": "The Sun Flickers",
+      "type": "Events",
+      "effect": {
+        "kind": "randomgold",
+        "n": 2
+      },
+      "text": "A random rival loses 2 Gold.",
+      "line": "This is legally distinct from competence."
+    },
+    {
+      "id": "EVE09",
+      "name": "Free Bread",
+      "type": "Events",
+      "effect": {
+        "kind": "fame",
+        "n": 1
+      },
+      "text": "Gain 1 Fame.",
+      "line": "A decision was made. History will judge it."
+    },
+    {
+      "id": "EVE10",
+      "name": "Rude Weather",
+      "type": "Events",
+      "effect": {
+        "kind": "allgold",
+        "n": 1
+      },
+      "text": "Every seat gains 1 Gold.",
+      "line": "The table has collectively lowered its standards."
+    },
+    {
+      "id": "EVE11",
+      "name": "The Floor Is Lava",
+      "type": "Events",
+      "effect": {
+        "kind": "heal",
+        "n": 1
+      },
+      "text": "Heal 1 HP.",
+      "line": "Nobody involved will be telling this story accurately."
+    },
+    {
+      "id": "EVE12",
+      "name": "Formal Apology",
+      "type": "Events",
+      "effect": {
+        "kind": "draw",
+        "n": 1
+      },
+      "text": "Draw 1 card(s).",
+      "line": "This is what happens when you let the dice speak."
+    },
+    {
+      "id": "CHA01",
+      "name": "Duel!",
+      "type": "Chaos",
+      "effect": {
+        "kind": "duel"
+      },
+      "text": "Challenge a rival to a duel: Power + d6 each, the loser drops 2 Gold and the winner takes 1 Fame.",
+      "line": "The narrator has written this down for the recap."
+    },
+    {
+      "id": "CHA02",
+      "name": "Everybody Swap",
+      "type": "Chaos",
+      "effect": {
+        "kind": "swap"
+      },
+      "text": "Swap hands with a rival.",
+      "line": "It is not the worst thing that has happened tonight."
+    },
+    {
+      "id": "CHA03",
+      "name": "Roll for Nonsense",
+      "type": "Chaos",
+      "effect": {
+        "kind": "duel"
+      },
+      "text": "Challenge a rival to a duel: Power + d6 each, the loser drops 2 Gold and the winner takes 1 Fame.",
+      "line": "The narrator would like it noted that this was avoidable."
+    },
+    {
+      "id": "CHA04",
+      "name": "The Hat Chooses",
+      "type": "Chaos",
+      "effect": {
+        "kind": "randomgold",
+        "n": 2
+      },
+      "text": "A random rival loses 2 Gold.",
+      "line": "Somewhere, a goose approves."
+    },
+    {
+      "id": "CHA05",
+      "name": "Accidental Coup",
+      "type": "Chaos",
+      "effect": {
+        "kind": "duel"
+      },
+      "text": "Challenge a rival to a duel: Power + d6 each, the loser drops 2 Gold and the winner takes 1 Fame.",
+      "line": "The rules were consulted. The rules have left the building."
+    },
+    {
+      "id": "CHA06",
+      "name": "Two Gooses Enter",
+      "type": "Chaos",
+      "effect": {
+        "kind": "swap"
+      },
+      "text": "Swap hands with a rival.",
+      "line": "This is legally distinct from competence."
+    },
+    {
+      "id": "CHA07",
+      "name": "The Goblins Unionise",
+      "type": "Chaos",
+      "effect": {
+        "kind": "duel"
+      },
+      "text": "Challenge a rival to a duel: Power + d6 each, the loser drops 2 Gold and the winner takes 1 Fame.",
+      "line": "A decision was made. History will judge it."
+    },
+    {
+      "id": "CHA08",
+      "name": "Reverse Tuesday",
+      "type": "Chaos",
+      "effect": {
+        "kind": "randomgold",
+        "n": 3
+      },
+      "text": "A random rival loses 3 Gold.",
+      "line": "The table has collectively lowered its standards."
+    },
+    {
+      "id": "CHA09",
+      "name": "Pocket Dimension",
+      "type": "Chaos",
+      "effect": {
+        "kind": "duel"
+      },
+      "text": "Challenge a rival to a duel: Power + d6 each, the loser drops 2 Gold and the winner takes 1 Fame.",
+      "line": "Nobody involved will be telling this story accurately."
+    },
+    {
+      "id": "CHA10",
+      "name": "A Wild Audit",
+      "type": "Chaos",
+      "effect": {
+        "kind": "draw",
+        "n": 2
+      },
+      "text": "Draw 2 card(s).",
+      "line": "This is what happens when you let the dice speak."
+    },
+    {
+      "id": "CHA11",
+      "name": "The Dice Revolt",
+      "type": "Chaos",
+      "effect": {
+        "kind": "duel"
+      },
+      "text": "Challenge a rival to a duel: Power + d6 each, the loser drops 2 Gold and the winner takes 1 Fame.",
+      "line": "The narrator has written this down for the recap."
+    },
+    {
+      "id": "CHA12",
+      "name": "Someone Yells Taxes",
+      "type": "Chaos",
+      "effect": {
+        "kind": "swap"
+      },
+      "text": "Swap hands with a rival.",
+      "line": "It is not the worst thing that has happened tonight."
+    }
+  ]
+}

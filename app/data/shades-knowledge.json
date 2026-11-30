@@ -1,0 +1,606 @@
+{
+    "note":  "Hand-written knowledge that is NOT in the atlas page: mechanics, keys, actions, the game\u0027s commands and the puzzles with their solutions. Edited from the atlas page (\u0027add or edit what is known\u0027) or by hand; import-atlas.ps1 merges it into data\\shades-atlas.json as a fallback copy, and the app reads this file directly.",
+    "world":  "games.world.co.uk:23",
+    "mechanics":  [
+                      {
+                          "what":  "How score is earned",
+                          "detail":  "Carrying treasure is worth nothing. Drop it in MAd Kings Room - the King\u0027s treasure room, inside the castle - with DROP T, then SC. The score rises by what you banked, and that is also what saves between resets. Route from the moat: w Drawbridge, nw Castle Courtyard, e Clerks Room, e MAd Kings Room."
+                      },
+                      {
+                          "what":  "Combat",
+                          "detail":  "ATTACK \u003cname\u003e starts a fight, BERSERK is all-out (high risk), FLEE \u003cdir\u003e escapes and drops everything you carry. Killing mobs is a quick way to earn score, but it costs stamina fast, and dying loses the lot - so fight only when healthy, and touch the Strange Little Girl to heal afterwards. Weapons raise fight power: the junior longsword, the rusty longsword, and better ones further in."
+                      },
+                      {
+                          "what":  "Finding treasure and creatures",
+                          "detail":  "WH T finds the nearest treasure and prints where it is; GET T picks up whatever treasure is on the ground here. WH \u003cname\u003e finds a creature or item by name. WHERE is a SPELL, so it can fail (\u0027Your spell failed...either get more points or try again\u0027) - cast it two or three times before giving up, and it needs a certain score to work at all. VALUE \u003cobj\u003e (val t) says what an item is worth before you carry it."
+                      },
+                      {
+                          "what":  "Keys respawn",
+                          "detail":  "Every key respawns at its home room after each game reset, so a key found once can be collected again next reset. Using the wrong key answers \u0027You don\u0027t have the right key.\u0027"
+                      },
+                      {
+                          "what":  "Light and heavy",
+                          "detail":  "A heavy item (the Bomb, weight 2000) forces you to drop everything else when you pick it up. Carry treasure, not ballast."
+                      },
+                      {
+                          "what":  "The drawbridge",
+                          "detail":  "South of the drawbridge, CRANK the machinery with the cranked bar: ONE turn lowers the bridge (\u0027The machinery creaks as you turn...\u0027), and it is a TOGGLE - turning it a second time raises it again. Then w from Moats Bank lands on the Drawbridge, and N is the Castle Courtyard. The toy tiara respawns on that room\u0027s floor after a reset."
+                      },
+                      {
+                          "what":  "Ranks and levels",
+                          "detail":  "Score buys a rank: 0 Novice, 125 Innocent, 250 Quester, 500 Adventurer, 1000 Explorer, 2000 Gallant, 4000 Valiant, 8000 Seer, 15000 Soothsayer, 30000 Enchanter, 50000 Sorcerer, 80000 Necromancer, 125000 Warlock, 200000 Wizard. (Female equivalents are shown by HELP Levels.) Omon at 267 is a Quester; Adventurer is 500."
+                      },
+                      {
+                          "what":  "Treasure is worth more with more players",
+                          "detail":  "The \u0027Current Value\u0027 line in SCORE is what your treasure is worth right now, and it rises with the number of players in the game. Dropping it in the Mad King\u0027s Room banks that figure, so the same tiara pays differently at a quiet hour."
+                      },
+                      {
+                          "what":  "Starting quest route",
+                          "detail":  "From HELP Hints: find Moats Bank and thrice south go, take paths to West, SouthWest, NorthWest, North, Northeast, enter the hollow tree, then SouthEast and East and dig for treasure. A second hint says the cure for low stamina is touching the Girl AND praying in the City church."
+                      },
+                      {
+                          "what":  "When you are lost",
+                          "detail":  "Send EXITS (or EX) to see every exit from the room and where each leads, then LOOK for the description. If the room is not on the atlas, walk one room in any direction and try again - the map usually reappears within a step or two."
+                      },
+                      {
+                          "what":  "Two players",
+                          "detail":  "The crystal wall under the Black Tower and the Singing Pillars both need two players acting at once. One agent cannot solve those alone - note them and move on."
+                      },
+                      {
+                          "what":  "Weight and strength",
+                          "detail":  "Carrying weight eats into STRENGTH. QS shows it as \"Strength: \u003ccarried\u003e/\u003cmax\u003e\" (3000 max for Omon) and SC calls the same figure \"Current Load\". Pick up more than the maximum and you drop EVERYTHING - so bank before the load gets near it. Bomb = 2000, so one heavy item can be most of the budget: check VALUE/weight before filling the bag, and bank after every heavy pickup."
+                      },
+                      {
+                          "what":  "Vials",
+                          "detail":  "Blue Vial teleports you to the Glowing Room in the Castle Walls (a shortcut to an otherwise hard area). Black Vial kills you - it is acid, do not drink. Clear Vial changes your character sex. All three appear in the Glowing Room and elsewhere."
+                      },
+                      {
+                          "what":  "Two and three player puzzles",
+                          "detail":  "Some puzzles cannot be done alone: the crystal wall under the Black Tower needs two players ringing the two Bell Recesses at the same time, and the Singing Pillars need three players on the correct pillars. A solo crawler should record them and leave them alone rather than type into them."
+                      },
+                      {
+                          "what":  "Getting past a blocker",
+                          "detail":  "A creature blocking an exit (\"The tree sprite blocks your way\") is a fight, not a dead end: ATTACK \u003cname\u003e and walk on once it is dead. Omon without a weapon can kill the tree sprite at good health; at low stamina it is not worth it - heal first. The sprite sits south of Large Branch on the way to the Deep Woods and the Locksmith\u0027s Shop, so that route needs it dead or another way round."
+                      },
+                      {
+                          "what":  "Weapons and fight power",
+                          "detail":  "Fight power comes from the weapon you attack WITH - one at a time, named in the command (ATTACK DEER WITH \u003cweapon\u003e); there is no separate equip step. Names are fussy: the rusty longsword is \"rls\", the junior longsword \"jls\", and the whole name works too; a bare \"sword\" is not certain, so try the exact name and then the noun. Early weapons: the woodsmans Axe in the Lumberjacks Tool Shed / Clearing in Forest is the easy one to grab at the start - it weighs 3000, the whole strength budget, so carrying it leaves no room for treasure, but it hits hard. Also: rusty longsword (Philosophers Room, Locksmiths Shop, Shrine above the pillars, 1000), mace (Wizzo the Mayors Parlor, 250), shortsword (South of Arena), sharp knife (Hermit Kitchen, light). POWER \u003cweapon\u003e compares them."
+                      },
+                      {
+                          "what":  "Healing after a fight",
+                          "detail":  "Stamina does not come back on its own quickly. The Strange Little Girl restores it to full when touched (TOUCH GIRL, or GRAB HER); she drifts at random, so WH GIRL finds her, and the /atlas heal button does both. Praying in the City church is the other cure the game hints at."
+                      },
+                      {
+                          "what":  "How a fight actually runs",
+                          "detail":  "ATTACK \u003cmob\u003e provokes a fight (ATTACK GUARD, ATTACK MOUSE, ATTACK DEER) and the rounds then play out by themselves - one command, not one per round (\"Nothing happens\" if you repeat it). To fight WITH a weapon, say so in the command: ATTACK \u003cmob\u003e WITH \u003cweapon\u003e (ATTACK DEER WITH SWORD), one weapon at a time - there is no WIELD/EQUIP/HOLD/DRAW, the game answers \"I didn\u0027t understand that\" to all of them. The name must be the mob\u0027s own name: \"ATTACK tree sprite\" fails because the mob is called SPRITE. Some rooms forbid combat entirely: \"You can\u0027t do that here - by Order.\" Each round prints \"Stamina N, Spells M\" - the only health readout - and it drains fast (the sprite took Omon 73 to 13). A win pays score (\"Your opponent was worth 50 points\"); SAVE straight after or a relogin loses it."
+                      },
+                      {
+                          "what":  "Locked doors and keys",
+                          "detail":  "Several routes in the atlas pass through locked doors that answer \"You will have to unlock it first\" (the message is \"You\u0027ll have to unlock it first\"): the brass gates at the Entrance to the Ruined City, the entrance in the cliff, and the trapdoor in My Ladys Wardrobe. The atlas knows keys but not which link each one locks, so a route can be planned through a door you cannot open - walk it, and when it refuses, treat the room as blocked and pick the next destination or go and find the key."
+                      },
+                      {
+                          "what":  "Brief mode",
+                          "detail":  "BRIEF stops the game describing each room as you move: every step then prints the room name alone (plus anything lying here or standing here). For a script reading each step that is one line instead of a paragraph, and far fewer chances to mistake a description for a room name. The setting lasts for the session, so set it again after every login. VERBOSE reverses it; BRIEF FIGHTS gives short fight messages."
+                      },
+                      {
+                          "what":  "Carried items do not survive a logout",
+                          "detail":  "Verified 2026-11-19: Omon logged out carrying the woodsmans Axe and the brass key (SAVE had confirmed \u0027score and stamina have been saved\u0027), and after the reconnect INV said \u0027Nothing at all\u0027 while the score and fight power were unchanged. SAVE keeps the score; the inventory is not kept with it. So bank treasure and expect anything carried to be gone after a disconnect, a game reset or a server restart. The brass key reappeared at Inside City Entrance after the gate was unlocked."
+                      },
+                      {
+                          "what":  "Loot the moment the game resets",
+                          "detail":  "WHEN prints \u0027Next Game Reset is in N minute(s)\u0027. A reset wipes position but restores ALL treasure (\u0027The Game has been reset, and all the treasure has been restored!\u0027), so a loot run started right after it finds rooms full - while a run at the end of the cycle finds them picked clean, which is what three empty loot rounds at 00:20 looked like. The crawler should read WHEN and hold loot until just after a reset; fighting and key-fetching are worth doing while waiting."
+                      },
+                      {
+                          "what":  "The junior longsword is the starter weapon",
+                          "detail":  "The game\u0027s junior longsword (shorthand JLS) is the usual first weapon - light, and enough to make the tree sprite survivable. It is NOT in the atlas almanac (only the rusty longsword, 1000, is), so \u0027arm\u0027 cannot route to it; the walk takes it when it sees \u0027A junior longsword lies here\u0027 because the collect step recognises weapons by name and remembers the name for ATTACK \u003cmob\u003e WITH \u003cweapon\u003e. Names it answers to: junior longsword, jls, and probably just longsword. A weapon on the floor of a room the crawler passes is worth more than the treasure it was heading for."
+                      },
+                      {
+                          "what":  "The game reset: what it restores",
+                          "detail":  "Measured 2026-11-27 (third correction, now confident). WHEN prints the countdown; a bell rings at two minutes. At the reset the player is logged out to GAME\u003e (send SHADES then 1 to re-enter, position back at Lost in Darkness). It restores ALL treasure. It does NOT restore stamina - tested twice: 13/145 before and after, and 57/145 before and after. The earlier 13-\u003e145 reading was a different event (probably a death). So the reset refills rooms, not the character. Stamina comes only from dying (full bar for ~4-5% of score) or the Strange Little Girl (unreliable). The safe cycle: die for stamina, collect, bank, save, then wait for the next reset for full rooms."
+                      },
+                      {
+                          "what":  "Death is a cheap full heal",
+                          "detail":  "Measured twice on 2026-11-22. Dying respawns at Lost in Darkness with FULL stamina (145/145) and costs about 4-5% of the current score: 612 -\u003e 585 and 630 -\u003e 603, so 27-30 points. Carried treasure is lost (FLEE and death both drop everything), the score is not. With nothing in the bag, dying on purpose is the fastest heal when a reset is far away - walk into a mob and stop fighting."
+                      },
+                      {
+                          "what":  "Kills are worth 50 points each",
+                          "detail":  "A crow and a deer both paid \"Your opponent was worth 50 points\" (score 555 -\u003e 605 and 603 -\u003e 653). The fight costs 60-90 stamina from 145, so one kill plus one walk is most of a health bar. The deer near Moats Bank / South of the Drawbridge / Narrow Trail is the usual opponent, and it wanders: it attacked on three separate crossings."
+                      },
+                      {
+                          "what":  "Treasure values seen",
+                          "detail":  "Toy tiara 63, pink bracelet 38, sprig of mistletoe (small), cardboard crown (small), Bomb 2000 weight (2000 of a 3000 budget - never worth carrying; the loot errand now puts it back), Orange Milk Chocolate HobNob (a treasure, despite reading like food). The three-item route bracelet (Entrance Tunnel / Tunnel mouth) + tiara (South of the Drawbridge) + mistletoe (Narrow Trail) banked +113 in one walk when the rooms were full."
+                      },
+                      {
+                          "what":  "Praying needs a cross",
+                          "detail":  "PRAY in the Chapel (castle, north of Mad Kings Room: Dusty Corridor -\u003e e) answers \u0027Your prayers won\u0027\u0027t be answered unless you have a cross.\u0027 A shrine (Rat Shrine) answers \u0027Try a church or something.\u0027 The atlas records a wooden crucifix at Inside Coal Merchants Building (city, 26 steps from the Chapel) but marks it low confidence, and a crucifix hangs from the Chapel ceiling - not obviously takeable. Untested: whether carrying a cross makes PRAY restore stamina. The reset and death already provide that, so this is a spare."
+                      }
+                  ],
+    "actions":  [
+                    {
+                        "action":  "crank bar",
+                        "what":  "South of the drawbridge: lowers the castle drawbridge. \u0027turn winch once\u0027 is the game\u0027s own phrasing, so TURN WINCH / CRANK BAR both belong here."
+                    },
+                    {
+                        "action":  "jump east",
+                        "what":  "Room action on a branch (Elderberry Branch): the room\u0027s extra field says \u0027Jump East\u0027."
+                    },
+                    {
+                        "action":  "examine pivot",
+                        "what":  "Black Tower, at the top: reveals the red/black dial."
+                    },
+                    {
+                        "action":  "read dial",
+                        "what":  "Black Tower: shows a colour. Black means the pendulum is ready."
+                    },
+                    {
+                        "action":  "slide down pendulum",
+                        "what":  "Black Tower: the way down once the dial shows black."
+                    },
+                    {
+                        "action":  "ring bell",
+                        "what":  "Two players, one in each Bell Recess under the Black Tower, both at once - shatters the crystal wall. Repeat until it goes."
+                    },
+                    {
+                        "action":  "rub pillars",
+                        "what":  "Singing Pillars: each pillar holds three numbers; rubbing a pillar makes it vibrate when it is one of the right pair."
+                    },
+                    {
+                        "action":  "strike pillars",
+                        "what":  "Singing Pillars: after two vibrating pillars, strike the third to open the shrine above."
+                    },
+                    {
+                        "action":  "stroke blue crystal",
+                        "what":  "Teleports you outside the castle (sanctuary)."
+                    },
+                    {
+                        "action":  "blow horn",
+                        "what":  "Mansion grounds: with the Unicorn Horn in hand, the hound on the stairs disappears."
+                    },
+                    {
+                        "action":  "rock rocking horse",
+                        "what":  "Nursery: activates a hidden mechanism. The horse comes from inside the Pitcher Plant."
+                    },
+                    {
+                        "action":  "put quicklime in plant",
+                        "what":  "Pitcher Plant: opens the interior, which holds the Rocking Horse and a Figurine."
+                    },
+                    {
+                        "action":  "put brick in hole",
+                        "what":  "A hole that takes a brick (see the almanac for where the brick is found)."
+                    },
+                    {
+                        "action":  "wind clock",
+                        "what":  "Clock and Watchmaker\u0027s, with the ornate key: wind three times for the Gilded Canary."
+                    },
+                    {
+                        "action":  "clean window",
+                        "what":  "Top of Laddingford Hill, the grimy window near the Uglies\u0027 Meeting Room."
+                    },
+                    {
+                        "action":  "open cupboard",
+                        "what":  "Priest\u0027s Room, with the rusty key: contains the Amber Clasp (value 100)."
+                    },
+                    {
+                        "action":  "knock door",
+                        "what":  "Haunted House: a demon titters and nibbles your fingers; the door stays shut."
+                    },
+                    {
+                        "action":  "curse door",
+                        "what":  "Haunted House: the other thing to try on that door."
+                    },
+                    {
+                        "action":  "feed bone to cub",
+                        "what":  "Lion\u0027s Den: the bone comes from the End of Tunnel. Arena progression."
+                    },
+                    {
+                        "action":  "fry potato",
+                        "what":  "Turns the blue potato from the Kitchen Garden into chips."
+                    },
+                    {
+                        "action":  "eat chips",
+                        "what":  "Grand Banqueting Hall: the point of frying the potato."
+                    },
+                    {
+                        "action":  "peel apple",
+                        "what":  "With the knife from Hermit\u0027s Kitchen: turns an apple into the Golden Apple."
+                    },
+                    {
+                        "action":  "give rose to girl",
+                        "what":  "The Strange Little Girl: a red rose earns a Sovereign coin. At Christmas the game swaps the rose for a sprig of Mistletoe, so GIVE MISTLETOE TO GIRL is the same puzzle then - worth trying either."
+                    },
+                    {
+                        "action":  "fill glass with wine",
+                        "what":  "Combine the empty glass with wine."
+                    },
+                    {
+                        "action":  "drink wine",
+                        "what":  "The other half of the Restaurant wine glass puzzle."
+                    },
+                    {
+                        "action":  "push rope",
+                        "what":  "A rope that can be pushed (see the room\u0027s own text)."
+                    },
+                    {
+                        "action":  "wish",
+                        "what":  "A wishing action; the room is not recorded yet."
+                    },
+                    {
+                        "action":  "cut wall with ss",
+                        "what":  "Northeast of Arena: cut handholds with the shortsword (from South of Arena) and climb U to Top of Wall. The sword breaks."
+                    },
+                    {
+                        "action":  "feed cub with bone",
+                        "what":  "Lions\u0027 Den: frees the playful lion cub\u0027s grip on your leg; OUT then leads to Dank Tunnel."
+                    },
+                    {
+                        "action":  "open cupboard with rusty key",
+                        "what":  "Priest\u0027s Room: the cupboard, yielding an Amber Clasp (value 100)."
+                    },
+                    {
+                        "action":  "wind clock with ornate key",
+                        "what":  "The Clock and Watchmakers shop in the city: wind exactly three times to drop the gilded canary."
+                    },
+                    {
+                        "action":  "grab her",
+                        "what":  "The Strange Little Girl: restores stamina to maximum. Give her a rose for a sovereign."
+                    },
+                    {
+                        "action":  "fry",
+                        "what":  "Mansion kitchen: the blue potato becomes chips (GET CHIPS, eat them in the Grand Banqueting Hall)."
+                    },
+                    {
+                        "action":  "put pellet in plant",
+                        "what":  "Pitcher plant: the quicklime pellet from the apothecary lets you enter it, where the rocking horse is."
+                    },
+                    {
+                        "action":  "rock",
+                        "what":  "Nursery in the Mansion: rocking the horse flings you across the room and you catch something on the way."
+                    },
+                    {
+                        "action":  "rub",
+                        "what":  "Singing Pillars: with two players on correct pillars, RUB makes a pillar vibrate and reveals the third position."
+                    },
+                    {
+                        "action":  "strike pillar",
+                        "what":  "Singing Pillars: after the rub reveals the third player\u0027s pillar; then look in the Shrine above."
+                    },
+                    {
+                        "action":  "cut",
+                        "what":  "Generic verb used by the arena escape (CUT WALL WITH SS)."
+                    }
+                ],
+    "keys":  [
+                 {
+                     "key":  "Brass Key",
+                     "foundIn":  "Lumberjacks Tool Shed, Sandpit in Forest, Entrance to The Trophy Room, Treacherous Swamp, Clearing in Forest",
+                     "unlocks":  "The brass gates at the Entrance to the Ruined City",
+                     "opensFrom":  "Entrance to Ruined City",
+                     "opensRoom":  "Inside City Entrance"
+                 },
+                 {
+                     "key":  "Steel Key",
+                     "foundIn":  "Sandpit in Forest, Writing Room, Lions St, Amidst the Shifting Sands",
+                     "unlocks":  "Ambushbug\u0027s Sword and Steel shop",
+                     "opensFrom":  "",
+                     "opensRoom":  "Ambushbugs Sword and Steel"
+                 },
+                 {
+                     "key":  "Brown Key",
+                     "foundIn":  "Haunted House / Manservant\u0027s Room, AMidst the Shifting Sands, The Woodsmiths Room",
+                     "unlocks":  "Ladies\u0027 Toilets (in the city)",
+                     "opensFrom":  "",
+                     "opensRoom":  "Ladies Toilets"
+                 },
+                 {
+                     "key":  "Platinum Key",
+                     "foundIn":  "Top of Rock Face, Landing Above Stairs, Guard Room, Halfway up the Stairs, Dusty Kitchen",
+                     "unlocks":  "The Jewellers (in the city)",
+                     "opensFrom":  "",
+                     "opensRoom":  "The Jewellers"
+                 },
+                 {
+                     "key":  "Bronze Key",
+                     "foundIn":  "Passage to the Black Tower, Housekeeper\u0027s Living Room, AMidst the Shifting Sands, The Saddlery and Harness Shop",
+                     "unlocks":  "The entrance in the cliff",
+                     "opensFrom":  "Entrance in Cliff",
+                     "opensRoom":  "Huge Cavern"
+                 },
+                 {
+                     "key":  "Rusty Key",
+                     "foundIn":  "Rockfall at Entrance to Mansion Grounds",
+                     "unlocks":  "The cupboard in the Priest\u0027s Room (holds the Amber Clasp, value 100)"
+                 },
+                 {
+                     "key":  "Corroded Key",
+                     "foundIn":  "AMidst the Shifting Sands, Philosophers Room, West Edge of Underground Lake, Ironsmiths Room",
+                     "unlocks":  "The Pungent Storeroom (where the Quicklime Pellet is)",
+                     "opensFrom":  "Joshua Street West",
+                     "opensRoom":  "Pungent Storeroom"
+                 },
+                 {
+                     "key":  "Burnished Key",
+                     "foundIn":  "Landing Above Stairs, Glowing Room, North End of Park",
+                     "unlocks":  "The Locksmith\u0027s Shop on Joshua Street West (south from the street, past the formidable door); holds a valuable trinket",
+                     "opensFrom":  "Joshua Street West",
+                     "opensRoom":  "The Locksmiths Shop"
+                 },
+                 {
+                     "key":  "Wood Key",
+                     "foundIn":  "Damp Hole in Wall",
+                     "unlocks":  "Hermit\u0027s Treasure Chest"
+                 },
+                 {
+                     "key":  "Ornate Key",
+                     "foundIn":  "Fountain in the Formal Gardens, Rockfall at Entrance to Mansion Grounds",
+                     "unlocks":  "The Clockmaker\u0027s - wind the clock three times for the Gilded Canary"
+                 }
+             ],
+    "commands":  [
+                     {
+                         "cmd":  "LOOK",
+                         "what":  "Describe the current room"
+                     },
+                     {
+                         "cmd":  "EX",
+                         "what":  "List all exits"
+                     },
+                     {
+                         "cmd":  "EXITS",
+                         "what":  "The long form of EX: the exits from this room and where each leads. Send it when you are lost or unsure which way leads on."
+                     },
+                     {
+                         "cmd":  "SC",
+                         "what":  "Show your score and stamina"
+                     },
+                     {
+                         "cmd":  "SC \u003ccreature\u003e",
+                         "what":  "Check a creature\u0027s stamina (never shows a maximum)"
+                     },
+                     {
+                         "cmd":  "QW",
+                         "what":  "List online players and where they are"
+                     },
+                     {
+                         "cmd":  "WH T",
+                         "what":  "Find the nearest treasure and where it is - T is the shortcut for treasure"
+                     },
+                     {
+                         "cmd":  "WH \u003cname\u003e",
+                         "what":  "Find a creature or item by name"
+                     },
+                     {
+                         "cmd":  "GET T",
+                         "what":  "Take the treasure lying on the ground here (T is the shortcut)"
+                     },
+                     {
+                         "cmd":  "DROP T",
+                         "what":  "Drop all carried treasure - in MAd Kings Room this banks your score"
+                     },
+                     {
+                         "cmd":  "POWER \u003cname\u003e",
+                         "what":  "Show the power of a weapon, or of a player or creature: power jls is the junior longsword. Use it to compare weapons before carrying one."
+                     },
+                     {
+                         "cmd":  "ATTACK \u003cname\u003e",
+                         "what":  "Start a fight with a creature. Costs stamina fast; killing earns score"
+                     },
+                     {
+                         "cmd":  "BERSERK",
+                         "what":  "All-out attack - high risk"
+                     },
+                     {
+                         "cmd":  "FLEE \u003cdir\u003e",
+                         "what":  "Escape a fight; drops everything you carry"
+                     },
+                     {
+                         "cmd":  "SAVE",
+                         "what":  "Save score and stamina"
+                     },
+                     {
+                         "cmd":  "WHEN",
+                         "what":  "Time until the next game reset"
+                     },
+                     {
+                         "cmd":  "SHOUT \u003cmsg\u003e",
+                         "what":  "Broadcast to everyone"
+                     },
+                     {
+                         "cmd":  "TELL \u003cplayer\u003e \u003cmessage\u003e",
+                         "what":  "Private chat to one player - the name is the one QW lists, and they answer with TELL \u003cyou\u003e \u003cmessage\u003e. The agent may answer tells when chat is on in Shades Crawler."
+                     },
+                     {
+                         "cmd":  "NONE",
+                         "what":  "Answer the account prompt on a new connection: register or decline"
+                     },
+                     {
+                         "cmd":  "VALUE \u003cobj\u003e",
+                         "what":  "What an item is worth - val t for the treasure you carry or have just dropped. Use it to decide what is worth the walk to the King\u0027s room."
+                     },
+                     {
+                         "cmd":  "WEIGH \u003cobj\u003e",
+                         "what":  "How heavy an item is. A heavy item (the Bomb is 2000) makes you drop everything else."
+                     },
+                     {
+                         "cmd":  "SAY \u003cmessage\u003e",
+                         "what":  "Speak to everyone in the room"
+                     },
+                     {
+                         "cmd":  "GET \u003cobjects\u003e",
+                         "what":  "Pick something up by name; get t for treasure on the ground"
+                     },
+                     {
+                         "cmd":  "GIVE \u003cobj\u003e TO \u003cplayer\u003e",
+                         "what":  "Hand an item to another player"
+                     },
+                     {
+                         "cmd":  "DROP \u003cobj\u003e",
+                         "what":  "Drop one item; drop t drops all carried treasure (this is how you bank)"
+                     },
+                     {
+                         "cmd":  "MOVE \u003cdirection\u003e",
+                         "what":  "The long form of a direction"
+                     },
+                     {
+                         "cmd":  "STEAL \u003cobj\u003e \u003cplayer\u003e",
+                         "what":  "Take something from another player"
+                     },
+                     {
+                         "cmd":  "KILL \u003cplayer\u003e \u003cobj\u003e",
+                         "what":  "Attack a player with a weapon"
+                     },
+                     {
+                         "cmd":  "RETALIATE WITH \u003cobj\u003e",
+                         "what":  "Answer an attack with a weapon"
+                     },
+                     {
+                         "cmd":  "WHO",
+                         "what":  "Everyone online; QW is the quick list, BW the brief one with locations"
+                     },
+                     {
+                         "cmd":  "SUMMON \u003cplayer\u003e",
+                         "what":  "Call another player to you"
+                     },
+                     {
+                         "cmd":  "JAUNT \u003cplayer\u003e",
+                         "what":  "Go to another player"
+                     },
+                     {
+                         "cmd":  "SI \u003cplayer\u003e",
+                         "what":  "See what someone is carrying (inventory of a player)"
+                     },
+                     {
+                         "cmd":  "SPELLS",
+                         "what":  "List the spells you have; WHERE (WH) casts the finding spell and can fail - cast again"
+                     },
+                     {
+                         "cmd":  "GLANCE",
+                         "what":  "A quick look at the room without the full description"
+                     },
+                     {
+                         "cmd":  "BRIEF / VERBOSE",
+                         "what":  "Short or full room descriptions"
+                     },
+                     {
+                         "cmd":  "QUIT",
+                         "what":  "Leave the game"
+                     },
+                     {
+                         "cmd":  "VALUE \u003citem\u003e",
+                         "what":  "What an item is worth in points (VALUE TIARA). Worth is what banking pays, not what it weighs."
+                     },
+                     {
+                         "cmd":  "QS",
+                         "what":  "QuickScore: one line with score, stamina and \"Strength: carried/max\". The cheapest way to see how close you are to dropping everything."
+                     },
+                     {
+                         "cmd":  "U",
+                         "what":  "Climb up (the arena wall after cutting handholds)."
+                     },
+                     {
+                         "cmd":  "KILL \u003cmob\u003e",
+                         "what":  "Fight a creature - KILL \u003cname\u003e also starts one. Repeating it says \"Nothing happens\" because the fight is already running. Stamina is printed each round; SAVE after a win."
+                     },
+                     {
+                         "cmd":  "ATTACK \u003cmob\u003e",
+                         "what":  "Provoke a fight: ATTACK GUARD, ATTACK MOUSE, ATTACK DEER. With a weapon: ATTACK \u003cmob\u003e WITH \u003cweapon\u003e. One weapon at a time, named in the command; there is no WIELD/EQUIP/HOLD verb."
+                     },
+                     {
+                         "cmd":  "BRIEF",
+                         "what":  "Stop describing rooms on every move - each step prints the name alone. VERBOSE turns descriptions back on; BRIEF FIGHTS shortens fight messages."
+                     },
+                     {
+                         "cmd":  "FLEE \u003cdirection\u003e",
+                         "what":  "Leave a fight. It needs a direction (FLEE S) - a bare FLEE answers \u0027Which way shall we go?\u0027. It drops everything carried, so it is free when empty-handed and expensive when loaded: bank first."
+                     }
+                 ],
+    "mysteries":  [
+                      {
+                          "title":  "The Death Maze",
+                          "known":  "In the Death-Maze. The recorded solution is: W, S, E, S, S, SE, E, E, E, SE, SE, NE."
+                      },
+                      {
+                          "title":  "Black Tower - entry",
+                          "known":  "Needs the Lost Chord. Entering without it is believed to be fatal."
+                      },
+                      {
+                          "title":  "Black Tower - the dial and pendulum",
+                          "known":  "EXAMINE PIVOT reveals the dial, READ DIAL until it shows black, then SLIDE DOWN PENDULUM to reach Under the Black Tower. A map note says you may need to be carrying something to fly off it correctly - unconfirmed."
+                      },
+                      {
+                          "title":  "Under the Black Tower - the crystal wall",
+                          "known":  "Two players, one in each Bell Recess, RING BELL at the same moment; repeat until the crystal wall shatters. Alone it cannot be done. Beyond: a ghostly hand pushes the unready back, slopes are too slippy, you must be at least Valiant to go further east, and a wraith (Power 30, Stamina 200, value 125) roams the dark."
+                      },
+                      {
+                          "title":  "The Singing Pillars",
+                          "known":  "Three players. Each pillar shows three numbers; each reset the game picks ascending, descending or the same. With two players on correct pillars, RUB makes a pillar vibrate, which reveals where the third must stand; then STRIKE PILLAR and look in the Shrine above the pillars."
+                      },
+                      {
+                          "title":  "The Lost Chord and the Sirens",
+                          "known":  "The sirens\u0027 room is off the Black Tower\u0027s upper floor and its inner room hints at lost music. Step north without the Lost Chord and the sirens lure you into the pool and you drown. WH CHORD puts the Lost Chord in Ambushbug\u0027s Secret Hideout. What it opens has not been recorded."
+                      },
+                      {
+                          "title":  "Lordant\u0027s Arena - progression",
+                          "known":  "Trapped in the arena. Take the shortsword from South of Arena, go to Northeast of Arena and CUT WALL WITH SS - it breaks but cuts handholds. U climbs to Top of Wall, NE reaches Lions\u0027 Den (a shield and a playful lion cub). FEED CUB WITH BONE (a bone lies somewhere in the arena) frees your leg, then OUT leads to Dank Tunnel. The shield is valuable treasure for the Mad King\u0027s Room."
+                      },
+                      {
+                          "title":  "The Haunted House - the demon door",
+                          "known":  "KNOCK makes the door demon nibble your fingers. CURSE DOOR makes it recoil and the door opens; N enters a long hallway. Inside: brown key, a mild unassuming rat, Deadly Ninja Throwing Cabbage and a book of poetry. Upstairs: burnished key and a strange metal statue. Both keys open further locations in the Ruined City."
+                      },
+                      {
+                          "title":  "The Priest\u0027s Room cupboard",
+                          "known":  "OPEN CUPBOARD WITH RUSTY KEY opens it and yields an Amber Clasp (value 100). The rusty key is at the Rockfall at the Entrance to Mansion Grounds."
+                      },
+                      {
+                          "title":  "The Clockmaker\u0027s - the gilded canary",
+                          "known":  "Ornate key is at the Fountain in the Formal Gardens. Take it to The Clock and Watchmakers shop in the city and WIND CLOCK WITH ORNATE KEY exactly three times - the third drops a gilded canary, which is treasure."
+                      },
+                      {
+                          "title":  "The vials",
+                          "known":  "Blue vial teleports to the Glowing Room. Clear vial changes your character\u0027s sex. Black vial is acid and fatal if drunk."
+                      },
+                      {
+                          "title":  "The Mansion - the hound on the stairs",
+                          "known":  "A hound blocks the staircase. Carry a horn and BLOW HORN at the stairs: the hound bays and vanishes, opening the upper floors."
+                      },
+                      {
+                          "title":  "The Nursery - rocking horse",
+                          "known":  "GET QUICKLIME PELLET from the castle apothecary, PUT PELLET IN PLANT to enter the pitcher plant, GET ROCKING HORSE, carry it to the Nursery in the Mansion and ROCK. You are flung across the room and catch something unseen on the way - not fully documented."
+                      },
+                      {
+                          "title":  "The Pitcher Plant",
+                          "known":  "PUT QUICKLIME IN PLANT (pellet from the Pungent Storeroom) opens the interior: Rocking Horse, Figurine."
+                      },
+                      {
+                          "title":  "The blue potato",
+                          "known":  "GET BLUE POTATO, FRY it in the Mansion kitchen, GET CHIPS, then EAT CHIPS in the Grand Banqueting Hall. The potato is also tied to the \"stroke blue\" clue: \"You don\u0027t have the blue potato, dummy!\"."
+                      },
+                      {
+                          "title":  "The Hermit\u0027s apple",
+                          "known":  "Knife from Hermit\u0027s Kitchen, then PEEL APPLE: it becomes the Golden Apple."
+                      },
+                      {
+                          "title":  "The Strange Little Girl",
+                          "known":  "She heals: GRAB HER (or TOUCH GIRL) restores stamina to maximum. WH GIRL locates her anywhere - she drifts at random. Give her a red rose for a Sovereign coin; at Christmas the game swaps the rose for a sprig of Mistletoe, so then GIVE MISTLETOE TO GIRL."
+                      },
+                      {
+                          "title":  "The Restaurant wine glass",
+                          "known":  "GET GLASS in the restaurant, FILL GLASS WITH WINE, DRINK WINE. The filled glass may itself count as treasure."
+                      },
+                      {
+                          "title":  "The blue crystal",
+                          "known":  "STROKE BLUE CRYSTAL teleports you outside the castle (sanctuary)."
+                      },
+                      {
+                          "title":  "The trampette",
+                          "known":  "A trampette lies on Mocad Lane in the Ruined City. A map note reads \"Get Trampette from Mocad Lane and Bounce here\", near a room only reachable by bouncing up. Another note nearby says \"Have tried Slimy Creature Repellant, didn\u0027t work\". The destination is still unknown."
+                      },
+                      {
+                          "title":  "The Immortality Chamber",
+                          "known":  "The Immortality Cubicle under the Rat Shrine (blue heatless flame) gives one cryptic clue per exit, each yielding a letter: N=A, S=I, E=E, W=F, NE=W, NW=A, SE=L, SW=P, UP=S, DOWN=E - the answer is AIEFWALPSE. Folklore says it worked once for one player and never again."
+                      },
+                      {
+                          "title":  "Laddingford Hill - The Grimy Window",
+                          "known":  "Carry a cleaning and polishing rag (Butler\u0027s Room, and the Master Bedroom bathroom in the Mansion) to the Top of Laddingford Hill, past the barricade near the Uglies\u0027 Meeting Room, and CLEAN WINDOW."
+                      }
+                  ]
+}

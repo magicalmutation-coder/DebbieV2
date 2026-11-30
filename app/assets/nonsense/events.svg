@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="A golden trumpet with confetti">
+  <rect width="512" height="512" rx="24" fill="#3e6fa8"/>
+  <rect y="392" width="512" height="120" fill="#2c5180"/>
+  <path d="M96 330l214-70c30-10 58 6 66 34 8 30-8 58-38 66l-214 66z" fill="#ffd44d" stroke="#1c2a3a" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M330 232c46-10 82 8 94 44 10 34-10 68-52 84l-26-44 18-8-14-40z" fill="#ffd44d" stroke="#1c2a3a" stroke-width="8" stroke-linejoin="round"/>
+  <rect x="206" y="222" width="26" height="58" rx="8" fill="#e0a520" stroke="#1c2a3a" stroke-width="6" transform="rotate(-18 219 251)"/>
+  <rect x="252" y="204" width="26" height="58" rx="8" fill="#e0a520" stroke="#1c2a3a" stroke-width="6" transform="rotate(-18 265 233)"/>
+  <rect x="298" y="186" width="26" height="58" rx="8" fill="#e0a520" stroke="#1c2a3a" stroke-width="6" transform="rotate(-18 311 215)"/>
+  <circle cx="106" cy="352" r="14" fill="#e0a520" stroke="#1c2a3a" stroke-width="6"/>
+  <path d="M390 96a44 44 0 1 0 32 74 36 36 0 0 1-32-74z" fill="#fdfbf4"/>
+  <g stroke="#1c2a3a" stroke-width="4">
+    <rect x="120" y="110" width="18" height="10" rx="3" fill="#ff8a3c" transform="rotate(20 129 115)"/>
+    <rect x="200" y="80" width="14" height="10" rx="3" fill="#61b36b" transform="rotate(-30 207 85)"/>
+    <rect x="290" y="120" width="16" height="10" rx="3" fill="#f36b8a" transform="rotate(40 298 125)"/>
+    <rect x="420" y="200" width="14" height="10" rx="3" fill="#ffd44d" transform="rotate(-15 427 205)"/>
+    <circle cx="180" cy="170" r="6" fill="#fdfbf4"/>
+    <circle cx="340" cy="330" r="6" fill="#fdfbf4"/>
+    <circle cx="440" cy="330" r="8" fill="#ff8a3c"/>
+  </g>
+</svg>

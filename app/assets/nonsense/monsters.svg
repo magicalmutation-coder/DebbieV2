@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="An angry cartoon dragon">
+  <rect width="512" height="512" rx="24" fill="#b4453f"/>
+  <rect y="380" width="512" height="132" fill="#7d2c28"/>
+  <circle cx="120" cy="110" r="46" fill="#8f332f"/>
+  <circle cx="392" cy="90" r="30" fill="#8f332f"/>
+  <path d="M150 390c-18-60-8-130 26-178 26-38 66-60 112-60 60 0 104 40 112 96 6 44-10 80-44 102l6 40z" fill="#61b36b" stroke="#20301f" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M270 158c10-34 30-52 58-58-6 26-2 44 12 58z" fill="#e8d9a8" stroke="#20301f" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M362 176c22-22 44-28 68-20-14 18-18 34-10 50z" fill="#e8d9a8" stroke="#20301f" stroke-width="7" stroke-linejoin="round"/>
+  <ellipse cx="342" cy="240" rx="26" ry="20" fill="#ffe45c" stroke="#20301f" stroke-width="6"/>
+  <ellipse cx="342" cy="240" rx="6" ry="16" fill="#20301f"/>
+  <path d="M232 292c26-16 62-16 88 0" stroke="#20301f" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <path d="M240 300l16 26 16-26 16 26 16-26 16 26 16-26" fill="#fdfbf4" stroke="#20301f" stroke-width="5" stroke-linejoin="round"/>
+  <ellipse cx="212" cy="246" rx="8" ry="12" fill="#20301f"/>
+  <g fill="#d8d3c6">
+    <circle cx="160" cy="120" r="18" opacity="0.7"/>
+    <circle cx="190" cy="96" r="13" opacity="0.55"/>
+    <circle cx="140" cy="82" r="10" opacity="0.45"/>
+  </g>
+  <path d="M110 360c18-24 44-34 70-30-8 24-26 40-56 44z" fill="#ff8a3c" stroke="#20301f" stroke-width="6" stroke-linejoin="round"/>
+</svg>

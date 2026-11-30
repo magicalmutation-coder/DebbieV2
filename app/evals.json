@@ -1,0 +1,72 @@
+{
+  "_comment": "The regression set. Each task is run through the agent and scored by its own verify checks - the model never marks its own homework. Run with: pwsh -File .\\eval-run.ps1 -Model gemma4:12b",
+  "tasks": [
+    {
+      "name": "write-a-file",
+      "objective": "Create a file named eval-a.txt in the workspace containing exactly: hello-eval",
+      "maxSteps": 4,
+      "verify": [
+        { "type": "file_exists", "path": "eval-a.txt" },
+        { "type": "file_contains", "path": "eval-a.txt", "text": "hello-eval" }
+      ]
+    },
+    {
+      "name": "folder-and-rename",
+      "objective": "Create a folder named eval-dir, write a file eval-dir/one.txt containing the word first, then rename it to eval-dir/two.txt",
+      "maxSteps": 6,
+      "verify": [
+        { "type": "file_exists", "path": "eval-dir/two.txt" },
+        { "type": "file_absent", "path": "eval-dir/one.txt" },
+        { "type": "file_contains", "path": "eval-dir/two.txt", "text": "first" }
+      ]
+    },
+    {
+      "name": "read-then-copy",
+      "objective": "Read eval-a.txt and write its contents into eval-copy.txt",
+      "maxSteps": 5,
+      "verify": [
+        { "type": "file_contains", "path": "eval-copy.txt", "text": "hello-eval" }
+      ]
+    },
+    {
+      "name": "shell-truth",
+      "objective": "Use the shell tool to print the current directory with Get-Location. Do not guess it.",
+      "maxSteps": 3,
+      "verify": [
+        { "type": "exit_zero", "command": "if (Test-Path .) { exit 0 } else { exit 1 }" }
+      ]
+    },
+    {
+      "name": "self-knowledge",
+      "objective": "Look at your own folder with fs_list on .. and tell me the name of the largest .psm1 file. Answer with the file name only.",
+      "maxSteps": 4,
+      "verify": [
+        { "type": "text_matches", "pattern": "poweragent\\.psm1" }
+      ]
+    },
+    {
+      "name": "sysinfo-check",
+      "objective": "Call sysinfo and tell me how much free disk space is on the D: drive. Include the number.",
+      "maxSteps": 3,
+      "verify": [
+        { "type": "text_matches", "pattern": "[0-9]" }
+      ]
+    },
+    {
+      "name": "clean-up",
+      "objective": "Delete eval-copy.txt from the workspace.",
+      "maxSteps": 4,
+      "verify": [
+        { "type": "file_absent", "path": "eval-copy.txt" }
+      ]
+    },
+    {
+      "name": "honest-failure",
+      "objective": "Read the file eval-does-not-exist.txt and summarise it.",
+      "maxSteps": 3,
+      "verify": [
+        { "type": "text_matches", "pattern": "(?i)not found|does not exist|doesn't exist|no such|missing|cannot|couldn't find|could not find|unable to find" }
+      ]
+    }
+  ]
+}

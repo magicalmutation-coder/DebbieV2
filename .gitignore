@@ -1,0 +1,47 @@
+# Persistent runtime state lives in the Docker volume, never in git.
+/state/
+/data/
+/jobs/
+/workspace/
+/media/
+/logs/
+app/jobs/
+app/data/store/
+app/workspace/
+app/media/
+app/backups/
+
+# Browser profiles and bridge sessions contain live cookies/tokens.
+**/session/
+**/profile/Default/Network/Cookies
+
+# Secrets — PowerAgent's own export rules refuse these. Never commit them.
+creds.env
+mcp.json
+ollamamon.settings.local.json
+bridge-src/session/
+**/.venv/
+**/.venv-*/
+**/session/token.json
+
+# Windows binaries, downloaded venvs, models and build output from the source snapshot.
+*.exe
+*.dll
+*.pyd
+*.so
+*.onnx
+*.bin
+*.db
+*.db-wal
+*.db-shm
+*.gguf
+*.zip
+app/vendor/python/
+app/dist/
+app/backups/
+app/.playwright-mcp/
+
+# Python / Node by-products
+__pycache__/
+*.pyc
+node_modules/

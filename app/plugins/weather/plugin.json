@@ -1,0 +1,6 @@
+{
+  "name": "weather",
+  "version": "1.0",
+  "description": "Current weather and a three-day forecast for any place, via wttr.in. The fun one.",
+  "toolsFunction": "Get-WeatherTools"
+}

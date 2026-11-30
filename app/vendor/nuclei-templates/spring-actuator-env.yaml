@@ -1,0 +1,20 @@
+id: spring-actuator-env
+info:
+  name: Spring Boot Actuator environment exposed
+  author: poweragent
+  severity: high
+  description: /actuator/env is readable, which can leak datasource URLs and secrets.
+  tags: spring,exposure,actuator
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/actuator/env"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "propertySources"

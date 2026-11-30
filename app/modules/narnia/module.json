@@ -1,0 +1,18 @@
+{
+  "name": "narnia",
+  "label": "Campaign of Narnia",
+  "description": "Grand strategy for two to six seats: 32 territories across six continents, capitals and strongholds, six factions, heroes, artefacts, events, quests and secret objectives, with dice battles and victory by domination, 30 victory points, or three completed objectives. Attacks and marches are point-and-click on the map; a capture asks how many armies advance. Alliances, trading and mercenaries are not in this version. The table state carries every hand, so treat secrecy as courtesy, not a guarantee.",
+  "version": "1.0",
+  "enabledByDefault": true,
+  "pane": true,
+  "tabGroup": "apps",
+  "routes": false,
+  "category": "Play",
+  "game": {
+    "name": "narnia",
+    "minPlayers": 2,
+    "maxPlayers": 6,
+    "teams": false,
+    "turnSteps": 30
+  }
+}

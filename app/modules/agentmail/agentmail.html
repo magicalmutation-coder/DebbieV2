@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent comms - PowerAgent</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<script src="/assets/embed.js"></script>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font:13px/1.5 var(--sans)}
+  body{padding:12px 14px 26px}
+  header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+  h1{font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0}
+  .bar{margin-left:auto;display:flex;gap:8px;align-items:center}
+  #status{font-size:11.5px;color:var(--dim2);min-height:16px}
+  #status.ok{color:var(--green)} #status.bad{color:#fca5a5}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px 13px;margin:0 0 10px}
+  .card h2{font:600 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--dim2);margin:0 0 8px}
+  .who{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:12.5px}
+  .who .a{font:600 13px var(--mono);color:#a5f3fc}
+  .pill{font:10.5px var(--mono);padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--dim2)}
+  .pill.y{color:#86efac;border-color:rgba(134,239,172,.4)}
+  .pill.n{color:#fca5a5;border-color:rgba(252,165,165,.35)}
+  .hint{font-size:11.5px;color:var(--dim2);margin:6px 0 0}
+  table{width:100%;border-collapse:collapse;font-size:12.5px}
+  th{text-align:left;font:600 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim2);padding:4px 6px;border-bottom:1px solid var(--line)}
+  td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+  td.acts{text-align:right;white-space:nowrap}
+  td .nm{color:var(--dim2);font-size:11.5px}
+  select,input{background:#0b1020;border:1px solid var(--line);border-radius:7px;color:var(--txt);font:12.5px var(--sans);padding:5px 7px;outline:none}
+  select:focus,input:focus{border-color:var(--cyan)}
+  input{width:100%}
+  button{font:600 12px var(--sans);padding:5px 11px;border-radius:8px;border:1px solid var(--line);background:#131a2e;color:var(--txt);cursor:pointer;white-space:nowrap}
+  button:hover{border-color:var(--cyan);color:var(--cyan)}
+  button.primary{border-color:rgba(34,211,238,.5);color:#a5f3fc;background:rgba(34,211,238,.1)}
+  button.mini{font-size:11px;padding:2px 8px}
+  .row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:8px 0 0}
+  .row > .f{flex:1 1 200px;min-width:0}
+  label{display:block;font-size:10.5px;color:var(--dim2);text-transform:uppercase;letter-spacing:.07em;margin:0 0 3px}
+  .empty{color:var(--dim2);font-size:12px;padding:4px 0}
+  .tag{font:10.5px var(--mono);padding:1px 7px;border-radius:999px;border:1px solid rgba(34,211,238,.35);background:rgba(34,211,238,.08);color:#a5f3fc}
+</style>
+</head>
+<body>
+<header>
+  <h1>Agent comms</h1>
+  <div class="bar">
+    <span id="status"></span>
+    <button id="pollBtn" class="primary" title="Start the email-replies routine now">Check now</button>
+    <button id="reloadBtn" class="mini" title="Reload this panel">reload</button>
+  </div>
+</header>
+
+<div class="card">
+  <h2>The agent's own address</h2>
+  <div class="who" id="acct">loading...</div>
+  <div class="hint" id="acctHint"></div>
+</div>
+
+<div class="card">
+  <h2>Who it may answer</h2>
+  <div class="hint">Your own addresses come from Settings &gt; Me and security and are always answerable. The tag decides what happens to everyone else: <b>always</b> answers any mail, <b>mention</b> only when the agent is named, <b>off</b> never auto-answers (the agent can still read and send on request).</div>
+  <table>
+    <thead><tr><th>Address</th><th>Who</th><th>Reply</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="row">
+    <div class="f"><label for="addr">Add an address</label><input id="addr" placeholder="someone@example.com" autocomplete="off"></div>
+    <div class="f" style="flex:0 0 130px"><label for="mode">Reply</label>
+      <select id="mode"><option value="always">always</option><option value="mention">mention</option><option value="off">off</option></select></div>
+    <button id="addBtn">add</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Waiting now</h2>
+  <div id="waiting" class="empty">-</div>
+  <div class="hint">Only mail newer than the "newer than (hours)" setting is answered, and no more than the daily cap. Both are in the settings above this panel.</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function say(text, ok) {
+  const s = $("status");
+  s.textContent = text || "";
+  s.className = ok === undefined ? "" : (ok ? "ok" : "bad");
+}
+
+async function getJson(url, opts) {
+  const r = await fetch(url, opts);
+  const t = await r.text();
+  let j = null;
+  try { j = t ? JSON.parse(t) : null; } catch (e) { throw new Error(t.slice(0, 200) || ("HTTP " + r.status)); }
+  if (!r.ok || (j && j.ok === false)) throw new Error((j && j.error) || ("HTTP " + r.status));
+  return j;
+}
+
+function paintAcct(st) {
+  const box = $("acct");
+  if (!st || !st.address) {
+    box.innerHTML = '<span class="a">not configured</span>';
+    $("acctHint").textContent = "Set the address and provider in the fields below. For Microsoft 365, sign in the Agent pill on the Microsoft 365 page instead of typing a password.";
+    return;
+  }
+  const prov = String(st.provider || "").toLowerCase() === "m365" ? "Microsoft 365" : "IMAP/SMTP";
+  const pill = st.configured ? '<span class="pill y">ready</span>' : '<span class="pill n">not connected</span>';
+  box.innerHTML = '<span class="a">' + esc(st.address) + '</span> <span class="pill">' + esc(prov) + '</span> ' + pill;
+  $("acctHint").textContent = String(st.provider || "").toLowerCase() === "m365"
+    ? "Sign-in lives on the Microsoft 365 page (Agent pill). This panel only shows whether it is ready."
+    : "IMAP host: " + (st.imapHost || "not set") + " - SMTP host: " + (st.smtpHost || "not set") + ". Passwords are set below and never shown.";
+}
+
+function paintContacts(list) {
+  const body = $("rows");
+  const rows = (list || []).filter(Boolean);
+  if (!rows.length) {
+    body.innerHTML = '<tr><td colspan="4" class="empty">No addresses yet. Your own addresses appear here once Settings &gt; Me and security has one.</td></tr>';
+    return;
+  }
+  body.innerHTML = rows.map(c => {
+    const primary = c.primary ? ' <span class="tag">primary user</span>' : "";
+    const who = c.name ? ' <span class="nm">' + esc(c.name) + '</span>' : (c.notes ? ' <span class="nm">' + esc(c.notes) + '</span>' : "");
+    const sel = c.primary
+      ? '<span class="pill y">always</span>'
+      : '<select data-addr="' + esc(c.address) + '">' +
+        ["always", "mention", "off"].map(m => '<option value="' + m + '"' + (m === String(c.mode) ? " selected" : "") + '>' + m + '</option>').join("") +
+        '</select>';
+    const acts = c.primary
+      ? '<span class="nm">from the profile</span>'
+      : '<button class="mini danger" data-remove="' + esc(c.address) + '">off</button>';
+    return '<tr><td><span class="a" style="font:600 12.5px var(--mono);color:#a5f3fc">' + esc(c.address) + '</span>' + primary + '</td>' +
+      '<td>' + who + '</td><td>' + sel + '</td><td class="acts">' + acts + '</td></tr>';
+  }).join("");
+  body.querySelectorAll("select[data-addr]").forEach(sel => {
+    sel.addEventListener("change", () => saveContact(sel.dataset.addr, sel.value));
+  });
+  body.querySelectorAll("button[data-remove]").forEach(b => {
+    b.addEventListener("click", () => saveContact(b.dataset.remove, "off"));
+  });
+}
+
+async function saveContact(address, mode) {
+  try {
+    say("saving " + address + "...");
+    const j = await getJson("/api/modules/agentmail/contact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ address, mode })
+    });
+    paintContacts(j.contacts);
+    say(address + " -> " + mode, true);
+  } catch (e) {
+    say(String(e.message || e), false);
+  }
+}
+
+async function paintWaiting() {
+  try {
+    const j = await getJson("/api/modules/agentmail/candidates");
+    const list = (j.candidates || []).filter(Boolean);
+    const unknown = (j.unknown || []).filter(Boolean);
+    let html = "";
+    if (list.length) {
+      html += list.map(m =>
+        '<div style="padding:3px 0">' +
+        '<span class="tag">' + esc(m.mode) + '</span> ' +
+        '<b>' + esc(m.from) + '</b> - ' + esc(m.subject) +
+        (m.folder === "junkemail" ? ' <span class="pill">junk</span>' : '') +
+        '<div class="hint" style="margin:1px 0 0">' + esc(String(m.preview || "").slice(0, 180)) + '</div></div>'
+      ).join("");
+    }
+    if (unknown.length) {
+      html += '<div class="hint" style="margin:6px 0 2px">new senders (not answered - tag one to let the agent reply):</div>' +
+        unknown.map(m =>
+          '<div style="padding:3px 0">' +
+          '<span class="pill">untagged</span> ' +
+          '<b>' + esc(m.from) + '</b> - ' + esc(m.subject) +
+          ' <button class="mini" data-tag="' + esc(m.from) + '">tag always</button></div>'
+        ).join("");
+    }
+    if (!html) { $("waiting").className = "empty"; $("waiting").textContent = "nothing waiting for a reply"; return; }
+    $("waiting").className = "";
+    $("waiting").innerHTML = html;
+    $("waiting").querySelectorAll("button[data-tag]").forEach(b => {
+      b.addEventListener("click", () => saveContact(b.dataset.tag, "always"));
+    });
+  } catch (e) {
+    $("waiting").className = "empty";
+    $("waiting").textContent = String(e.message || e);
+  }
+}
+
+async function load() {
+  try {
+    say("loading...");
+    const st = await getJson("/api/modules/agentmail/state");
+    paintAcct(st);
+    const c = await getJson("/api/modules/agentmail/contacts");
+    paintContacts(c.contacts);
+    await paintWaiting();
+    say("", true);
+  } catch (e) {
+    say(String(e.message || e), false);
+  }
+}
+
+$("addBtn").addEventListener("click", async () => {
+  const a = $("addr").value.trim();
+  if (!a) { say("type an address first", false); return; }
+  await saveContact(a, $("mode").value);
+  $("addr").value = "";
+});
+
+$("addr").addEventListener("keydown", e => { if (e.key === "Enter") $("addBtn").click(); });
+
+$("pollBtn").addEventListener("click", async () => {
+  try {
+    say("starting the poll...");
+    const j = await getJson("/api/agent/routines/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "email-replies" })
+    });
+    say("poll started (" + (j.id || "run") + ")", true);
+    setTimeout(() => { paintWaiting(); }, 8000);
+  } catch (e) {
+    say(String(e.message || e), false);
+  }
+});
+
+$("reloadBtn").addEventListener("click", load);
+load();
+</script>
+</body>
+</html>

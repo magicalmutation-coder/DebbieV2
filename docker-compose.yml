@@ -1,0 +1,52 @@
+services:
+  debbiev2:
+    build: .
+    image: debbiev2:local
+    container_name: debbiev2
+    restart: unless-stopped
+    stop_grace_period: 60s
+
+    ports:
+      - "7795:7795"
+      # noVNC: only needed for the one-time Copilot sign-in window.
+      - "6080:6080"
+
+    extra_hosts:
+      # Ollama runs on the host; reachable as host.docker.internal on Linux too.
+      - "host.docker.internal:host-gateway"
+
+    environment:
+      # Ollama runs inside this container by default, so the whole thing is one
+      # portable unit. Set PA_OLLAMA_IN_CONTAINER=0 and point PA_OLLAMA_HOST at
+      # an external engine (e.g. http://host.docker.internal:11434) to reuse one.
+      PA_OLLAMA_IN_CONTAINER: "1"
+      PA_OLLAMA_HOST: ${PA_OLLAMA_HOST:-http://127.0.0.1:11434}
+      # Optional: comma-separated models to pull on first boot.
+      PA_OLLAMA_PULL: ${PA_OLLAMA_PULL:-}
+      PA_UI_PORT: "7795"
+      PA_BIND_ADDRESS: "0.0.0.0"
+      PA_COPILOT_PORT: "8100"
+      # 1 requires an authenticator code for remote sign-in. Leave 0 until you
+      # have set one up in Settings > Security.
+      PA_REQUIRE_TOTP: ${PA_REQUIRE_TOTP:-0}
+      # Keep provider API keys already present in /data/ollamamon.settings.json.
+      PA_KEEP_API_KEYS: ${PA_KEEP_API_KEYS:-1}
+      # Virtual display + noVNC for Copilot sign-in. 0 = off until the Settings
+      # button starts it; 1 = also start at boot (debugging).
+      PA_VNC: ${PA_VNC:-0}
+      PA_VNC_PASSWORD: ${PA_VNC_PASSWORD:-}
+      # Optional. When set, the dashboard requires this token.
+      PA_AUTH_TOKEN: ${PA_AUTH_TOKEN:-}
+      # Optional. Address guests use for game invites.
+      PA_GUEST_URL: ${PA_GUEST_URL:-}
+
+    volumes:
+      # Single persistent volume: all mutable state is symlinked into /data.
+      - debbiev2-state:/data
+
+      # Optional: enables the shell_sandbox tool to launch sibling containers.
+      # Remove this line when running on a NAS/cloud without a local Docker socket.
+      # - /var/run/docker.sock:/var/run/docker.sock:ro
+
+volumes:
+  debbiev2-state:

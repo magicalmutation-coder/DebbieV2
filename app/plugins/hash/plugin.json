@@ -1,0 +1,6 @@
+{
+  "name": "hash",
+  "version": "1.0",
+  "description": "Checksums of files, so the agent can prove two copies are identical.",
+  "toolsFunction": "Get-HashTools"
+}

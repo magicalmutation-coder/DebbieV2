@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crew Map</title>
+<style>
+  :root{
+    --bg:#070a11; --line:rgba(255,255,255,.12); --txt:#e9eefb; --dim:#8b97ad;
+    --dim2:#5f6b80; --cyan:#22d3ee; --violet:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1100px 700px at 50% 45%,#131a26 0%,var(--bg) 72%);
+       color:var(--txt);font:13px/1.5 system-ui,Segoe UI,sans-serif;overflow:hidden;user-select:none}
+  header{display:flex;gap:12px;align-items:baseline;padding:11px 16px;border-bottom:1px solid var(--line)}
+  header h1{margin:0;font-size:15px;letter-spacing:.02em}
+  header .hint{color:var(--dim2);font-size:11.5px}
+  header .spacer{flex:1 1 auto}
+  header button,header a{color:var(--dim);font-size:11.5px;text-decoration:none;border:1px solid var(--line);
+       background:transparent;padding:4px 10px;border-radius:999px;cursor:pointer;font-family:inherit}
+  header button:hover,header a:hover{color:var(--txt);border-color:rgba(34,211,238,.4)}
+  header button.on{color:#a5f3fc;border-color:rgba(34,211,238,.45);background:rgba(34,211,238,.12)}
+  #stage{position:relative;height:calc(100vh - 47px);cursor:grab}
+  #stage.dragging{cursor:grabbing}
+  svg{width:100%;height:100%;display:block}
+  .edge{stroke:rgba(255,255,255,.13);stroke-width:1;fill:none}
+  .edge.busy{stroke:rgba(34,211,238,.6);stroke-width:1.8;stroke-dasharray:5 6;animation:flow 1.3s linear infinite}
+  .edge.helper{stroke:rgba(167,139,250,.45);stroke-dasharray:2 4}
+  @keyframes flow{to{stroke-dashoffset:-22}}
+  .node{cursor:pointer}
+  .disc{stroke:rgba(255,255,255,.25);stroke-width:1.6;transition:stroke .15s}
+  .node:hover .disc{stroke:#fff}
+  .node.busy .disc{stroke:var(--cyan);filter:drop-shadow(0 0 9px rgba(34,211,238,.6))}
+  .node text{fill:var(--txt);font-size:12px;font-weight:600;text-anchor:middle;paint-order:stroke;
+             stroke:rgba(0,0,0,.75);stroke-width:3px;pointer-events:none}
+  .node text.role{fill:var(--dim2);font-size:9.5px;font-weight:400}
+  .core .disc{fill:rgba(34,211,238,.14);stroke:var(--cyan);stroke-width:2.4}
+  .worker .disc{fill:rgba(167,139,250,.28);stroke:rgba(167,139,250,.85);stroke-width:1.2}
+  .worker.busy .disc{fill:rgba(34,211,238,.35);stroke:var(--cyan)}
+  .worker text{fill:var(--dim);font-size:9px;text-anchor:middle;pointer-events:none}
+  #panel{position:absolute;right:14px;top:14px;width:300px;max-height:calc(100% - 28px);overflow:auto;
+         background:rgba(10,14,20,.93);border:1px solid var(--line);border-radius:12px;padding:12px 14px;
+         backdrop-filter:blur(6px);display:none}
+  #panel h2{margin:0 0 2px;font-size:13.5px}
+  #panel .meta{color:var(--dim2);font-size:11px;margin-bottom:8px}
+  #panel .say{border-left:2px solid rgba(34,211,238,.35);padding:2px 0 2px 8px;margin:6px 0;
+              font-size:12px;color:var(--dim)}
+  #panel .say b{color:var(--txt)}
+  #panel .none{color:var(--dim2);font-size:11.5px}
+  #hintbar{position:absolute;left:14px;bottom:12px;color:var(--dim2);font-size:11px}
+  #hintbar span{margin-right:14px}
+  #hintbar i{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Crew Map</h1>
+  <span class="hint" id="status">connecting…</span>
+  <span class="hint" id="brief" style="color:#8b97ad"></span>
+  <span class="spacer"></span>
+  <button type="button" id="spin" class="on" title="slow rotation - drag to take over">spin</button>
+  <button type="button" id="reset" title="back to the default angle">reset</button>
+  <a href="/routemon" target="_top" title="how work is being delegated, and where the cues are wrong">route monitor</a>
+  <a href="/" target="_top">dashboard</a>
+</header>
+<div id="stage">
+  <svg id="map" viewBox="0 0 900 620"></svg>
+  <div id="panel"></div>
+  <div id="hintbar">
+    <span><i style="background:#22d3ee"></i>foreman</span>
+    <span><i style="background:#7ce0c0"></i>bot</span>
+    <span><i style="background:#a78bfa"></i>worker</span>
+    <span>drag to turn &middot; wheel to zoom &middot; click a face for its room</span>
+  </div>
+</div>
+<script>
+const NS = "http://www.w3.org/2000/svg";
+let DATA = { crew: [], live: [], channels: [] };
+let HEALTH = [];
+let VIEW = { yaw: 0.35, pitch: -0.32, dist: 640, spin: true, dragging: false, lastX: 0, lastY: 0, moved: 0 };
+const stage = document.getElementById("stage");
+const svg = document.getElementById("map");
+
+function el(name, attrs) {
+  const e = document.createElementNS(NS, name);
+  for (const k in (attrs || {})) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function hue(slug) {
+  let h = 0;
+  for (const ch of String(slug)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % 360;
+}
+function botColour(slug) { return "hsl(" + hue(slug) + ",52%,44%)"; }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+}
+
+/* ---- 3D ----------------------------------------------------------------
+   No three.js: the scene is a handful of points and lines, so a small
+   rotation + perspective projection is enough and keeps the page offline.
+   Bots sit on a Fibonacci sphere so they never overlap in 3D, the foreman
+   sits at the centre, and workers orbit their own bot.                        */
+
+function rotPoint(p) {
+  const cy = Math.cos(VIEW.yaw), sy = Math.sin(VIEW.yaw);
+  const cp = Math.cos(VIEW.pitch), sp = Math.sin(VIEW.pitch);
+  let x = p.x * cy - p.z * sy;
+  let z = p.x * sy + p.z * cy;
+  let y = p.y * cp - z * sp;
+  z = p.y * sp + z * cp;
+  return { x: x, y: y, z: z };
+}
+
+function project(p, cx, cy) {
+  const r = rotPoint(p);
+  const focal = 900;
+  const denom = Math.max(120, VIEW.dist + r.z);
+  const scale = focal / denom;
+  return { x: cx + r.x * scale, y: cy + r.y * scale, z: r.z, scale: scale };
+}
+
+function spherePoint(i, n, radius) {
+  const phi = Math.acos(1 - 2 * (i + 0.5) / n);
+  const theta = Math.PI * (1 + Math.sqrt(5)) * (i + 0.5);
+  return {
+    x: radius * Math.sin(phi) * Math.cos(theta),
+    y: radius * Math.cos(phi),
+    z: radius * Math.sin(phi) * Math.sin(theta)
+  };
+}
+
+function layout() {
+  const W = 900, H = 620, cx = W / 2, cy = H / 2;
+  svg.innerHTML = "";
+  const crew = DATA.crew || [];
+  const live = DATA.live || [];
+  const working = {};
+  for (const j of live) if (j.crew) working[j.crew] = (working[j.crew] || 0) + 1;
+
+  const botPos = {};
+  crew.forEach((m, i) => { botPos[m.slug] = spherePoint(i, Math.max(1, crew.length), 250); });
+
+  // workers first (they are the most numerous), each near its own bot
+  const workerPts = [];
+  let k = 0;
+  for (const j of live) {
+    if (Number(j.depth) < 2 || !j.crew || !botPos[j.crew]) continue;
+    const b = botPos[j.crew];
+    const a = k++ * 1.9;
+    workerPts.push({
+      job: j, slug: j.crew,
+      p: { x: b.x + 58 * Math.cos(a), y: b.y + 34 * Math.sin(a * 1.3), z: b.z + 58 * Math.sin(a) }
+    });
+  }
+
+  const mainP = project({ x: 0, y: 0, z: 0 }, cx, cy);
+  const edges = el("g");
+  const shapes = [];
+
+  for (const m of crew) {
+    const p = project(botPos[m.slug], cx, cy);
+    shapes.push({ z: p.z, kind: "bot", slug: m.slug, p: p, m: m, busy: !!working[m.slug] });
+    edges.appendChild(el("line", {
+      x1: mainP.x, y1: mainP.y, x2: p.x, y2: p.y,
+      class: "edge" + (working[m.slug] ? " busy" : ""),
+      "stroke-opacity": String(Math.max(0.12, Math.min(0.7, 1 - (p.z + 250) / 700)))
+    }));
+  }
+  for (const w of workerPts) {
+    const b = project(botPos[w.slug], cx, cy);
+    const p = project(w.p, cx, cy);
+    edges.appendChild(el("line", { x1: b.x, y1: b.y, x2: p.x, y2: p.y, class: "edge helper" }));
+    shapes.push({ z: p.z, kind: "worker", slug: w.slug, p: p, job: w.job });
+  }
+  shapes.push({ z: mainP.z, kind: "main", p: mainP });
+
+  // far to near, so a near disc covers a far one
+  shapes.sort((a, b) => b.z - a.z);
+  svg.appendChild(edges);
+
+  for (const s of shapes) {
+    const g = el("g", { class: "node" + (s.kind === "main" ? " core" : "") + (s.busy ? " busy" : "") });
+    if (s.kind === "worker") g.setAttribute("class", "worker" + (s.job.status === "running" ? " busy" : ""));
+    const r = (s.kind === "main" ? 30 : s.kind === "bot" ? 24 : 6) * s.p.scale;
+    g.appendChild(el("circle", { cx: s.p.x, cy: s.p.y, r: Math.max(3, r), class: "disc",
+      fill: s.kind === "bot" ? botColour(s.slug) : s.kind === "worker" ? "" : "" }));
+    if (s.kind === "main") {
+      const t = el("text", { x: s.p.x, y: s.p.y - 2 }); t.textContent = "PowerAgent";
+      const r2 = el("text", { x: s.p.x, y: s.p.y + 13, class: "role" }); r2.textContent = "foreman";
+      g.appendChild(t); g.appendChild(r2);
+    } else if (s.kind === "bot") {
+      // labels fade out behind the sphere rather than overlapping
+      const near = s.z < 120;
+      const t = el("text", { x: s.p.x, y: s.p.y + r + 14 });
+      t.textContent = s.m.name || s.slug;
+      const role = el("text", { x: s.p.x, y: s.p.y + r + 26, class: "role" });
+      role.textContent = (s.m.role || "") + (s.busy ? " · " + working[s.slug] : "");
+      if (!near) { t.setAttribute("opacity", ".45"); role.setAttribute("opacity", ".3"); }
+      g.appendChild(t); g.appendChild(role);
+    } else {
+      const t = el("text", { x: s.p.x, y: s.p.y - 8 });
+      t.textContent = s.job.name || "";
+      g.appendChild(t);
+    }
+    const slug = s.kind === "main" ? "" : s.slug;
+    g.addEventListener("click", () => { if (VIEW.moved < 6) select(slug); });
+    svg.appendChild(g);
+  }
+
+  document.getElementById("status").textContent =
+    crew.length + " bots · " + live.filter(j => Number(j.depth) < 2).length + " at work · " +
+    workerPts.length + " worker(s)";
+}
+
+/* ---- pointer: drag to turn, wheel to zoom ------------------------------ */
+stage.addEventListener("pointerdown", e => {
+  VIEW.dragging = true; VIEW.moved = 0; VIEW.lastX = e.clientX; VIEW.lastY = e.clientY;
+  stage.classList.add("dragging");
+  try { stage.setPointerCapture(e.pointerId); } catch { }
+});
+stage.addEventListener("pointermove", e => {
+  if (!VIEW.dragging) return;
+  const dx = e.clientX - VIEW.lastX, dy = e.clientY - VIEW.lastY;
+  VIEW.lastX = e.clientX; VIEW.lastY = e.clientY;
+  VIEW.moved += Math.abs(dx) + Math.abs(dy);
+  VIEW.yaw += dx * 0.006;
+  VIEW.pitch = Math.max(-1.2, Math.min(1.2, VIEW.pitch + dy * 0.005));
+  layout();
+});
+function endDrag() { VIEW.dragging = false; stage.classList.remove("dragging"); }
+stage.addEventListener("pointerup", endDrag);
+stage.addEventListener("pointercancel", endDrag);
+stage.addEventListener("wheel", e => {
+  e.preventDefault();
+  VIEW.dist = Math.max(320, Math.min(1400, VIEW.dist + (e.deltaY > 0 ? 70 : -70)));
+  layout();
+}, { passive: false });
+
+document.getElementById("spin").addEventListener("click", () => {
+  VIEW.spin = !VIEW.spin;
+  document.getElementById("spin").classList.toggle("on", VIEW.spin);
+});
+document.getElementById("reset").addEventListener("click", () => {
+  VIEW.yaw = 0.35; VIEW.pitch = -0.32; VIEW.dist = 640; layout();
+});
+
+/* ---- panel ------------------------------------------------------------- */
+async function select(slug) {
+  const panel = document.getElementById("panel");
+  if (!slug) {
+    panel.style.display = "block";
+    panel.innerHTML = "<h2>PowerAgent</h2><div class=\"meta\">foreman · the main room</div>" +
+      "<div class=\"none\">It decides, delegates and convenes meetings. The bots report here.</div>" +
+      "<div id=\"roomLines\"><div class=\"none\">reading the room…</div></div>";
+    await room("main");
+    return;
+  }
+  const m = (DATA.crew || []).filter(x => x.slug === slug)[0];
+  if (!m) return;
+  const h = (HEALTH || []).filter(x => x.slug === slug)[0] || {};
+  panel.style.display = "block";
+  panel.innerHTML = "<h2>" + esc(m.name) + "</h2>" +
+    "<div class=\"meta\">" + esc(m.role) + " · theme " + esc(m.theme || "") + " · voice " + esc(m.voice || "default") + "</div>" +
+    "<div class=\"meta\">learned " + (h.lessons || 0) + " note(s), " + (h.runbooks || 0) + " runbook(s), " +
+    "used " + (h.routes || 0) + " time(s) this week" + ((h.workers || 0) ? ", " + h.workers + " working" : "") + "</div>" +
+    "<div id=\"roomLines\"><div class=\"none\">reading the room…</div></div>";
+  await room("crew:" + slug);
+}
+
+async function room(channel) {
+  const box = document.getElementById("roomLines");
+  if (!box) return;
+  try {
+    const r = await fetch("/api/agent/team?minutes=1440&limit=10&channel=" + encodeURIComponent(channel), { cache: "no-store" })
+      .then(x => x.json());
+    const msgs = (r && r.ok && r.messages) || [];
+    if (!msgs.length) { box.innerHTML = "<div class=\"none\">nothing said here yet.</div>"; return; }
+    box.innerHTML = msgs.slice().reverse().map(m =>
+      "<div class=\"say\"><b>" + esc(m.name || "?") + "</b> " + esc(String(m.text || "").slice(0, 240)) + "</div>").join("");
+  } catch (e) {
+    box.innerHTML = "<div class=\"none\">could not read the room.</div>";
+  }
+}
+
+async function tick() {
+  if (!VIEW.dragging && VIEW.spin) { VIEW.yaw += 0.006; }
+  try {
+    const r = await fetch("/api/crew/map", { cache: "no-store" }).then(x => x.json());
+    if (r && r.ok) DATA = r;
+  } catch (e) { }
+  layout();
+  // once per tick is cheap: the brief and the health are two small queries, and they
+  // are what turn "who is on the map" into "what happened while I was away".
+  try {
+    const b = await fetch("/api/crew/brief?hours=12", { cache: "no-store" }).then(x => x.json());
+    const k = (b && b.brief) || null;
+    const el = document.getElementById("brief");
+    if (k && el) {
+      el.textContent = "12h: " + k.done + " done · " + k.failed + " failed · " + k.running + " running · " +
+        k.routes + " delegation(s)" + (k.quiet ? " · quiet hours" : "");
+    }
+  } catch (e) { }
+  try {
+    const h = await fetch("/api/crew/health", { cache: "no-store" }).then(x => x.json());
+    if (h && h.ok) HEALTH = h.bots || [];
+  } catch (e) { }
+}
+
+tick();
+setInterval(tick, 2500);
+</script>
+</body>
+</html>

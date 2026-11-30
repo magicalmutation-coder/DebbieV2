@@ -1,0 +1,13 @@
+# bridges\copilot\requirements-runtime.txt
+#
+# What the bridge needs to serve /v1 and to sign in. This is the list the
+# BUNDLED runtime installs (build-runtime.ps1), so it stays deliberately small.
+#
+# requirements.txt is the full developer list: it adds textual and tiktoken for
+# the bridge's own terminal dashboard, and mcp for its MCP server. poweragent
+# runs app.py with COPILOT_TUI=0 and uses the HTTP surface only, so neither is
+# needed here - and textual alone is several megabytes for a screen nobody sees.
+curl_cffi>=0.15
+playwright>=1.60
+fastapi>=0.110
+uvicorn>=0.29

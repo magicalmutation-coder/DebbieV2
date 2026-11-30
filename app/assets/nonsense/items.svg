@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="A top hat, a coin and a boot">
+  <rect width="512" height="512" rx="24" fill="#3f8f5b"/>
+  <rect y="388" width="512" height="124" fill="#2e6b45"/>
+  <ellipse cx="256" cy="394" rx="190" ry="34" fill="#245538"/>
+  <g stroke="#1e2a22" stroke-width="8" stroke-linejoin="round">
+    <ellipse cx="240" cy="330" rx="150" ry="34" fill="#1d1d22"/>
+    <rect x="150" y="150" width="180" height="180" rx="16" fill="#26262e"/>
+    <rect x="150" y="286" width="180" height="40" fill="#1a9a8a"/>
+    <rect x="150" y="150" width="26" height="180" fill="#3a3a46"/>
+  </g>
+  <circle cx="388" cy="372" r="52" fill="#ffd44d" stroke="#1e2a22" stroke-width="8"/>
+  <path d="M388 344l9 19 21 3-15 15 4 21-19-10-19 10 4-21-15-15 21-3z" fill="#e0a520"/>
+  <path d="M96 350c-16 0-28 12-28 30v32h96v-28c0-24-18-40-44-40-10 0-18 2-24 6z" fill="#8a5a2b" stroke="#1e2a22" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M96 350v38h-28" fill="none" stroke="#1e2a22" stroke-width="8"/>
+  <g fill="#eafff2">
+    <path d="M400 120l6 16 16 6-16 6-6 16-6-16-16-6 16-6z"/>
+    <path d="M120 150l4 12 12 4-12 4-4 12-4-12-12-4 12-4z"/>
+    <circle cx="440" cy="230" r="6"/>
+    <circle cx="100" cy="240" r="5"/>
+  </g>
+</svg>

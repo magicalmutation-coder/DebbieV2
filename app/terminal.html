@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal - PowerAgent</title>
+<style>
+:root{--bg:#070a11;--panel:#0c121b;--line:rgba(255,255,255,.09);--txt:#e9eefb;--dim:#93a0bb;--dim2:#5f6d8a;--cyan:#22d3ee;--mono:ui-monospace,Consolas,monospace;--green:#34d399;--red:#f87171}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1.5 var(--mono)}
+body{display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap;flex:0 0 auto}
+h1{font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;margin:0 10px 0 0;color:var(--dim)}
+input{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:8px;color:var(--txt);font:12px var(--mono);padding:6px 8px}
+button{background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.4);color:#c9f7ff;border-radius:8px;font:12px var(--mono);padding:6px 10px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+/* The header wraps to two or three rows on a narrow window, so the old
+   height:calc(100% - 46px) pushed the terminal off the bottom. A flex column
+   lets main take whatever is left, whatever the header's height turns out to be. */
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:10px;padding:10px;flex:1 1 auto;min-height:0}
+#termWrap{display:flex;flex-direction:column;min-width:0;min-height:0;border:1px solid var(--line);border-radius:10px;background:#05080d}
+#out{flex:1 1 auto;overflow:auto;padding:10px;white-space:pre-wrap;word-break:break-word;font:12.5px/1.45 var(--mono);color:#d7e2f5;margin:0}
+#line{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line)}
+#line input{flex:1 1 auto;min-width:0}
+aside{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:8px;overflow:auto;min-height:0}
+aside h2{font:600 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);margin:6px 4px}
+#map{width:100%;height:auto}
+#status{color:var(--dim2);font-size:11px;margin-left:auto}
+.bad{color:var(--red)} .good{color:var(--green)}
+/* Narrow window: one column, terminal first and tall, side panel below it. A
+   fixed 340px column beside a squeezed main pane is what made the page look
+   empty in a half-width browser (the terminal had no room left). */
+@media (max-width: 900px) {
+  main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(220px,1fr) auto;overflow:auto}
+  aside{max-height:45vh}
+  #status{margin-left:0;flex:1 1 100%}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Terminal</h1>
+  <input id="host" value="games.world.co.uk" spellcheck="false" style="width:190px" placeholder="host">
+  <input id="port" value="23" spellcheck="false" style="width:64px" placeholder="port">
+  <button id="connect">connect</button>
+  <button id="login" title="answer the account, personal-id and password prompts with the account saved in Settings > MUD login">login</button>
+  <button id="close" disabled>disconnect</button>
+  <button id="refreshMap" title="redraw the map from what the agent has recorded">map</button>
+  <button id="engage" title="hand this session to the agent: it reads the screen, types, and maps what it finds">engage agent</button>
+  <span id="status">not connected</span>
+  <span id="agentInfo" style="font-size:11px;color:var(--dim2)"></span>
+</header>
+<main>
+  <div id="termWrap">
+    <pre id="out"></pre>
+    <div id="line">
+      <input id="cmd" placeholder="type a command and press Enter (connects first if needed)" spellcheck="false">
+      <button id="send">send</button>
+    </div>
+  </div>
+  <aside>
+    <h2>world map</h2>
+    <div id="mapInfo" style="color:var(--dim2);font-size:11px;padding:0 4px 6px">what the agent has mapped so far</div>
+    <svg id="map" viewBox="0 0 320 240" preserveAspectRatio="xMidYMin meet"></svg>
+    <h2 style="margin-top:12px">triggers</h2>
+    <div id="trigInfo" style="color:var(--dim2);font-size:11px;padding:0 4px 4px">reply automatically when the game prints a pattern</div>
+    <div id="trigList" style="display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--dim)"></div>
+    <div style="display:flex;flex-direction:column;gap:4px;margin-top:8px">
+      <input id="trgPattern" placeholder="pattern, e.g. account number" spellcheck="false">
+      <input id="trgSend" placeholder="reply to send, e.g. NONE" spellcheck="false">
+      <label style="font-size:11px;color:var(--dim2)"><input id="trgOnce" type="checkbox"> only once</label>
+      <button id="trgAdd">add trigger</button>
+    </div>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let SESSION = "";
+let TIMER = 0;
+let WORLD = "";
+let MUD = null;      // the saved mud.* settings, fetched once
+
+async function loadMudSettings() {
+  // Only the non-secret fields are readable here: the password stays on the
+  // server, which is what answers the prompts.
+  try {
+    const s = await fetch('/api/settings', { cache: 'no-store' }).then(r => r.json());
+    MUD = (s && s.values) || null;
+  } catch (e) { MUD = null; }
+}
+
+async function login() {
+  if (!SESSION) {
+    await connect(false);
+    if (!SESSION) return;
+  }
+  setStatus("logging in...");
+  let r = null;
+  try {
+    r = await fetch("/api/modules/terminal/login", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: SESSION })
+    }).then(x => x.json());
+  } catch (e) {}
+  if (!r) { setStatus("login failed: no answer", "bad"); return; }
+  if (r.text) say(r.text);
+  if (r.ok) {
+    setStatus("logged in", "good");
+    say("\n[login] " + (r.steps || []).join(", ") + "\n");
+  } else {
+    setStatus(r.error || "login did not complete", "bad");
+    say("\n[login] " + (r.error || "did not complete") + "\n");
+  }
+  poll();
+}
+
+function say(text) {
+  const out = $("out");
+  out.textContent += text;
+  out.scrollTop = out.scrollHeight;
+}
+function setStatus(text, cls) {
+  $("status").textContent = text;
+  $("status").className = cls || "";
+}
+function worldKey() {
+  const h = ($("host").value || "").trim();
+  const p = ($("port").value || "23").trim();
+  return h ? (h + ":" + p) : "";
+}
+
+async function connect(allowAutoLogin = true) {
+  const host = ($("host").value || "").trim();
+  const port = parseInt($("port").value, 10) || 23;
+  if (!host) { setStatus("a host is required", "bad"); return; }
+  $("connect").disabled = true;
+  setStatus("connecting...");
+  let r = null;
+    try {
+    r = await fetch("/api/modules/terminal/open", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ host, port })
+    }).then(x => x.json());
+  } catch (e) {}
+  $("connect").disabled = false;
+  if (!r || !r.ok) {
+    setStatus("could not connect: " + ((r && r.error) || "unknown"), "bad");
+    return;
+  }
+  SESSION = r.id;
+  WORLD = host + ":" + port;
+  $("out").textContent = "";
+  say(r.text || "");
+  setStatus("connected to " + WORLD, "good");
+  $("cmd").disabled = false;
+  $("send").disabled = false;
+  $("close").disabled = false;
+  $("cmd").focus();
+  poll();
+  drawMap();
+
+  // Auto-login only for the world the saved account belongs to. Connecting
+  // somewhere else must never send this password to a stranger's server.
+  if (allowAutoLogin && MUD && MUD["mud.autoLogin"] &&
+      String(MUD["mud.host"] || "") === host && Number(MUD["mud.port"] || 23) === port) {
+    login();
+  }
+}
+
+async function poll() {
+  clearTimeout(TIMER);
+  if (!SESSION) return;
+  try {
+    const r = await fetch("/api/modules/terminal/output?id=" + encodeURIComponent(SESSION) + "&ms=500", { cache: "no-store" })
+      .then(x => x.json());
+    if (r && r.ok && r.text) say(r.text);
+    if (!r || !r.ok) {
+      setStatus("session ended", "bad");
+      SESSION = "";
+      $("cmd").disabled = true; $("send").disabled = true; $("close").disabled = true;
+      return;
+    }
+  } catch (e) {}
+  TIMER = setTimeout(poll, 350);
+}
+
+async function send() {
+  const text = $("cmd").value;
+  if (!text) return;
+  // Typing before connecting is the obvious thing to try; do it for them.
+  if (!SESSION) {
+    await connect();
+    if (!SESSION) return;
+  }
+  $("cmd").value = "";
+  say("\n> " + text + "\n");
+  try {
+    const r = await fetch("/api/modules/terminal/send", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: SESSION, text })
+    }).then(x => x.json());
+    if (r && r.ok && r.text) say(r.text);
+  } catch (e) { setStatus("send failed", "bad"); }
+  poll();
+}
+
+async function disconnect() {
+  if (!SESSION) return;
+  try {
+    await fetch("/api/modules/terminal/close", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: SESSION })
+    }).then(x => x.json());
+  } catch (e) {}
+  SESSION = "";
+  clearTimeout(TIMER);
+  setStatus("disconnected");
+  $("cmd").disabled = true; $("send").disabled = true; $("close").disabled = true;
+}
+
+async function fetchMap() {
+  const world = WORLD || worldKey();
+  if (!world) return;
+  let r = null;
+  try { r = await fetch("/api/modules/terminal/map?world=" + encodeURIComponent(world), { cache: "no-store" }).then(x => x.json()); } catch (e) {}
+  if (!r || !r.ok) {
+    $("mapInfo").textContent = "nothing mapped for " + world + " yet";
+    $("map").innerHTML = "";
+    return;
+  }
+  $("mapInfo").textContent = r.rooms.length + " room(s), " + r.stubs.length + " unexplored exit(s)";
+  drawMap(r);
+}
+
+function drawMap(data) {
+  const svg = $("map");
+  if (!data) { fetchMap(); return; }
+  const cell = 54, pad = 26;
+  const xs = data.rooms.map(r => r.x).concat(data.stubs.map(s => s.x));
+  const ys = data.rooms.map(r => r.y).concat(data.stubs.map(s => s.y));
+  const minX = Math.min(0, ...xs), maxX = Math.max(0, ...xs);
+  const minY = Math.min(0, ...ys), maxY = Math.max(0, ...ys);
+  const w = (maxX - minX + 1) * cell + pad * 2;
+  const h = (maxY - minY + 1) * cell + pad * 2;
+  svg.setAttribute("viewBox", "0 0 " + w + " " + h);
+  const px = x => pad + (x - minX) * cell;
+  const py = y => pad + (y - minY) * cell;
+  let html = "";
+  for (const e of data.edges) {
+    html += '<line x1="' + px(e.from.x) + '" y1="' + py(e.from.y) + '" x2="' + px(e.to.x) + '" y2="' + py(e.to.y) +
+      '" stroke="rgba(34,211,238,.55)" stroke-width="1.6"/>';
+  }
+  for (const s of data.stubs) {
+    const x1 = px(s.from.x), y1 = py(s.from.y), x2 = px(s.x), y2 = py(s.y);
+    html += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 +
+      '" stroke="rgba(248,113,113,.55)" stroke-width="1.4" stroke-dasharray="3 3"/>';
+    html += '<text x="' + x2 + '" y="' + (y2 - 4) + '" fill="#f87171" font-size="9" text-anchor="middle">' + s.dir + '</text>';
+  }
+  for (const r of data.rooms) {
+    const x = px(r.x), y = py(r.y);
+    html += '<rect x="' + (x - 24) + '" y="' + (y - 12) + '" width="48" height="24" rx="6" fill="#0c121b" stroke="rgba(34,211,238,.7)"/>';
+    html += '<text x="' + x + '" y="' + (y + 3) + '" fill="#e9eefb" font-size="9" text-anchor="middle">' +
+      String(r.name).slice(0, 14) + '</text>';
+    if (r.notes) html += '<title>' + String(r.name) + ' - ' + String(r.notes) + '</title>';
+  }
+  svg.innerHTML = html;
+}
+
+async function engage() {
+  // The agent plays through the SAME session: it calls term_read/term_send over
+  // the local API, so this window is the view of its game.
+  if (!SESSION) {
+    await connect();
+    if (!SESSION) return;
+  }
+  const world = WORLD || worldKey();
+  let info = null;
+  try { info = await fetch("/api/agent", { cache: "no-store" }).then(x => x.json()); } catch (e) {}
+  const model = (info && info.lastModel) || "";
+  const engine = (info && info.lastEngine) || "ollama";
+  if (!model) {
+    $("agentInfo").textContent = "pick a model on the Agent tab first";
+    return;
+  }
+  const objective =
+    "Play the MUD at " + world + " through the terminal session that is already open. " +
+    "Call term_list first, then term_read to see the screen. Type with term_send, one line per call. " +
+    "Record every room and its exits with mud_map (write exits as \"n=Room Name\" once you know where one leads) " +
+    "and save quests, shops, dangers and working commands with mud_note. " +
+    "Explore for a few steps, then report what you found and what to try next. Do not close the session.";
+  const body = {
+    objective, model, engine, maxSteps: 12, maxSeconds: 300, autoApprove: true,
+    project: "mud:" + world
+  };
+  $("agentInfo").textContent = "starting an agent run...";
+  try {
+    const r = await fetch("/api/agent/jobs", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    }).then(x => x.json());
+    $("agentInfo").textContent = r && r.ok
+      ? ("agent run " + r.id + " is playing - watch the output here")
+      : ("could not start: " + ((r && r.error) || "unknown"));
+  } catch (e) { $("agentInfo").textContent = "could not start: " + e.message; }
+}
+
+$("engage").addEventListener("click", engage);
+$("login").addEventListener("click", login);
+$("connect").addEventListener("click", connect);
+$("close").addEventListener("click", disconnect);
+$("send").addEventListener("click", send);
+$("refreshMap").addEventListener("click", fetchMap);
+$("cmd").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); send(); } });
+$("host").addEventListener("keydown", ev => { if (ev.key === "Enter") connect(); });
+$("port").addEventListener("keydown", ev => { if (ev.key === "Enter") connect(); });
+async function loadTriggers() {
+  const world = WORLD || worldKey();
+  let r = null;
+  try { r = await fetch("/api/modules/terminal/triggers?world=" + encodeURIComponent(world), { cache: "no-store" }).then(x => x.json()); } catch (e) {}
+  const rows = (r && r.triggers) || [];
+  $("trigInfo").textContent = rows.length + " trigger(s) for " + (world || "(no world)");
+  $("trigList").innerHTML = rows.map(t => '<div style="display:flex;gap:6px;align-items:center">' +
+    '<span style="flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + String(t.pattern) +
+    (t.send ? " -> " + String(t.send) : "") + (t.once ? " (once)" : "") + "</span>" +
+    '<button data-trg="' + encodeURIComponent(String(t.pattern)) + '" style="padding:2px 6px">x</button></div>').join("")
+    || '<div style="color:var(--dim2)">none yet</div>';
+}
+
+async function addTrigger() {
+  const pattern = ($("trgPattern").value || "").trim();
+  if (!pattern) { $("trigInfo").textContent = "a pattern is required"; return; }
+  try {
+    const r = await fetch("/api/modules/terminal/triggers/save", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ world: WORLD || worldKey(), pattern, send: ($("trgSend").value || ""), once: $("trgOnce").checked })
+    }).then(x => x.json());
+    if (!r || !r.ok) { $("trigInfo").textContent = (r && r.error) || "could not save"; return; }
+    $("trgPattern").value = ""; $("trgSend").value = ""; $("trgOnce").checked = false;
+  } catch (e) { $("trigInfo").textContent = "could not save: " + e.message; }
+  loadTriggers();
+}
+
+$("trgAdd").addEventListener("click", addTrigger);
+$("trigList").addEventListener("click", async ev => {
+  const b = ev.target.closest("button[data-trg]");
+  if (!b) return;
+  const pattern = decodeURIComponent(b.dataset.trg);
+  if (!confirm("Delete trigger /" + pattern + "/?")) return;
+  try {
+    await fetch("/api/modules/terminal/triggers/delete", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ world: WORLD || worldKey(), pattern })
+    }).then(x => x.json());
+  } catch (e) {}
+  loadTriggers();
+});
+fetchMap();
+loadTriggers();
+loadMudSettings();
+</script>
+</body>
+</html>

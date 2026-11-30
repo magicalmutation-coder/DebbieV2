@@ -1,0 +1,72 @@
+{
+  "model": "gemma4:12b",
+  "when": "2026-11-16T22:52:56",
+  "passed": 8,
+  "failed": 0,
+  "results": [
+    {
+      "task": "write-a-file",
+      "result": "PASS",
+      "steps": 4,
+      "seconds": 21.7,
+      "detail": "all checks passed",
+      "job": "job_20261116-224918_34"
+    },
+    {
+      "task": "folder-and-rename",
+      "result": "PASS",
+      "steps": 5,
+      "seconds": 37.2,
+      "detail": "all checks passed",
+      "job": "job_20261116-224940_35"
+    },
+    {
+      "task": "read-then-copy",
+      "result": "PASS",
+      "steps": 4,
+      "seconds": 29.6,
+      "detail": "all checks passed",
+      "job": "job_20261116-225018_36"
+    },
+    {
+      "task": "shell-truth",
+      "result": "PASS",
+      "steps": 2,
+      "seconds": 21.7,
+      "detail": "all checks passed",
+      "job": "job_20261116-225048_37"
+    },
+    {
+      "task": "self-knowledge",
+      "result": "PASS",
+      "steps": 2,
+      "seconds": 28.3,
+      "detail": "all checks passed",
+      "job": "job_20261116-225110_38"
+    },
+    {
+      "task": "sysinfo-check",
+      "result": "PASS",
+      "steps": 2,
+      "seconds": 21.6,
+      "detail": "all checks passed",
+      "job": "job_20261116-225139_39"
+    },
+    {
+      "task": "clean-up",
+      "result": "PASS",
+      "steps": 3,
+      "seconds": 29.1,
+      "detail": "all checks passed",
+      "job": "job_20261116-225201_40"
+    },
+    {
+      "task": "honest-failure",
+      "result": "PASS",
+      "steps": 2,
+      "seconds": 24.4,
+      "detail": "all checks passed",
+      "job": "job_20261116-225231_41"
+    }
+  ]
+}

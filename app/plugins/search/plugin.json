@@ -1,0 +1,6 @@
+{
+  "name": "search",
+  "version": "1.0",
+  "description": "Find files by glob and search file contents by regex. A plugin, so the core stays small.",
+  "toolsFunction": "Get-SearchTools"
+}

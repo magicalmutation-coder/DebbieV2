@@ -1,0 +1,20 @@
+id: directory-listing-enabled
+info:
+  name: Directory listing enabled
+  author: poweragent
+  severity: low
+  description: The web server lists directory contents, which exposes files that were not meant to be browsable.
+  tags: exposure,misconfig
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: word
+        part: body
+        words:
+          - "Index of /"

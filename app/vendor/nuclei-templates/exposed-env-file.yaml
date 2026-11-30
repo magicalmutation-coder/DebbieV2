@@ -1,0 +1,20 @@
+id: exposed-env-file
+info:
+  name: Exposed .env file
+  author: poweragent
+  severity: high
+  description: A .env file is readable over HTTP and may contain credentials or keys.
+  tags: exposure,env,config
+http:
+  - method: GET
+    path:
+      - "{{BaseURL}}/.env"
+    matchers-condition: and
+    matchers:
+      - type: status
+        status:
+          - 200
+      - type: regex
+        part: body
+        regex:
+          - '(?m)^[A-Za-z0-9_]+\s*='

@@ -1,0 +1,58 @@
+{
+  "Tunnel Mouth": {
+    "text": "A malevolent black crow flaps in, crying \"corpse, corpse\". *> You are attacked by the crow! You warily circle the crow then lash out with a stunning blow! You duck a badly misjudged blow and strike the crow with all your might! The crow presses home the attack with savage fury! Stamina 56, Spells 28 The crow staggers backwards as you thump it heavily! The crow lands a blow.....you reel dizzily! Stamina 51, Spells 29 LOOK Tunnel mouth This is the mouth of a damp tunnel where it merges into a large cavern. You can hear the dripping of water around you and you can smell the fetid odour of many bats issuing from the tunnel which lies to the east of you. An enormous profusion of stalactites and stalagmites grow here making progress difficult although they do seem to thin out somewhat to the northwest. A crow flaps towards you, striking at your eyes! Omon and the crow are fighting *>",
+    "at": "2026-11-29T09:43:11.3491836Z"
+  },
+  "Natural Cavern": {
+    "text": "LOOK Cavern entrance A path which runs roughly north-south emerges from the side of a steep hill here. Looking south you can see that the path leads into a cavern of some sort and looking north you can see that the path twists and winds into a forest before becoming lost to sight, to the northwest is a wide, deep moat. Hanging from the cavern ceiling there is a lone stalactite Upon closer inspection you see an inscription carved into it that reads 'In memory of Icecold - RIP David' Nearby lies a cardboard crown, for kids who would be king. A crow flaps towards you, striking at your eyes! *>",
+    "at": "2026-11-28T20:48:36.9446611Z"
+  },
+  "Entrance Tunnel": {
+    "text": "LOOK South of the drawbridge You are standing on the east bank of a moat across which you can see a large stone castle while to the north is the approach to a drawbridge. There is a piece of machinery here with a cranked bar sticking out of one end. *>",
+    "at": "2026-11-29T09:07:33.2464215Z"
+  },
+  "Wood by moat": {
+    "text": "LOOK Wood by moat Tree grow all around here, interspersed with cleared areas where the undergrowth is dotted with stumps bearing the marks of a large axe. To the north you can just discern some sort of path and west the moat continues to curve slowly around the castle. There is a fine Jade necklace before you. *>",
+    "at": "2026-11-29T11:44:48.0213563Z"
+  },
+  "Moats Bank": {
+    "text": "LOOK Castle Courtyard This is a large cobblestoned courtyard, roughly square in shape. In the southern end is a large horse trough while to the east is an open door. There are many other doors around the courtyard, some of which are also open. The castle drawbridge is in the southeastern corner. The drawbridge is lowered. A tiara lies here, shining with paste diamonds. A small pink childs bracelet has been dropped here. *>",
+    "at": "2026-11-28T21:28:49.6027677Z"
+  },
+  "Treacherous Swamp.": {
+    "text": "LOOK Treacherous Swamp You have blundered into a treacherous swamp. Unfortunately for you the mist has risen and you cannot see any exits. *>",
+    "at": "2026-11-29T09:39:58.3316472Z"
+  },
+  "PAth Near Swamp": {
+    "text": "The thief slinks in, carrying a bag over one shoulder. *> You are attacked by the thief! You duck a badly misjudged blow and strike the thief with all your might! The thief rushes in, hacking crazily! Stamina 133, Spells 27 The thief makes a vicious slash at your head! Stamina 121, Spells 28 The thief makes a vicious slash at your head! Stamina 109, Spells 29 LOOK Path near swamp The path continues north and south here. To the east is a fuming swamp which looks rather treacherous, while to the west is a wood. A thief lurks near, with evil intent on his face. Omon and the thief are fighting *>",
+    "at": "2026-11-29T09:40:42.1643238Z"
+  },
+  "Castle Courtyard": {
+    "text": "LOOK Food Store This is a large, cold room with shelves filling the walls. Most of the shelves are empty and what there is seems of little value. *>",
+    "at": "2026-11-26T00:16:20.8848588Z"
+  },
+  "Path by Woodpile": {
+    "text": "LOOK South of the drawbridge You are standing on the east bank of a moat across which you can see a large stone castle while to the north is the approach to a drawbridge. There is a piece of machinery here with a cranked bar sticking out of one end. A tiara lies here, shining with paste diamonds. *>",
+    "at": "2026-11-24T08:30:48.4653281Z"
+  },
+  "Mad Kings Room": {
+    "text": "LOOK South of the drawbridge You are standing on the east bank of a moat across which you can see a large stone castle while to the north is the approach to a drawbridge. There is a piece of machinery here with a cranked bar sticking out of one end. A tiara lies here, shining with paste diamonds. *>",
+    "at": "2026-11-29T20:06:45.2537654Z"
+  },
+  "Rat Shrine": {
+    "text": "LOOK Rat Shrine You have entered a dark, gloomy shrine which seems to be dedicated to the memory of some particularly violent and evil Black Rats. There are several hundred rats heads mounted on the walls here and you shudder, hoping never to meet such beasts in the flesh. A recent earth tremor seems to have opened a gaping crack in the floor, apart from that the only other noteworthy feature is the exit to your north. A tasty looking biscuit is on the floor *>",
+    "at": "2026-11-29T09:15:21.6802277Z"
+  },
+  "Lost in Darkness": {
+    "text": "LOOK Lost in Darkness Although you did but recently return from your epic adventuring in the Land of Xesse you have already grown weary of the fame and adulation that greeted your homecoming. Once more your craving for excitement has forced you to search out an entrance to another plane of the multiverse where magic works and logic can be really rather unreliable...... A sign flashes in the darkness suggesting that you \"Go West\". *>",
+    "at": "2026-11-29T09:44:39.2244061Z"
+  },
+  "South of the Drawbridge": {
+    "text": "LOOK North of the drawbridge You are stood on the bank of a wide, deep moat which encircles a magnificent stone castle to your east. A few trees grow around you, somewhat thicker to the North and West although passage in those directions should be possible. To the south is the approach to the castle drawbridge. *>",
+    "at": "2026-11-29T20:03:54.3907438Z"
+  },
+  "Cavern Entrance": {
+    "text": "LOOK Cavern entrance A path which runs roughly north-south emerges from the side of a steep hill here. Looking south you can see that the path leads into a cavern of some sort and looking north you can see that the path twists and winds into a forest before becoming lost to sight, to the northwest is a wide, deep moat. Hanging from the cavern ceiling there is a lone stalactite Upon closer inspection you see an inscription carved into it that reads 'In memory of Icecold - RIP David' *>",
+    "at": "2026-11-29T11:01:39.1603721Z"
+  }
+}

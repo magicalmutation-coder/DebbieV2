@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading - poweragent</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<script src="/assets/embed.js"></script>
+<style>
+  #wrap{max-width:1000px;margin:0 auto;padding:26px 22px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+  .box{border:1px solid var(--line);border-radius:8px;padding:14px;margin:12px 0;background:var(--panel)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{font-weight:600;color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .num{text-align:right;font-variant-numeric:tabular-nums}
+  .good{color:#7fe0a0}.bad{color:#ff8a8a}.warn{color:#e8c07a}.muted{color:var(--muted);font-size:12.5px}
+  input,select{font:inherit;padding:7px 9px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--text)}
+  button{font:inherit;padding:7px 12px;border-radius:7px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.danger{background:#7a2020;color:#fff;border-color:#7a2020}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  code{font-family:var(--mono)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+  .kpi{border:1px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--panel2)}
+  .kpi .k{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .kpi .v{font-size:20px;font-variant-numeric:tabular-nums;margin-top:3px}
+  .check{display:flex;gap:8px;align-items:baseline;padding:4px 0;font-size:13px}
+  .dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto;margin-top:5px}
+  .dot.ok{background:#4fbf7f}.dot.no{background:#d05a5a}
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:820px){.split{grid-template-columns:1fr}}
+  .alloc{display:flex;height:16px;border-radius:8px;overflow:hidden;border:1px solid var(--line);margin:6px 0 10px}
+  .alloc span{display:block;height:100%}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+  .trend{width:100%;height:78px;display:block}
+  .trendline{fill:none;stroke:var(--accent);stroke-width:2}
+  .trendbase{stroke:var(--line);stroke-width:1}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap">
+    <div>
+      <h1 style="margin:0">Trading</h1>
+      <div class="muted" id="mode" style="margin-top:4px">reading...</div>
+    </div>
+    <div class="bar" style="margin:0">
+      <button data-act="reload">refresh</button>
+      <a class="btn" href="/#settings" target="_blank" rel="noopener" style="text-decoration:none">settings</a>
+    </div>
+  </div>
+
+  <div id="error" class="box" style="display:none"></div>
+
+  <div class="box">
+    <div class="bar" style="margin-top:0">
+      <button id="kill" data-act="kill" class="danger">kill switch</button>
+      <span id="killNote" class="muted"></span>
+    </div>
+    <div class="grid">
+      <div class="kpi"><div class="k">Total value</div><div class="v" id="kTotal">-</div></div>
+      <div class="kpi"><div class="k">Cash available</div><div class="v" id="kCash">-</div></div>
+      <div class="kpi"><div class="k">Invested</div><div class="v" id="kInvested">-</div></div>
+      <div class="kpi"><div class="k">Unrealized P/L</div><div class="v" id="kPnl">-</div></div>
+      <div class="kpi"><div class="k">Spent today</div><div class="v" id="kSpent">-</div></div>
+      <div class="kpi"><div class="k">Daily cap</div><div class="v" id="kCap">-</div></div>
+    </div>
+  </div>
+
+  <div class="box">
+    <h2 style="margin-top:0">Allocation</h2>
+    <div id="allocBar" class="muted">-</div>
+    <div id="allocLegend" class="legend"></div>
+    <h2 style="margin-top:18px">Value over time <span class="muted" id="trendNote"></span></h2>
+    <div id="trend" class="muted">-</div>
+  </div>
+
+  <div class="box">
+    <h2 style="margin-top:0">What needs attention <span class="muted" id="verdict"></span></h2>
+    <div id="review" class="muted">-</div>
+  </div>
+
+  <div class="box">
+    <h2 style="margin-top:0">Risk checks</h2>
+    <div id="checks" class="muted">-</div>
+  </div>
+
+  <div class="box">
+    <h2 style="margin-top:0">Positions <span class="muted" id="posNote"></span></h2>
+    <div id="positions" class="muted">-</div>
+    <h2 style="margin-top:18px">Open orders</h2>
+    <div id="openOrders" class="muted">-</div>
+  </div>
+
+  <div class="split">
+    <div class="box">
+      <h2 style="margin-top:0">Paper book <span class="muted" id="paperNote"></span></h2>
+      <div id="paperBook" class="muted">-</div>
+      <div class="bar">
+        <input id="pQty" type="number" step="any" placeholder="qty (- to sell)" style="width:140px">
+        <input id="pTicker" list="tickers" placeholder="ticker" style="width:160px">
+        <input id="pPrice" type="number" step="any" placeholder="price (optional)" style="width:150px">
+        <button data-act="paper" class="primary">paper trade</button>
+      </div>
+      <div class="bar">
+        <button data-act="paper-reset">reset paper book</button>
+        <span class="muted">clears paper trades; cash returns to the settings balance</span>
+      </div>
+      <div id="paperOut" class="muted"></div>
+    </div>
+
+    <div class="box">
+      <h2 style="margin-top:0">Live order</h2>
+      <div id="liveNote" class="muted"></div>
+      <div class="bar">
+        <input id="lQty" type="number" step="any" placeholder="qty (- to sell)" style="width:140px">
+        <input id="lTicker" list="tickers" placeholder="ticker" style="width:160px">
+        <button data-act="live" class="danger" id="liveBtn">send market order</button>
+      </div>
+      <div id="liveOut" class="muted"></div>
+      <h2 style="margin-top:18px">Find an instrument</h2>
+      <div class="bar">
+        <input id="findQ" placeholder="name, ticker or ISIN" style="min-width:220px">
+        <button data-act="find">search</button>
+      </div>
+      <div id="findOut" class="muted"></div>
+      <datalist id="tickers"></datalist>
+    </div>
+  </div>
+
+  <div class="box">
+    <h2 style="margin-top:0">Order log</h2>
+    <div class="muted">Every attempt, allowed or refused, with the reason. This is the audit trail.</div>
+    <div id="recent">-</div>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, m => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
+const money = (v, cur) => (v == null || v === "" || isNaN(v)) ? "-" : (cur ? cur + " " : "") + Number(v).toLocaleString(undefined, {maximumFractionDigits: 2});
+const cls = v => v > 0 ? "good" : (v < 0 ? "bad" : "");
+let STATE = null;
+
+async function api(path, body) {
+  const opt = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" };
+  const r = await fetch("/api/modules/invest/" + path, opt).then(x => x.json());
+  if (!r || !r.ok) throw new Error((r && r.error) || "the app refused it");
+  return r;
+}
+
+function showError(text) {
+  const box = $("error");
+  if (!text) { box.style.display = "none"; box.textContent = ""; return; }
+  box.style.display = "block";
+  box.innerHTML = '<span class="bad">' + esc(text) + '</span>';
+}
+
+function tickList(items) {
+  $("tickers").innerHTML = (items || []).map(i => '<option value="' + esc(i.ticker) + '">' + esc(i.name) + '</option>').join("");
+}
+
+const PAL = ["#5b8def", "#4fbf7f", "#e8c07a", "#9a7ff0", "#5bc8d0", "#d05a5a", "#c98a5b"];
+
+function renderAlloc(rv) {
+  const hs = rv.holdings || [];
+  const segs = hs.map((h, i) => ({ label: h.ticker, pct: Number(h.pct) || 0, colour: PAL[i % PAL.length] }));
+  const cashPct = Number(rv.cashPct) || 0;
+  if (cashPct > 0.05) { segs.push({ label: "cash", pct: cashPct, colour: "#6b7280" }); }
+  const totalPct = segs.reduce((a, s) => a + s.pct, 0);
+  if (!segs.length || totalPct <= 0) {
+    $("allocBar").innerHTML = '<span class="muted">nothing to allocate</span>';
+    $("allocLegend").innerHTML = "";
+    return;
+  }
+  $("allocBar").innerHTML = '<div class="alloc">' + segs.map(s =>
+    '<span style="width:' + (s.pct / totalPct * 100).toFixed(2) + '%;background:' + s.colour + '" title="' + esc(s.label) + " " + s.pct.toFixed(1) + '%"></span>').join("") + '</div>';
+  $("allocLegend").innerHTML = segs.map(s =>
+    '<span><i style="background:' + s.colour + '"></i>' + esc(s.label) + " " + s.pct.toFixed(1) + '%</span>').join("");
+}
+
+function renderTrend(hist, currency) {
+  const pts = (hist || []).slice().reverse();
+  $("trendNote").textContent = pts.length ? "\u00b7 " + pts.length + " point(s)" : "";
+  if (pts.length < 2) {
+    $("trend").innerHTML = '<span class="muted">collecting - one point every 15 minutes while the account is read</span>';
+    return;
+  }
+  const vals = pts.map(p => Number(p.total));
+  const min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+  const w = 600, h = 70;
+  const x = i => (i / (pts.length - 1)) * w;
+  const y = v => (max === min) ? h / 2 : (h - 6) - ((v - min) / (max - min)) * (h - 14);
+  const line = pts.map((p, i) => x(i).toFixed(1) + "," + y(Number(p.total)).toFixed(1)).join(" ");
+  const first = vals[0], last = vals[vals.length - 1], delta = last - first;
+  const fmt = t => String(t || "").replace("T", " ").slice(0, 16);
+  $("trend").innerHTML =
+    '<svg class="trend" viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">' +
+    '<line class="trendbase" x1="0" y1="' + (h - 4) + '" x2="' + w + '" y2="' + (h - 4) + '"></line>' +
+    '<polyline class="trendline" points="' + line + '"></polyline></svg>' +
+    '<div class="muted" style="display:flex;justify-content:space-between;gap:10px;margin-top:4px">' +
+    '<span>' + esc(fmt(pts[0].taken)) + "</span>" +
+    '<span class="' + cls(delta) + '">' + (delta >= 0 ? "+" : "") + money(delta, currency) + " since the first point</span>" +
+    '<span>' + esc(fmt(pts[pts.length - 1].taken)) + "</span></div>";
+}
+
+function render() {
+  const s = STATE, r = s.risk || {}, b = s.book || {}, a = s.account || {};
+  const cur = a.currency || b.currency || "";
+  $("mode").innerHTML = (s.mode === "live" ? '<span class="bad">LIVE</span>' : '<span class="good">paper</span>') +
+    " &middot; " + (s.configured ? "keys set" : "no keys") +
+    " &middot; kill switch " + (s.killSwitch ? '<span class="bad">on</span>' : '<span class="good">off</span>') +
+    (s.enabled ? "" : ' &middot; <span class="warn">switched off in Settings</span>');
+
+  $("kill").textContent = s.killSwitch ? "turn kill switch off" : "engage kill switch";
+  $("kill").className = s.killSwitch ? "" : "danger";
+  $("killNote").textContent = s.killSwitch ? "live orders are blocked right now" : "live orders are permitted, subject to the caps below";
+
+  $("kTotal").textContent = money(a.totalValue, cur);
+  $("kCash").textContent = money(a.available, cur);
+  $("kInvested").textContent = money(a.invested, cur);
+  const pnl = $("kPnl");
+  pnl.textContent = money(a.unrealized, cur);
+  pnl.className = "v " + cls(a.unrealized);
+  $("kSpent").textContent = money(r.spentToday, cur);
+  $("kCap").textContent = r.dailyCap ? money(r.dailyCap, cur) : "not set";
+
+  const rv = s.review || {};
+  renderAlloc(rv);
+  renderTrend(s.history, cur);
+  $("verdict").textContent = rv.verdict ? "\u00b7 " + rv.verdict : "";
+  const findings = rv.findings || [];
+  const head = rv.holdings && rv.holdings.length
+    ? '<div class="muted" style="margin-bottom:8px">' + esc(String(rv.holdings.length)) + ' holding(s), largest ' + esc(String(rv.topPct)) + '% of the account, cash ' + esc(String(rv.cashPct)) + '%</div>'
+    : "";
+  $("review").innerHTML = head + (findings.length
+    ? findings.map(f => '<div class="check"><span class="dot ' + (f.level === "warn" ? "no" : "ok") + '"></span><div>' + esc(f.text) + '</div></div>').join("")
+    : '<div class="muted">nothing out of line</div>');
+
+  $("checks").innerHTML = (r.checks || []).map(c =>
+    '<div class="check"><span class="dot ' + (c.ok ? "ok" : "no") + '"></span><div><b>' + esc(c.name) + '</b> ' +
+    '<span class="muted">' + esc(c.detail) + '</span></div></div>').join("") || '<div class="muted">no checks reported</div>';
+
+  const pos = s.positions || [];
+  $("posNote").textContent = pos.length ? (s.mode === "live" ? "(real account)" : "(demo account)") : "";
+  $("positions").innerHTML = pos.length ? '<table><thead><tr><th>Ticker</th><th>Name</th><th class="num">Qty</th><th class="num">Avg cost</th><th class="num">Price</th><th class="num">Value</th><th class="num">P/L</th></tr></thead><tbody>' +
+    pos.map(p => '<tr><td><code>' + esc(p.ticker) + '</code></td><td>' + esc(p.name) + '</td><td class="num">' + esc(p.quantity) + '</td><td class="num">' + money(p.averageCost) + '</td><td class="num">' + money(p.price) + '</td><td class="num">' + money(p.value, cur) + '</td><td class="num ' + cls(p.pnl) + '">' + money(p.pnl, cur) + '</td></tr>').join("") +
+    '</tbody></table>' : '<div class="muted">' + (s.configured ? "no open positions" : "set the keys in Settings &rarr; Trading") + '</div>';
+
+  const oo = s.orders || [];
+  $("openOrders").innerHTML = oo.length ? '<table><thead><tr><th>Id</th><th>Ticker</th><th>Type</th><th class="num">Qty</th><th class="num">Limit</th><th>Status</th></tr></thead><tbody>' +
+    oo.map(o => '<tr><td><code>' + esc(o.id) + '</code></td><td>' + esc(o.ticker) + '</td><td>' + esc(o.type) + '</td><td class="num">' + esc(o.quantity) + '</td><td class="num">' + money(o.limit) + '</td><td>' + esc(o.status) + '</td></tr>').join("") +
+    '</tbody></table>' : '<div class="muted">no open orders</div>';
+
+  $("paperNote").textContent = "cash " + money(b.cash, cur) + " \u00b7 total " + money(b.totalValue, cur) + " \u00b7 realized " + money(b.realized, cur);
+  const pp = b.positions || [];
+  $("paperBook").innerHTML = pp.length ? '<table><thead><tr><th>Ticker</th><th class="num">Qty</th><th class="num">Avg cost</th><th class="num">Last</th><th class="num">Value</th><th class="num">P/L</th></tr></thead><tbody>' +
+    pp.map(p => '<tr><td><code>' + esc(p.ticker) + '</code>' + (p.priced ? "" : ' <span class="warn">no price</span>') + '</td><td class="num">' + esc(p.quantity) + '</td><td class="num">' + money(p.averageCost) + '</td><td class="num">' + money(p.price) + '</td><td class="num">' + money(p.value, cur) + '</td><td class="num ' + cls(p.pnl) + '">' + money(p.pnl, cur) + '</td></tr>').join("") +
+    '</tbody></table>' : '<div class="muted">no paper positions yet</div>';
+
+  const canTrade = !!(r.canTrade);
+  $("liveBtn").disabled = !canTrade;
+  $("liveNote").innerHTML = canTrade
+    ? '<span class="good">live orders are possible</span> - the caps, allowlist and concentration limit are checked again on the server for every order.'
+    : '<span class="warn">live orders are blocked:</span> ' + esc(((r.checks || []).filter(c => !c.ok).map(c => c.name).join(", ")) || "see the risk checks");
+
+  const rec = s.recent || [];
+  $("recent").innerHTML = rec.length ? '<table><thead><tr><th>When</th><th>Mode</th><th>Ticker</th><th>Side</th><th class="num">Qty</th><th class="num">Value</th><th>Decision</th><th>Reason</th></tr></thead><tbody>' +
+    rec.map(o => '<tr><td class="muted">' + esc(String(o.created).replace("T", " ").replace("Z", "")) + '</td><td>' + esc(o.mode) + '</td><td><code>' + esc(o.ticker) + '</code></td><td>' + esc(o.side) + '</td><td class="num">' + esc(o.quantity) + '</td><td class="num">' + money(o.value, cur) + '</td><td class="' + (o.decision === "allowed" ? "good" : "bad") + '">' + esc(o.decision) + '</td><td class="muted">' + esc(o.reason) + '</td></tr>').join("") +
+    '</tbody></table>' : '<div class="muted">nothing attempted yet</div>';
+}
+
+async function load() {
+  try {
+    STATE = await api("state");
+    showError(STATE.error || "");
+    render();
+  } catch (e) {
+    showError(e.message);
+  }
+}
+
+async function act(what) {
+  try {
+    if (what === "reload") { await load(); return; }
+    if (what === "kill") {
+      const next = !(STATE && STATE.killSwitch);
+      if (next === false && !confirm("Turn the kill switch OFF? That permits live orders (subject to the caps).")) return;
+      await api("kill", { value: next });
+      await load();
+      return;
+    }
+    if (what === "paper") {
+      const qty = Number($("pQty").value), price = Number($("pPrice").value), ticker = $("pTicker").value.trim().toUpperCase();
+      if (!ticker || !qty) throw new Error("a ticker and a non-zero quantity are needed");
+      const r = await api("paper", { ticker: ticker, quantity: qty, price: isNaN(price) ? 0 : price });
+      $("paperOut").textContent = "paper " + r.side + " " + r.quantity + " " + r.ticker + " @ " + r.price + " = " + r.value;
+      $("pQty").value = ""; $("pPrice").value = "";
+      await load();
+      return;
+    }
+    if (what === "paper-reset") {
+      if (!confirm("Clear every paper trade? The paper cash returns to the starting balance.")) return;
+      await api("paper-reset", { confirm: true });
+      $("paperOut").textContent = "paper book reset";
+      await load();
+      return;
+    }
+    if (what === "live") {
+      const ticker = $("lTicker").value.trim().toUpperCase(), qty = Number($("lQty").value);
+      if (!ticker || !qty) throw new Error("a ticker and a non-zero quantity are needed");
+      if (!confirm("Send a REAL market order for " + qty + " " + ticker + "? This uses real money and cannot be undone here.")) return;
+      const r = await api("live", { ticker: ticker, quantity: qty });
+      $("liveOut").textContent = "sent: " + r.side + " " + r.quantity + " " + r.ticker + " (id " + r.id + ")";
+      $("lQty").value = "";
+      await load();
+      return;
+    }
+    if (what === "find") {
+      const q = $("findQ").value.trim();
+      const r = await fetch("/api/modules/invest/find?q=" + encodeURIComponent(q), { cache: "no-store" }).then(x => x.json());
+      if (!r || !r.ok) throw new Error((r && r.error) || "search failed");
+      tickList(r.items);
+      $("findOut").innerHTML = (r.items || []).map(i => '<div><code>' + esc(i.ticker) + '</code> ' + esc(i.name) + ' <span class="muted">' + esc(i.type) + ' ' + esc(i.currencyCode) + '</span></div>').join("") || '<span class="muted">nothing matched</span>';
+      return;
+    }
+  } catch (e) {
+    if (what === "live") $("liveOut").innerHTML = '<span class="bad">' + esc(e.message) + '</span>';
+    else if (what === "paper") $("paperOut").innerHTML = '<span class="bad">' + esc(e.message) + '</span>';
+    else showError(e.message);
+  }
+}
+
+document.addEventListener("click", ev => {
+  const b = ev.target.closest("[data-act]");
+  if (b && !b.disabled) act(b.dataset.act);
+});
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+curl_cffi>=0.15
+playwright>=1.60
+fastapi>=0.110
+uvicorn>=0.29
+# mcp_copilot.py (the MCP server opencode launches) imports mcp. Without this
+# the bridge starts fine and only the MCP tools fail to load.
+mcp>=2.0
+# Live terminal dashboard (python app.py with a TTY). COPILOT_TUI=0 skips it.
+textual>=8.2
+# Local token estimates for the dashboard (falls back to chars/4 if unavailable).
+tiktoken>=0.7

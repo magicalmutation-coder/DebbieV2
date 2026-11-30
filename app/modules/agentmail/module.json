@@ -1,0 +1,64 @@
+{
+  "name": "agentmail",
+  "label": "Agent comms",
+  "description": "The agent's own email address: it reads and sends as itself, so it can hold conversations without using the operator's address. Provider is either IMAP/SMTP (Gmail with an app password, Fastmail, a hosting company) or the agent's own Microsoft 365 account signed in on /graph. Who it may answer is a per-address list - the operator's own addresses from the profile are always conversational. Configured in Settings > Agent comms.",
+  "version": "1.3",
+  "enabledByDefault": true,
+  "pane": false,
+  "settings": true,
+  "settingsSection": "Agent comms",
+  "settingsLabel": "Agent comms",
+  "category": "Apps",
+  "toolsFunction": "Get-AgentMailTools",
+  "routes": true,
+  "syncFunction": "Sync-AgentMailSetup",
+  "guidance": "Email conversations happen on the agent's own address (agentmail_check / agentmail_inbox / agentmail_reply). The operator's mailbox is the graph tools with account 'me'.",
+  "help": {
+    "steps": [
+      [
+        "Give the agent an address",
+        "Settings > Agent comms. Set the provider first. m365 means the agent's own Microsoft account, signed in with the Agent pill on the Microsoft 365 page - no password is stored here. imap means any other provider: host, port, username and an app password (Gmail: myaccount.google.com > Security > App passwords, not the login password)."
+      ],
+      [
+        "Decide who it may answer",
+        "The list is per address. Your own addresses come from Settings > Me and security and are always answerable, so the agent never has to ask to reply to you. Add anyone else with the agentmail_contact_set tool, or ask the agent to add them: always = answer any mail, mention = only when the agent is named, off = never auto-answer."
+      ],
+      [
+        "Watch it answer",
+        "The routine 'email-replies' polls the inbox every N minutes (the Poll every setting, default 5; 0 turns it off). It only answers mail from the list, only mail newer than the 'newer than (hours)' setting, and never more than the daily cap. The Run list shows each answer it sends."
+      ],
+      [
+        "Test the loop",
+        "Email the agent's address from your own address. It should arrive from the next poll and come back with a short reply. If nothing happens, check Settings > Agent comms shows the right provider, and that /graph signed in the Agent pill."
+      ]
+    ],
+    "fixes": [
+      [
+        "The poll says nothing is waiting but I just sent mail",
+        "Outlook files mail from a new sender into Junk Email by default, so the poll reads junk as well as the inbox. If it is still not seen, the message may be older than the 'newer than (hours)' setting, or the sender is not in the contact list (mode off)."
+      ],
+      [
+        "It answered months of old mail",
+        "Set 'Only answer mail newer than (hours)' to a small number (24) and set 'Most replies a day' low. The first poll after switching on has no history, so the age limit is what stops it replying to the backlog. 0 removes the limit on purpose."
+      ],
+      [
+        "Mail from someone new just sits there",
+        "By design: only a conversational contact is answered, and the operator's own addresses are always on. What should not happen is silence - a message from an address not on the list raises one line in the header ticker (\"Mail for the agent from ...\") and appears under Waiting now on this page with a tag always button, so it is never lost. If even that is missing, the poll is off (Poll every = 0) or the message is older than the newer-than setting."
+      ],
+      [
+        "Replies stop halfway through the day",
+        "The daily cap was reached ('Most replies a day'). Raise it in Settings > Agent comms, and check whether a loop is answering the same sender repeatedly - a message is marked handled by id, so a sender that keeps re-sending the same mail will be answered once each."
+      ],
+      [
+        "The agent replies from my address instead of its own",
+        "That is mail_send (the operator's mailbox) rather than agentmail_reply. Ask it to use agentmail_reply, or check Settings > Agent comms is configured and /graph has the Agent account signed in."
+      ],
+      [
+        "IMAP login fails",
+        "Gmail and Microsoft both refuse the account password. Use an app password; a hosting provider may need the full address as the username. The error is quoted in the tool result."
+      ]
+    ],
+    "shortcuts": [],
+    "slash": []
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "git",
+  "version": "1.0",
+  "description": "Read-only git: status, diff and log, so the agent can see what changed and why before it edits.",
+  "toolsFunction": "Get-GitTools"
+}

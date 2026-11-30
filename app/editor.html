@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>poweragent - editor</title>
+<!--
+  The editor and file manager, served at /editor.
+
+  Why a separate page: this is the window you put on a second monitor. It is
+  also where an agent run shows its edits while it happens, so "pop out the IDE"
+  from the dashboard opens exactly this page with ?follow=<jobId>.
+
+  Everything here goes through the same /api/files, /api/file and /api/agent
+  routes as the dashboard. The jail is the server's (app folder + workspace), so
+  a path typed into the box below cannot be widened from this page.
+
+  Layout: tree | editor | agent. The agent column is the point: select a file,
+  say "fix this", watch the steps, see the file reload when it changes.
+-->
+<style>
+:root{
+  --bg:#070a11;--panel:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.018));
+  --line:rgba(255,255,255,.085);--line-soft:rgba(255,255,255,.05);
+  --txt:#e9eefb;--dim:#93a0bb;--dim2:#5f6d8a;--cyan:#22d3ee;--violet:#a78bfa;
+  --green:#34d399;--amber:#fbbf24;--red:#f87171;--orange:#fb923c;
+  --mono:ui-monospace,"Cascadia Mono","Cascadia Code",Consolas,monospace;
+  --sans:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--txt);font:13px var(--sans);display:flex;flex-direction:column;overflow:hidden}
+header{
+  display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:7px 10px;
+  border-bottom:1px solid var(--line);background:rgba(255,255,255,.03);flex:0 0 auto;
+}
+header h1{margin:0 4px 0 0;font:600 12px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--dim)}
+input,button,textarea,select{font:12.5px var(--mono)}
+input[type=text]{
+  background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:7px;color:var(--txt);padding:5px 7px;
+}
+select{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:7px;color:var(--txt);padding:5px 6px;max-width:210px}
+button{
+  background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:7px;
+  color:var(--txt);padding:5px 9px;cursor:pointer;white-space:nowrap;
+}
+button:hover{background:rgba(34,211,238,.14);border-color:rgba(34,211,238,.35)}
+button.primary{background:rgba(34,211,238,.16);border-color:rgba(34,211,238,.4);color:#c9f7ff}
+button.warn{background:rgba(248,113,113,.14);border-color:rgba(248,113,113,.4);color:#fecaca}
+button:disabled{opacity:.4;cursor:default}
+.sep{width:1px;height:18px;background:var(--line);margin:0 3px}
+main{flex:1 1 auto;display:grid;grid-template-columns:minmax(200px,270px) 1fr minmax(260px,340px);min-height:0}
+main.noagent{grid-template-columns:minmax(200px,270px) 1fr}
+#tree{border-right:1px solid var(--line);overflow:auto;background:rgba(255,255,255,.02);min-height:0}
+.row{display:flex;gap:7px;align-items:center;padding:4px 9px;cursor:pointer;border-bottom:1px solid var(--line-soft);user-select:none}
+.row:hover{background:rgba(34,211,238,.07)}
+.row.sel{background:rgba(34,211,238,.14);box-shadow:inset 2px 0 0 var(--cyan)}
+.row.on .n{color:#c9f7ff}
+.row .n{flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .s{color:var(--dim2);font-size:10.5px}
+.row .d{color:var(--violet)}
+.row .chev{width:12px;flex:0 0 12px;text-align:center;color:var(--dim2);font-size:10px}
+.row .chev:hover{color:var(--cyan)}
+.row.dir.open .chev{color:var(--cyan)}
+#editorWrap{display:flex;flex-direction:column;min-width:0;min-height:0}
+#bar{display:flex;gap:8px;align-items:center;padding:5px 10px;border-bottom:1px solid var(--line);flex:0 0 auto;min-height:32px}
+#name{flex:1 1 auto;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dirty{color:var(--amber);font-size:11px}
+#reloadBar{display:none;gap:8px;align-items:center;padding:4px 10px;background:rgba(251,191,36,.12);border-bottom:1px solid rgba(251,191,36,.35);color:#fde68a;font-size:11.5px}
+#reloadBar.on{display:flex}
+#diffPanel{display:none;flex:0 0 auto;max-height:38vh;overflow:auto;border-bottom:1px solid rgba(52,211,153,.35);background:rgba(9,14,20,.96)}
+#diffPanel.on{display:block}
+#diffHead{display:flex;gap:8px;align-items:center;padding:5px 10px;border-bottom:1px solid var(--line-soft);color:#a7f3d0;font-size:11.5px;position:sticky;top:0;background:rgba(9,14,20,.98)}
+#diffHead button{padding:3px 8px;font-size:11px}
+#diffBody{font:11.5px/1.5 var(--mono);padding:4px 0 8px}
+.dl{padding:1px 10px;white-space:pre-wrap;word-break:break-word;color:var(--dim)}
+.dl.add{background:rgba(52,211,153,.12);color:#bbf7d0}
+.dl.del{background:rgba(248,113,113,.12);color:#fecaca}
+.dl.dim{color:var(--dim2)}
+textarea#text{
+  flex:1 1 auto;width:100%;resize:none;border:0;outline:0;
+  background:#05080e;color:var(--txt);padding:10px 13px;
+  font:12.5px/1.55 var(--mono);min-height:0;white-space:pre;tab-size:4;
+}
+#status{flex:0 0 auto;padding:4px 10px;border-top:1px solid var(--line);color:var(--dim2);font:11px var(--mono);display:flex;gap:14px;flex-wrap:wrap}
+#status .ok{color:var(--green)}
+#status .bad{color:var(--red)}
+#status .amber{color:var(--amber)}
+
+/* ---- agent column ---- */
+#agent{border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+#agentHead{display:flex;gap:6px;align-items:center;padding:7px 9px;border-bottom:1px solid var(--line)}
+#agentHead h2{margin:0;font:600 11px/1 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--dim);flex:1 1 auto}
+#agentBody{padding:8px 9px;display:flex;flex-direction:column;gap:7px;flex:0 0 auto}
+#agObjective{width:100%;min-height:64px;resize:vertical;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:7px;color:var(--txt);padding:6px 7px;font:12px/1.5 var(--mono)}
+#quick{display:flex;gap:5px;flex-wrap:wrap}
+#quick button{padding:4px 8px;font-size:11.5px}
+#runRow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#agentLog{flex:1 1 auto;overflow:auto;border-top:1px solid var(--line);padding:7px 9px;font:11.5px/1.5 var(--mono);min-height:0}
+.step{border-bottom:1px dashed var(--line-soft);padding:4px 0}
+.step .k{color:var(--dim2)}
+.step .t{color:#c9f7ff}
+.step .r{color:var(--dim);white-space:pre-wrap;word-break:break-word;max-height:7em;overflow:hidden}
+.step.err .r{color:#fecaca}
+#approve{display:none;gap:6px;align-items:center;padding:6px 9px;background:rgba(251,191,36,.12);border-top:1px solid rgba(251,191,36,.35);font-size:11.5px;color:#fde68a}
+#approve.on{display:flex}
+.badge{font-size:10px;padding:1px 6px;border-radius:99px;border:1px solid var(--line);color:var(--dim)}
+.badge.run{color:#c9f7ff;border-color:rgba(34,211,238,.4);background:rgba(34,211,238,.12)}
+.badge.done{color:#a7f3d0;border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.1)}
+.badge.bad{color:#fecaca;border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.1)}
+@media(max-width:1100px){main{grid-template-columns:220px 1fr}#agent{display:none}main.noagent{grid-template-columns:220px 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Editor</h1>
+  <button id="up" title="parent folder (Alt+Up)">↑</button>
+  <input id="path" type="text" spellcheck="false" style="flex:1 1 260px" placeholder="folder or file path">
+  <button id="go" title="open (Enter)">open</button>
+  <div class="sep"></div>
+  <button id="newFile" title="new file (Ctrl+N)">new file</button>
+  <button id="newFolder" title="new folder (Ctrl+Shift+N)">new folder</button>
+  <div class="sep"></div>
+  <button id="save" class="primary" title="save (Ctrl+S)">save</button>
+  <button id="saveAs" title="save as (Ctrl+Shift+S)">save as</button>
+  <div class="sep"></div>
+  <button id="copy" title="copy (Ctrl+C)">copy</button>
+  <button id="cut" title="cut (Ctrl+X)">cut</button>
+  <button id="paste" title="paste (Ctrl+V)">paste</button>
+  <button id="rename" title="rename (F2)">rename</button>
+  <button id="del" class="warn" title="delete to trash (Del)">delete</button>
+  <button id="download" title="download the selected file">download</button>
+  <div class="sep"></div>
+  <button id="refresh" title="refresh (F5)">refresh</button>
+  <button id="toggleAgent" title="show or hide the agent column">agent</button>
+  <span id="roots" style="color:var(--dim2);font-size:11px"></span>
+</header>
+
+<main id="main">
+  <div id="tree"><div class="row"><span class="n" style="color:var(--dim2)">loading…</span></div></div>
+
+  <div id="editorWrap">
+    <div id="bar"><span id="name">no file open</span><span id="dirty"></span></div>
+    <div id="reloadBar"><span id="reloadMsg">this file changed on disk</span><button id="reloadBtn">reload</button></div>
+    <div id="diffPanel">
+      <div id="diffHead">
+        <span id="diffTitle">agent change</span>
+        <span style="flex:1 1 auto"></span>
+        <button id="diffKeep">keep</button>
+        <button id="diffRevert" class="warn">revert</button>
+      </div>
+      <div id="diffBody"></div>
+    </div>
+    <textarea id="text" spellcheck="false" placeholder="Pick a file, or type a path above and press open."></textarea>
+    <div id="status">
+      <span id="msg">ready</span><span id="pos"></span><span id="size"></span><span id="selInfo"></span>
+    </div>
+  </div>
+
+  <div id="agent">
+    <div id="agentHead">
+      <h2>Agent</h2>
+      <span id="agBadge" class="badge">idle</span>
+      <button id="agClear" title="clear the transcript" style="padding:2px 7px">clear</button>
+    </div>
+    <div id="agentBody">
+      <div id="quick">
+        <button data-quick="fix">fix this</button>
+        <button data-quick="tidy">tidy this</button>
+        <button data-quick="explain">explain</button>
+        <button data-quick="comments">add comments</button>
+      </div>
+      <div id="runRow">
+        <select id="agEngine" title="engine"></select>
+        <select id="agModel" title="model"></select>
+        <input id="agSteps" type="number" min="1" max="40" value="8" style="width:52px;background:rgba(0,0,0,.3);border:1px solid var(--line);border-radius:7px;color:var(--txt);padding:4px 6px">
+        <label style="display:flex;gap:4px;align-items:center;color:var(--dim);font-size:11.5px" title="run writes without asking">
+          <input type="checkbox" id="agAuto"><span>unguarded</span>
+        </label>
+        <button id="agRun" class="primary">run</button>
+        <button id="agStop" class="warn" disabled>stop</button>
+      </div>
+      <textarea id="agObjective" spellcheck="false" placeholder="Ask about the open file - or select a file and press 'fix this'."></textarea>
+      <div id="agHint" style="color:var(--dim2);font-size:11px">The agent is given the open file path. Writes land in the trash first, so nothing is lost.</div>
+    </div>
+    <div id="approve"><span id="approveText">waiting for approval</span><span style="flex:1 1 auto"></span><button id="approveYes" class="primary">approve</button><button id="approveNo" class="warn">deny</button></div>
+    <div id="agentLog"></div>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const ESC = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+let ST = {
+  dir: "", parent: "", sel: null, selDir: false,
+  file: "", text: "", dirty: false,
+  clip: null            // { mode:'copy'|'cut', path }
+};
+
+let AG = {
+  jobId: "", status: "idle", timer: null, seenSteps: 0,
+  sawEdit: false, engine: "", model: "", pollErrors: 0
+};
+
+function fmtBytes(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
+  return (n / 1048576).toFixed(1) + " MB";
+}
+function say(text, cls) {
+  const m = $("msg");
+  m.textContent = text;
+  m.className = cls || "";
+}
+function markDirty(on) {
+  ST.dirty = on;
+  $("dirty").textContent = on ? "● unsaved" : "";
+  $("save").disabled = !on;
+}
+function selInfo() {
+  const parts = [];
+  if (ST.sel) parts.push((ST.selDir ? "folder: " : "file: ") + ST.sel.replace(/^.*[\\/]/, ""));
+  if (ST.clip) parts.push((ST.clip.mode === "cut" ? "cutting " : "copying ") + ST.clip.path.replace(/^.*[\\/]/, ""));
+  $("selInfo").textContent = parts.join("  ·  ");
+}
+
+/* ------------------------------------------------------------------ files */
+async function apiJson(url, opts) {
+  try {
+    const r = await fetch(url, Object.assign({ cache: "no-store" }, opts || {}));
+    const j = await r.json();
+    return j;
+  } catch (e) {
+    return { ok: false, error: String(e) };
+  }
+}
+function postJson(url, body) {
+  return apiJson(url, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+}
+
+async function loadDir(dir, keepSel) {
+  const r = await apiJson("/api/files?path=" + encodeURIComponent(dir || ""));
+  if (!r.ok) { say(r.error || "could not list that folder", "bad"); return; }
+  ST.dir = r.path;
+  ST.parent = r.parent;
+  $("path").value = r.path;
+  $("roots").textContent = (r.roots || []).map(x => x.label).join(" / ");
+  if (!keepSel) { ST.sel = null; ST.selDir = false; }
+  // A tree, lazily loaded: children are fetched the first time a folder is
+  // opened, so a big workspace is not walked to draw the top of it.
+  ST.rootEntries = r.entries || [];
+  ST.children = {};
+  ST.expanded = new Set();
+  renderTree();
+  selInfo();
+  say(r.entries.length + " entries", "ok");
+}
+
+function treeRows(entries, depth) {
+  return entries.map(e => {
+    const open = !!(e.dir && ST.expanded.has(e.path));
+    const sel = ST.sel === e.path ? " sel" : "";
+    let html = '<div class="row' + (e.dir ? " dir" : "") + (open ? " open" : "") + sel +
+      '" data-path="' + encodeURIComponent(e.path) + '" data-dir="' + (e.dir ? 1 : 0) + '"' +
+      ' style="padding-left:' + (9 + depth * 14) + 'px">' +
+      '<span class="chev">' + (e.dir ? (open ? "▾" : "▸") : "") + "</span>" +
+      '<span class="n ' + (e.dir ? "d" : "") + '">' + ESC(e.name) + (e.dir ? "\\" : "") + "</span>" +
+      '<span class="s">' + (e.dir ? "" : fmtBytes(e.bytes)) + "</span></div>";
+    if (open) html += treeRows(ST.children[e.path] || [], depth + 1);
+    return html;
+  }).join("");
+}
+
+function renderTree() {
+  const rows = treeRows(ST.rootEntries || [], 0);
+  $("tree").innerHTML = rows || '<div class="row"><span class="n" style="color:var(--dim2)">empty folder</span></div>';
+}
+
+async function toggleFolder(path) {
+  if (ST.expanded.has(path)) {
+    ST.expanded.delete(path);
+    renderTree();
+    return;
+  }
+  ST.expanded.add(path);
+  if (!ST.children[path]) {
+    const r = await apiJson("/api/files?path=" + encodeURIComponent(path));
+    ST.children[path] = (r && r.ok) ? (r.entries || []) : [];
+    if (r && !r.ok) say(r.error || "could not open that folder", "bad");
+  }
+  renderTree();
+}
+
+async function openFile(path, quiet) {
+  const r = await apiJson("/api/file?path=" + encodeURIComponent(path));
+  if (!r.ok) { say(r.error || "could not open that file", "bad"); return; }
+  if (ST.dirty && ST.file && ST.file !== r.path) {
+    if (!confirm("Discard unsaved changes to " + (ST.file.replace(/^.*[\\/]/, "")) + "?")) return;
+  }
+  ST.file = r.path;
+  ST.text = r.text;
+  $("text").value = r.text;
+  $("name").textContent = r.rel || r.path;
+  $("size").textContent = fmtBytes(r.bytes);
+  markDirty(false);
+  $("reloadBar").classList.remove("on");
+  document.querySelectorAll("#tree .row").forEach(r2 => r2.classList.toggle("on",
+    decodeURIComponent(r2.dataset.path || "") === r.path));
+  if (!quiet) say("opened " + (r.rel || r.path), "ok");
+  updatePos();
+}
+
+async function saveFile() {
+  if (!ST.file) { say("no file open - use save as", "bad"); return; }
+  $("save").disabled = true;
+  const r = await apiJson("/api/file", {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: ST.file, text: $("text").value })
+  });
+  if (!r.ok) { say(r.error || "save failed", "bad"); $("save").disabled = false; return; }
+  ST.text = $("text").value;
+  markDirty(false);
+  $("size").textContent = fmtBytes(r.bytes);
+  await loadDir(ST.dir, ST.sel);
+  say("saved " + (r.rel || r.path) + (r.kept ? " (previous version in " + r.kept + ")" : ""), "ok");
+}
+
+async function saveAs() {
+  const suggested = ST.file || ((ST.dir || "").replace(/\\$/, "") + "\\untitled.txt");
+  const target = prompt("save as (full path, or a name in this folder)", suggested);
+  if (!target) return;
+  const path = /^[A-Za-z]:[\\/]/.test(target) ? target : ((ST.dir || "").replace(/\\$/, "") + "\\" + target);
+  const r = await apiJson("/api/file", {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path, text: $("text").value })
+  });
+  if (!r.ok) { say(r.error || "save as failed", "bad"); return; }
+  ST.file = r.path; ST.text = $("text").value;
+  $("name").textContent = r.rel || r.path;
+  markDirty(false);
+  await loadDir(ST.dir, ST.sel);
+  say("saved as " + (r.rel || r.path), "ok");
+}
+
+async function newFile() {
+  const name = prompt("new file name (created in " + (ST.dir || "the workspace") + ")");
+  if (!name) return;
+  const path = (ST.dir || "").replace(/\\$/, "") + "\\" + name;
+  const r = await postJson("/api/file", { path, text: "" });
+  // POST /api/file is a save; it creates the file when it does not exist yet.
+  if (!r.ok) { say(r.error || "could not create the file", "bad"); return; }
+  await loadDir(ST.dir, r.path);
+  openFile(r.path);
+  say("created " + (r.rel || r.path), "ok");
+}
+
+async function newFolder() {
+  const name = prompt("new folder name (created in " + (ST.dir || "the workspace") + ")");
+  if (!name) return;
+  const path = (ST.dir || "").replace(/\\$/, "") + "\\" + name;
+  const r = await postJson("/api/files/mkdir", { path });
+  if (!r.ok) { say(r.error || "could not create the folder", "bad"); return; }
+  await loadDir(ST.dir, r.path);
+  say("created folder " + (r.rel || r.path), "ok");
+}
+
+async function doCopy(mode) {
+  if (!ST.sel) { say("select a file or folder first", "bad"); return; }
+  ST.clip = { mode, path: ST.sel };
+  selInfo();
+  say(mode + " " + ST.sel.replace(/^.*[\\/]/, ""), "ok");
+}
+
+async function doPaste() {
+  if (!ST.clip) { say("nothing to paste", "bad"); return; }
+  const base = ST.clip.path.replace(/[\\/][^\\/]+$/, "");
+  const name = ST.clip.path.replace(/^.*[\\/]/, "");
+  // Paste into the selected folder when one is selected, else this folder.
+  const into = (ST.sel && ST.selDir) ? ST.sel : ST.dir;
+  const dest = into.replace(/\\$/, "") + "\\" + name;
+  if (dest.toLowerCase() === ST.clip.path.toLowerCase()) { say("that is where it already is", "bad"); return; }
+  const r = await postJson(ST.clip.mode === "copy" ? "/api/files/copy" : "/api/files/move",
+    { from: ST.clip.path, to: dest });
+  if (!r.ok) { say(r.error || "paste failed", "bad"); return; }
+  if (ST.clip.mode === "cut") ST.clip = null;
+  await loadDir(ST.dir, r.path);
+  selInfo();
+  say((r.action || "pasted") + " -> " + (r.rel || r.path), "ok");
+}
+
+async function doRename() {
+  if (!ST.sel) { say("select something first", "bad"); return; }
+  const oldName = ST.sel.replace(/^.*[\\/]/, "");
+  const name = prompt("rename to", oldName);
+  if (!name || name === oldName) return;
+  const dest = ST.dir.replace(/\\$/, "") + "\\" + name;
+  const r = await postJson("/api/files/move", { from: ST.sel, to: dest });
+  if (!r.ok) { say(r.error || "rename failed", "bad"); return; }
+  // Keep an open file pointing at its new name.
+  if (ST.file && ST.file.toLowerCase() === ST.sel.toLowerCase()) { ST.file = r.path; $("name").textContent = r.rel || r.path; }
+  await loadDir(ST.dir, r.path);
+  say("renamed to " + name, "ok");
+}
+
+async function doDelete() {
+  if (!ST.sel) { say("select something first", "bad"); return; }
+  const name = ST.sel.replace(/^.*[\\/]/, "");
+  if (!confirm("Move \"" + name + "\" to the trash?")) return;
+  const r = await postJson("/api/files/delete", { path: ST.sel });
+  if (!r.ok) { say(r.error || "delete failed", "bad"); return; }
+  if (ST.file && ST.file.toLowerCase() === ST.sel.toLowerCase()) {
+    ST.file = ""; ST.text = ""; $("text").value = ""; $("name").textContent = "no file open"; markDirty(false);
+  }
+  await loadDir(ST.dir);
+  say("moved to trash: " + (r.trashed || name), "amber");
+}
+
+function doDownload() {
+  const target = (ST.sel && !ST.selDir) ? ST.sel : ST.file;
+  if (!target) { say("select a file to download", "bad"); return; }
+  location.href = "/api/files/download?path=" + encodeURIComponent(target);
+}
+
+function updatePos() {
+  const t = $("text");
+  const upto = t.value.slice(0, t.selectionStart);
+  const line = upto.split("\n").length;
+  const col = upto.length - upto.lastIndexOf("\n");
+  const selCount = t.selectionEnd - t.selectionStart;
+  $("pos").textContent = "line " + line + ", col " + col + (selCount ? "  (" + selCount + " selected)" : "");
+}
+
+/* ------------------------------------------------------------------ agent */
+const QUICK = {
+  fix: "Fix the problems in the open file. Read it first, make the smallest change that fixes the real problem, then say what you changed.",
+  tidy: "Tidy the open file: consistent formatting, clear names, no behaviour change. Say what you changed.",
+  explain: "Explain what the open file does in a few sentences, then list anything that looks wrong or unfinished.",
+  comments: "Add brief comments to the open file where the intent is not obvious. Do not change behaviour."
+};
+
+function contextBlock() {
+  const lines = [];
+  if (ST.file) lines.push("The IDE has this file open: " + ST.file);
+  const t = $("text");
+  const sel = t.value.slice(t.selectionStart, t.selectionEnd);
+  if (sel && sel.trim()) {
+    lines.push("Selected text (line " + (t.value.slice(0, t.selectionStart).split("\n").length) + "):");
+    lines.push("```");
+    lines.push(sel.length > 4000 ? sel.slice(0, 4000) + "\n... [truncated]" : sel);
+    lines.push("```");
+  }
+  return lines.join("\n");
+}
+
+async function loadAgentInfo() {
+  const info = await apiJson("/api/agent");
+  if (!info || !info.ok) return;
+  AG.engine = info.lastEngine || (info.engines && info.engines[0] ? info.engines[0].name : "ollama");
+  AG.model = info.lastModel || "";
+  // The global unguarded flag is the default here: the operator already chose
+  // it, and the agent column is where they are watching the run.
+  $("agAuto").checked = !!info.yolo;
+  const engines = info.engines || [];
+  $("agEngine").innerHTML = engines.map(e =>
+    '<option value="' + ESC(e.name) + '"' + (e.name === AG.engine ? " selected" : "") + ">" + ESC(e.label || e.name) + "</option>").join("");
+
+  const models = await apiJson("/api/models");
+  const list = Array.isArray(models) ? models : [];
+  const names = list.map(m => m && m.name).filter(Boolean);
+  if (!names.length && AG.model) names.push(AG.model);
+  $("agModel").innerHTML = names.map(n =>
+    '<option value="' + ESC(n) + '"' + (n === AG.model ? " selected" : "") + ">" + ESC(n) + "</option>").join("");
+  if (!AG.model && names.length) AG.model = names[0];
+  $("agEngine").addEventListener("change", loadModelsForEngine);
+}
+
+async function loadModelsForEngine() {
+  const eng = $("agEngine").value;
+  $("agModel").innerHTML = '<option value="">loading…</option>';
+  // /api/models reports the monitored engine. For the other one, ask the
+  // capabilities-free path: the agent will fetch models per engine itself, so
+  // fall back to whatever we last knew.
+  const models = await apiJson("/api/models");
+  const list = Array.isArray(models) ? models : [];
+  const names = list.map(m => m && m.name).filter(Boolean);
+  if (!names.length) names.push(AG.model);
+  $("agModel").innerHTML = names.map(n =>
+    '<option value="' + ESC(n) + '"' + (n === AG.model ? " selected" : "") + ">" + ESC(n) + "</option>").join("");
+  AG.engine = eng;
+  if (names.length && !names.includes(AG.model)) AG.model = names[0];
+}
+
+function agBadge(text, cls) {
+  const b = $("agBadge");
+  b.textContent = text;
+  b.className = "badge " + (cls || "");
+}
+
+function pushStep(html, cls) {
+  const d = document.createElement("div");
+  d.className = "step" + (cls ? " " + cls : "");
+  d.innerHTML = html;
+  $("agentLog").appendChild(d);
+  $("agentLog").scrollTop = $("agentLog").scrollHeight;
+}
+
+async function runAgent() {
+  const objective = $("agObjective").value.trim();
+  if (!objective) { say("type what you want first, or press a quick button", "bad"); $("agObjective").focus(); return; }
+  const ctx = contextBlock();
+  const body = {
+    objective: objective + (ctx ? "\n\n" + ctx : ""),
+    engine: $("agEngine").value || AG.engine,
+    model: $("agModel").value || AG.model,
+    maxSteps: parseInt($("agSteps").value, 10) || 8,
+    autoApprove: $("agAuto").checked,
+    project: "editor"
+  };
+  $("agRun").disabled = true;
+  $("agentLog").innerHTML = "";
+  agBadge("starting", "run");
+  const r = await apiJson("/api/agent/jobs", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+  });
+  if (!r.ok) {
+    agBadge("error", "bad");
+    pushStep('<span class="k">could not start:</span> ' + ESC(r.error || "unknown"), "err");
+    $("agRun").disabled = false;
+    return;
+  }
+  AG.jobId = r.id;
+  AG.status = "queued";
+  AG.seenSteps = 0;
+  AG.sawEdit = false;
+  pushStep('<span class="k">job</span> <span class="t">' + ESC(r.id) + "</span>");
+  $("agStop").disabled = false;
+  refreshAgent();
+}
+
+async function startFollow(jobId) {
+  AG.jobId = jobId;
+  $("agentLog").innerHTML = "";
+  pushStep('<span class="k">following</span> <span class="t">' + ESC(jobId) + "</span>");
+  await refreshAgent();
+}
+
+async function refreshAgent() {
+  if (!AG.jobId) return;
+  const r = await apiJson("/api/agent/jobs/" + encodeURIComponent(AG.jobId));
+  const job = r && r.job;
+  if (!job) {
+    if (++AG.pollErrors > 5) { agBadge("gone", "bad"); stopPolling(); }
+    return;
+  }
+  AG.pollErrors = 0;
+  AG.status = job.status;
+  const cls = job.status === "running" ? "run" : (job.status === "done" ? "done" : (job.status === "failed" ? "bad" : ""));
+  agBadge(job.status, cls);
+  $("agStop").disabled = !["queued", "running", "waiting_approval"].includes(job.status);
+  $("agRun").disabled = ["queued", "running", "waiting_approval"].includes(job.status);
+
+  const steps = job.steps || [];
+  for (let i = AG.seenSteps; i < steps.length; i++) {
+    const s = steps[i];
+    if (s.kind === "tool") {
+      pushStep('<span class="k">' + ESC(s.tool) + "</span> <span class=\"t\">" +
+        ESC(String(s.args || "").slice(0, 160)) + "</span><div class=\"r\">" +
+        ESC(String(s.result || "").slice(0, 700)) + "</div>", s.error ? "err" : "");
+      if (/^fs_/.test(s.tool) || s.tool === "fs_patch") onAgentEdit(s);
+    } else if (s.text && String(s.text).trim()) {
+      pushStep('<span class="k">' + ESC(s.kind || "note") + "</span><div class=\"r\">" +
+        ESC(String(s.text).slice(0, 900)) + "</div>");
+    }
+  }
+  AG.seenSteps = steps.length;
+
+  // Approval gate
+  const pending = job.pending;
+  $("approve").classList.toggle("on", !!pending);
+  if (pending) {
+    $("approveText").textContent = "approve " + (pending.tool || "tool") + ": " + String(pending.args || "").slice(0, 90);
+  }
+
+  if (["queued", "running", "waiting_approval"].includes(job.status)) schedulePoll();
+  else {
+    stopPolling();
+    if (job.status === "done") pushStep('<span class="k">done</span> <span class="t">' + ESC(String(job.answer || "").slice(0, 1200)) + "</span>");
+    else pushStep('<span class="k">' + ESC(job.status) + "</span> " + ESC(job.error || job.finishWhy || ""));
+    loadDir(ST.dir, ST.sel);
+    if (ST.file && !ST.dirty) openFile(ST.file, true);
+  }
+}
+
+function schedulePoll() {
+  if (AG.timer) return;
+  AG.timer = setTimeout(() => { AG.timer = null; refreshAgent(); }, 900);
+}
+function stopPolling() {
+  if (AG.timer) { clearTimeout(AG.timer); AG.timer = null; }
+}
+
+async function onAgentEdit(step) {
+  AG.sawEdit = true;
+  // If the agent touched the file in the editor, reload it - unless there are
+  // unsaved local changes, in which case say so instead of throwing them away.
+  let touched = false;
+  try {
+    const args = typeof step.args === "string" ? JSON.parse(step.args) : (step.args || {});
+    const p = String(args.path || args.from || args.to || "");
+    if (p && ST.file && p.toLowerCase().includes(ST.file.replace(/^.*[\\/]/, "").toLowerCase())) touched = true;
+  } catch (e) { }
+  if (touched) {
+    if (ST.dirty) {
+      $("reloadMsg").textContent = "the agent changed this file; you have unsaved edits";
+      $("reloadBar").classList.add("on");
+      say("agent changed the open file - reload when ready", "amber");
+    } else {
+      const before = ST.text;
+      await openFile(ST.file, true);
+      showDiff(before, $("text").value, ST.file);
+      say("reloaded after the agent changed it", "ok");
+    }
+  }
+}
+
+/* ---------------- diff view ---------------- */
+// The step that touched the open file is the moment worth seeing, so the
+// reload comes with a before/after rather than silently swapping the text.
+// LCS line diff, capped: past the cap a set-based diff is still readable and
+// cannot hang the editor on a huge file.
+let DIFF = { before: "", after: "", path: "" };
+
+function diffLines(a, b) {
+  const A = a.split("\n");
+  const B = b.split("\n");
+  if (A.length > 1200 || B.length > 1200) {
+    // Too big for the table: show which lines appeared/disappeared.
+    const setA = new Set(A), setB = new Set(B);
+    const out = [];
+    for (const l of A) if (!setB.has(l)) out.push(["-", l]);
+    for (const l of B) if (!setA.has(l)) out.push(["+", l]);
+    return out;
+  }
+  const n = A.length, m = B.length;
+  const dp = new Uint16Array((n + 1) * (m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i * (m + 1) + j] = A[i] === B[j]
+        ? dp[(i + 1) * (m + 1) + (j + 1)] + 1
+        : Math.max(dp[(i + 1) * (m + 1) + j], dp[i * (m + 1) + (j + 1)]);
+    }
+  }
+  const out = [];
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (A[i] === B[j]) { out.push([" ", A[i]]); i++; j++; }
+    else if (dp[(i + 1) * (m + 1) + j] >= dp[i * (m + 1) + (j + 1)]) { out.push(["-", A[i]]); i++; }
+    else { out.push(["+", B[j]]); j++; }
+  }
+  while (i < n) { out.push(["-", A[i]]); i++; }
+  while (j < m) { out.push(["+", B[j]]); j++; }
+  return out;
+}
+
+function showDiff(before, after, path) {
+  DIFF = { before, after, path };
+  const rows = diffLines(before || "", after || "");
+  const changed = rows.filter(r => r[0] !== " ").length;
+  if (!changed) { $("diffPanel").classList.remove("on"); return; }
+
+  // Collapse long runs of unchanged lines so the change stays visible.
+  const html = [];
+  let run = [];
+  const flush = () => {
+    if (!run.length) return;
+    if (run.length <= 6) {
+      for (const r of run) html.push('<div class="dl">' + (r[0] === "+" ? "+ " : "- ") + esc(r[1]) + "</div>");
+    } else {
+      html.push('<div class="dl dim">… ' + (run.length - 4) + " unchanged lines …</div>");
+      for (const r of run.slice(0, 2).concat(run.slice(-2))) {
+        html.push('<div class="dl dim">' + (r[0] === "+" ? "+ " : "- ") + esc(r[1]) + "</div>");
+      }
+    }
+    run = [];
+  };
+  for (const r of rows) {
+    if (r[0] === " ") { run.push(r); continue; }
+    flush();
+    html.push('<div class="dl ' + (r[0] === "+" ? "add" : "del") + '">' +
+      (r[0] === "+" ? "+ " : "- ") + esc(r[1]) + "</div>");
+  }
+  flush();
+
+  $("diffTitle").textContent = "agent changed " + (path || "this file").replace(/^.*[\\/]/, "") +
+    " · " + changed + " line(s)";
+  $("diffBody").innerHTML = html.join("");
+  $("diffPanel").classList.add("on");
+}
+
+async function revertDiff() {
+  if (!DIFF.path || !DIFF.before) return;
+  if (!confirm("Put the file back to how it was before the agent changed it?")) return;
+  await apiJson("/api/file", {
+    method: "PUT", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path: DIFF.path, text: DIFF.before })
+  });
+  DIFF = { before: "", after: "", path: "" };
+  $("diffPanel").classList.remove("on");
+  openFile(ST.file, true);
+  say("reverted to the version before the agent edit", "ok");
+}
+
+async function stopAgent() {
+  if (!AG.jobId) return;
+  await postJson("/api/agent/jobs/" + encodeURIComponent(AG.jobId) + "/cancel", {});
+  pushStep('<span class="k">cancelled by you</span>');
+  refreshAgent();
+}
+
+async function approve(ok) {
+  if (!AG.jobId) return;
+  await postJson("/api/agent/jobs/" + encodeURIComponent(AG.jobId) + "/approve", { approve: ok });
+  pushStep('<span class="k">' + (ok ? "approved" : "denied") + "</span>");
+  refreshAgent();
+}
+
+/* ------------------------------------------------------------------ wiring */
+$("tree").addEventListener("click", ev => {
+  const row = ev.target.closest(".row[data-path]");
+  if (!row) return;
+  // The chevron expands in place; the row itself selects (and a double-click
+  // still re-roots the tree here, which is how you jump into a folder).
+  if (row.dataset.dir === "1" && ev.target.closest(".chev")) {
+    toggleFolder(decodeURIComponent(row.dataset.path));
+    return;
+  }
+  ST.sel = decodeURIComponent(row.dataset.path);
+  ST.selDir = row.dataset.dir === "1";
+  document.querySelectorAll("#tree .row").forEach(r => r.classList.toggle("sel", r === row));
+  selInfo();
+});
+$("tree").addEventListener("dblclick", ev => {
+  const row = ev.target.closest(".row[data-path]");
+  if (!row) return;
+  const path = decodeURIComponent(row.dataset.path);
+  if (row.dataset.dir === "1") loadDir(path); else openFile(path);
+});
+$("up").addEventListener("click", () => { if (ST.parent) loadDir(ST.parent, ST.dir); });
+$("go").addEventListener("click", () => {
+  const p = $("path").value.trim();
+  if (/\.[A-Za-z0-9]{1,8}$/.test(p) && !/[\\/]$/.test(p)) openFile(p); else loadDir(p);
+});
+$("path").addEventListener("keydown", ev => { if (ev.key === "Enter") $("go").click(); });
+$("save").addEventListener("click", saveFile);
+$("saveAs").addEventListener("click", saveAs);
+$("newFile").addEventListener("click", newFile);
+$("newFolder").addEventListener("click", newFolder);
+$("copy").addEventListener("click", () => doCopy("copy"));
+$("cut").addEventListener("click", () => doCopy("cut"));
+$("paste").addEventListener("click", doPaste);
+$("rename").addEventListener("click", doRename);
+$("del").addEventListener("click", doDelete);
+$("download").addEventListener("click", doDownload);
+$("refresh").addEventListener("click", () => { loadDir(ST.dir, ST.sel); if (ST.file && !ST.dirty) openFile(ST.file, true); });
+$("reloadBtn").addEventListener("click", () => { $("reloadBar").classList.remove("on"); openFile(ST.file, true); });
+$("diffKeep").addEventListener("click", () => { $("diffPanel").classList.remove("on"); });
+$("diffRevert").addEventListener("click", revertDiff);
+$("toggleAgent").addEventListener("click", () => {
+  const m = $("main");
+  m.classList.toggle("noagent");
+  $("agent").style.display = m.classList.contains("noagent") ? "none" : "flex";
+});
+$("text").addEventListener("input", () => { markDirty($("text").value !== ST.text); updatePos(); });
+$("text").addEventListener("keyup", updatePos);
+$("text").addEventListener("click", updatePos);
+
+$("agRun").addEventListener("click", runAgent);
+$("agStop").addEventListener("click", stopAgent);
+$("approveYes").addEventListener("click", () => approve(true));
+$("approveNo").addEventListener("click", () => approve(false));
+$("agClear").addEventListener("click", () => { $("agentLog").innerHTML = ""; });
+document.querySelectorAll("#quick button").forEach(b => {
+  b.addEventListener("click", () => {
+    const q = QUICK[b.dataset.quick] || "";
+    if (!ST.file && q !== QUICK.explain) { say("open a file first", "bad"); return; }
+    $("agObjective").value = q;
+    $("agObjective").focus();
+  });
+});
+
+document.addEventListener("keydown", ev => {
+  const inText = ev.target === $("text");
+  const ctrl = ev.ctrlKey || ev.metaKey;
+  if (ctrl && ev.key.toLowerCase() === "s") { ev.preventDefault(); ev.shiftKey ? saveAs() : (ST.dirty ? saveFile() : null); return; }
+  if (ctrl && ev.key.toLowerCase() === "n") { ev.preventDefault(); ev.shiftKey ? newFolder() : newFile(); return; }
+  if (ctrl && ev.key.toLowerCase() === "c" && !inText && ST.sel) { ev.preventDefault(); doCopy("copy"); return; }
+  if (ctrl && ev.key.toLowerCase() === "x" && !inText && ST.sel) { ev.preventDefault(); doCopy("cut"); return; }
+  if (ctrl && ev.key.toLowerCase() === "v" && !inText) { ev.preventDefault(); doPaste(); return; }
+  if (ev.key === "F2") { ev.preventDefault(); doRename(); return; }
+  if (ev.key === "Delete" && !inText && ST.sel) { ev.preventDefault(); doDelete(); return; }
+  if (ev.key === "F5") { ev.preventDefault(); $("refresh").click(); return; }
+  if (ev.altKey && ev.key === "ArrowUp") { ev.preventDefault(); $("up").click(); return; }
+  if (ev.key === "Enter" && !inText && ST.sel) {
+    ev.preventDefault();
+    if (ST.selDir) loadDir(ST.sel); else openFile(ST.sel);
+  }
+});
+
+window.addEventListener("beforeunload", ev => {
+  if (!ST.dirty) return;
+  ev.preventDefault();
+  ev.returnValue = "";
+});
+
+(async function boot() {
+  await loadAgentInfo();
+  const params = new URLSearchParams(location.search);
+  const follow = params.get("follow");
+  const want = params.get("path");
+  if (want) {
+    if (/\.[A-Za-z0-9]{1,8}$/.test(want) && !/[\\/]$/.test(want)) {
+      await openFile(want);
+      loadDir(want.replace(/[\\/][^\\/]+$/, ""));
+    } else {
+      loadDir(want);
+    }
+  } else {
+    loadDir("");
+  }
+  // ?follow=<jobId> is how the dashboard pops this window open when a run
+  // starts touching files: the agent column picks up that job and tracks it,
+  // and the tree opens the folder that run is working in - a project run works
+  // in workspace\<project>, so the workspace root would look empty.
+  if (follow) {
+    try {
+      const jr = await apiJson("/api/agent/jobs/" + encodeURIComponent(follow));
+      if (jr && jr.ok && jr.job && jr.job.workDir) { await loadDir(jr.job.workDir); }
+    } catch (e) {}
+    startFollow(follow);
+    schedulePoll();
+  }
+})();
+</script>
+</body>
+</html>

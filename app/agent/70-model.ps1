@@ -1,0 +1,545 @@
+# agent\70-model.ps1
+#
+# One model turn: OpenAI-compatible streaming, caps, usage.
+#
+# Dot-sourced into agent-core.psm1 - same scope, same $script: variables.
+# Do not Import-Module this file; it has no exports of its own.
+
+# --------------------------------------------------------------------------
+# model call (OpenAI-compatible, streaming)
+# --------------------------------------------------------------------------
+
+function Get-CleanMessages {
+    # A transcript can be damaged by an older bug, a partial write or a bad
+    # import. Dropping malformed entries keeps a run alive instead of failing
+    # every turn with a 400 from the backend.
+    param($Job)
+
+    $clean = @()
+    foreach ($m in (To-Array $Job.messages)) {
+        if ($null -eq $m) { continue }
+        if ($m -is [System.Array]) {
+            foreach ($inner in $m) {
+                if ($inner -and $inner.role) { $clean += $inner }
+            }
+            continue
+        }
+        if ($m.role) { $clean += $m }
+    }
+    if ($clean.Count -eq 0) {
+        $clean += [ordered]@{ role = 'user'; content = [string]$Job.objective }
+    }
+    return (,$clean)
+}
+
+function Get-ChatCompletionsUrl {
+    # One place that builds the chat URL. A base URL ending in /v1 is normal for
+    # providers (ollama.com/v1, the Copilot bridge), and blindly appending
+    # /v1/chat/completions produced /v1/v1/... - a 404 that reads like "model
+    # not found".
+    param([string]$Host_)
+
+    $base = ([string]$Host_).TrimEnd('/')
+    if (-not $base) { return '' }
+    if ($base -match '/v1$') { return $base + '/chat/completions' }
+    return $base + '/v1/chat/completions'
+}
+
+function Invoke-ContextCompaction {
+    # Replace the middle of the transcript with a summary instead of dropping it.
+    #
+    # Five sections, because they are the things a later turn needs: what the
+    # task is, what was decided, which files changed, what failed, what is left.
+    # If the summarising call fails the caller falls back to plain trimming -
+    # compaction is an improvement, never a dependency.
+    param($A, $Job, $Messages, [int]$KeepTail = 6)
+
+    if (-not $Messages -or $Messages.Count -lt 8) {
+        try { $Job.lastCompactionError = "not enough messages to compact ($(@($Messages).Count))" } catch { }
+        return $null
+    }
+
+    $head = @($Messages[0])
+    if ($Messages.Count -gt 1 -and $Messages[1].role -eq 'user') { $head += $Messages[1] }
+    $tailStart = [Math]::Max($head.Count, $Messages.Count - $KeepTail)
+    $middle = @()
+    for ($i = $head.Count; $i -lt $tailStart; $i++) {
+        $m = $Messages[$i]
+        $text = ''
+        foreach ($k in @('content', 'text')) {
+            if ($m.$k) { $text = [string]$m.$k; break }
+        }
+        if (-not $text -and $m.tool_calls) { $text = 'called ' + (($m.tool_calls | ForEach-Object { $_.function.name }) -join ', ') }
+        if (-not $text) { continue }
+        if ($text.Length -gt 700) { $text = $text.Substring(0, 700) + '...' }
+        $middle += ('[{0}] {1}' -f $m.role, $text)
+    }
+    if ($middle.Count -lt 3) {
+        try { $Job.lastCompactionError = "only $($middle.Count) middle message(s) - nothing worth summarising" } catch { }
+        return $null
+    }
+
+    $transcript = ($middle -join "`n")
+    if ($transcript.Length -gt 18000) { $transcript = $transcript.Substring(0, 18000) + "`n... [truncated]" }
+
+    $instr = @(
+        'Summarise the transcript below so work can continue without it.'
+        'Answer with exactly these five headings, each 1-3 lines:'
+        'TASK: the objective in one sentence.'
+        'DECISIONS: choices already made that must not be revisited.'
+        'FILES: what was read or changed, with paths.'
+        'ERRORS: what failed and why.'
+        'NEXT: what still has to happen.'
+        'No preamble, no closing remarks. Facts only, no speculation.'
+    ) -join "`n"
+    $prompt = $instr + "`n`n--- transcript ---`n" + $transcript
+
+    # Ollama's native endpoint takes think=false, which matters: a thinking
+    # model spends hundreds of tokens reasoning about the summary and can hit
+    # the cap with an empty answer. Ask it not to think for this one call.
+    $base = ([string]$Job.host).TrimEnd('/')
+    if ($base -notmatch '/v1$') {
+        try {
+            $native = [ordered]@{
+                model    = $Job.model
+                messages = @(
+                    @{ role = 'system'; content = 'You compress an agent transcript. Be exact and terse.' },
+                    @{ role = 'user'; content = $prompt }
+                )
+                stream   = $false
+                think    = $false
+                options  = @{ temperature = 0; num_predict = 600 }
+            }
+            $resp = Invoke-RestMethod -Uri ($base + '/api/chat') -Method Post -Body (ConvertTo-Json -InputObject $native -Depth 8 -Compress) -ContentType 'application/json' -TimeoutSec 120
+            $summary = ''
+            if ($resp.message) { $summary = [string]$resp.message.content }
+            if (-not $summary.Trim() -and $resp.message.thinking) { $summary = [string]$resp.message.thinking }
+            if ($summary.Trim()) {
+                $merged = @()
+                foreach ($m in $head) { $merged += $m }
+                $merged += [pscustomobject]@{ role = 'user'; content = "[compacted earlier turns - summary of what happened before this point]`n" + $summary.Trim() }
+                for ($i = $tailStart; $i -lt $Messages.Count; $i++) { $merged += $Messages[$i] }
+                return ,([object[]]$merged)
+            }
+        } catch {
+            try { $Job.lastCompactionError = 'native summarise failed: ' + $_.Exception.Message } catch { }
+        }
+    }
+
+    $body = [ordered]@{
+        model      = $Job.model
+        messages   = @(
+            @{ role = 'system'; content = 'You compress an agent transcript. Be exact and terse.' },
+            @{ role = 'user'; content = $prompt }
+        )
+        stream     = $false
+        max_tokens = 500
+        temperature = 0
+    }
+
+    try {
+        $client = [System.Net.Http.HttpClient]::new()
+        $client.Timeout = [TimeSpan]::FromSeconds(90)
+        $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Post, (Get-ChatCompletionsUrl $Job.host))
+        $req.Content = [System.Net.Http.StringContent]::new((ConvertTo-Json -InputObject $body -Depth 8 -Compress), [System.Text.Encoding]::UTF8, 'application/json')
+        $resp = $client.SendAsync($req).GetAwaiter().GetResult()
+        $json = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+        $client.Dispose()
+        if (-not $resp.IsSuccessStatusCode) {
+            try { $Job.lastCompactionError = "HTTP $([int]$resp.StatusCode): " + $json.Substring(0, [Math]::Min(300, $json.Length)) } catch { }
+            return $null
+        }
+        $o = $json | ConvertFrom-Json
+        $summary = ''
+        if ($o.choices -and $o.choices.Count -gt 0) { $summary = [string]$o.choices[0].message.content }
+        if (-not $summary.Trim()) {
+            try { $Job.lastCompactionError = 'the model returned an empty summary' } catch { }
+            return $null
+        }
+
+        $merged = @()
+        foreach ($m in $head) { $merged += $m }
+        $merged += [pscustomobject]@{ role = 'user'; content = "[compacted earlier turns - summary of what happened before this point]`n" + $summary.Trim() }
+        for ($i = $tailStart; $i -lt $Messages.Count; $i++) { $merged += $Messages[$i] }
+        return ,([object[]]$merged)
+    } catch {
+        try { $Job.lastCompactionError = $_.Exception.Message } catch { }
+        return $null
+    }
+}
+
+function Invoke-ModelTurn {
+    param($A, $Job)
+
+    $messages = Get-CleanMessages $Job
+    $limit = Get-ModelContext $Job
+    $estimate = Get-TokenEstimate $messages
+
+    # Keep the run inside the window instead of letting the backend return a 400.
+    if ($limit -gt 0 -and $estimate -gt [int]($limit * 0.85) -and $messages.Count -gt 6) {
+        # Prefer a summary over amnesia: the middle of a long run is where the
+        # decisions are. Fall back to the old head/tail trim if the call fails.
+        $compacted = $null
+        try { $compacted = Invoke-ContextCompaction $A $Job $messages 6 } catch { $compacted = $null }
+        if ($compacted) {
+            $messages = $compacted
+            $Job.compactions = [int]$Job.compactions + 1
+            Add-AgentStep $Job ([pscustomobject]@{
+                i    = $Job.step
+                kind = 'note'
+                text = "compacted older turns into a five-part summary to fit the context (~$estimate of $limit tokens)"
+            })
+        } else {
+            $kept = @()
+            $kept += $messages[0]                       # system prompt
+            if ($messages.Count -gt 1 -and $messages[1].role -eq 'user') { $kept += $messages[1] }
+            foreach ($m in @($messages[($messages.Count - 6)..($messages.Count - 1)])) { $kept += $m }
+            $Job.trimmed = [int]$Job.trimmed + 1
+            Add-AgentStep $Job ([pscustomobject]@{
+                i    = $Job.step
+                kind = 'note'
+                text = "trimmed older turns to fit the context (~$estimate of $limit tokens)"
+            })
+            $messages = $kept
+        }
+        $estimate = Get-TokenEstimate $messages
+    }
+    $Job.contextUsed = $estimate
+
+    # A small window cannot take the full tool set. Colibri serves 16k and refused
+    # a 55k request before answering a single token; Ollama in the same position
+    # silently truncates the prompt, which is worse because the model then calls
+    # tools it can only half see. When a server has told us the window and the
+    # schemas would not fit, drop the MCP tools first - they are the bulk - and
+    # keep every built-in, including the module tools. Only if even those do not
+    # fit fall back to the ten core tools. Either way the transcript says so.
+    # A run can name its own tool set (schedules.json "profile"), which is how the
+    # reply routine stays inside a 16k window. Otherwise the global Tool set applies.
+    $runProfile = ''
+    try { $runProfile = [string]$Job.tools } catch { }
+    if ($runProfile) { $tools = Get-AgentToolSchema $A -ToolProfile $runProfile }
+    else { $tools = Get-AgentToolSchema $A }
+    $toolTokens = 0
+    try {
+        $toolTokens = [int][math]::Ceiling((ConvertTo-Json -InputObject ([object[]]$tools) -Depth 12 -Compress).Length / 3.2)
+    } catch { }
+    $served = $false
+    try { $served = [bool]$Job.contextServed } catch { }
+    $fullToolTokens = $toolTokens
+    $mcpDropped = 0
+    $usedMinimal = $false
+    $budgetWhat = ''
+    # An admin-chat run is started by a WhatsApp message, so its objective is always
+    # the same generic "call wa_admin_pending and do what it says": matching tools on
+    # the objective's words therefore finds nothing, and the request (mail, calendar)
+    # only arrives later, inside a tool result. Offer its allowlist instead - the same
+    # list the dispatch guard enforces, so the run can use everything it is permitted
+    # to and nothing else. Without this a 32k model got ten core tools, no mail tool,
+    # and spent its three sends on "on it" messages.
+    if ($served -and $limit -gt 0 -and $toolTokens -gt 0 -and (($estimate + $toolTokens) -gt [int]($limit * 0.9)) -and ([string]$Job.schedule -eq 'admin-chat')) {
+        $allow = @(Get-RemoteChatToolNames)
+        $safe = @()
+        foreach ($t in @($tools)) { if ($allow -contains [string]$t.function.name) { $safe += $t } }
+        $safeTokens = 0
+        if ($safe.Count) {
+            try { $safeTokens = [int][math]::Ceiling((ConvertTo-Json -InputObject ([object[]]$safe) -Depth 12 -Compress).Length / 3.2) } catch { $safeTokens = 0 }
+        }
+        if ($safeTokens -gt 0 -and ($estimate + $safeTokens) -le [int]($limit * 0.95)) {
+            $mcpDropped = (@($tools).Count - @($safe).Count)
+            $tools = $safe
+            $toolTokens = $safeTokens
+            $usedMinimal = $true
+            $budgetWhat = ('the {0} tools an admin-chat run is allowed to use were offered' -f $safe.Count)
+        }
+    }
+    if (-not $usedMinimal -and $served -and $limit -gt 0 -and $toolTokens -gt 0 -and (($estimate + $toolTokens) -gt [int]($limit * 0.9))) {
+        $core = $null
+        $coreTokens = 0
+        try {
+            if ($runProfile) { $core = @(Get-AgentToolSchema $A -ToolProfile $runProfile -NoMcp) }
+            else { $core = @(Get-AgentToolSchema $A -NoMcp) }
+            $coreTokens = [int][math]::Ceiling((ConvertTo-Json -InputObject ([object[]]$core) -Depth 12 -Compress).Length / 3.2)
+        } catch { }
+        if ($coreTokens -gt 0 -and $coreTokens -lt $toolTokens) {
+            $mcpDropped = (@($tools).Count - @($core).Count)
+            $tools = $core
+            $toolTokens = $coreTokens
+        }
+        if (($estimate + $toolTokens) -gt [int]($limit * 0.9)) {
+            $small = $null
+            $smallTokens = 0
+            try {
+                $small = @(Get-AgentToolSchema $A -ToolProfile 'minimal')
+                # The core ten, plus the tools this task is actually about. A match
+                # on the tool's NAME or its DESCRIPTION, scored by how many of the
+                # objective's distinctive words it contains: "check my email" has
+                # to bring mail_list even though the objective never says its name.
+                # That was the difference between a mail request that worked and
+                # one that spent twelve steps calling app_list.
+                $have = @{}
+                foreach ($t in $small) { $have[[string]$t.function.name] = $true }
+                $stop = @('with', 'that', 'this', 'from', 'have', 'what', 'your', 'about', 'please', 'check',
+                    'list', 'look', 'into', 'them', 'they', 'then', 'than', 'task', 'will', 'would', 'could',
+                    'should', 'give', 'make', 'take', 'some', 'over', 'last', 'next', 'the', 'and', 'for',
+                    'you', 'can', 'any', 'all', 'out', 'get', 'got', 'just', 'also', 'more', 'most', 'very',
+                    'much', 'many', 'like', 'want', 'need', 'let', 'its', 'use', 'using')
+                $words = @(([string]$Job.objective).ToLowerInvariant() -split '[^a-z0-9]+' |
+                    Where-Object { $_.Length -ge 4 -and $stop -notcontains $_ } |
+                    Select-Object -Unique | Select-Object -First 24)
+                # The tool descriptions say "mail" and "calendar"; people say
+                # "email" and "appointments". A few domain synonyms are the
+                # difference between mail_list being offered and the model
+                # answering "I do not have a tool for that".
+                $syn = @{
+                    email = @('mail', 'mailbox', 'inbox'); mail = @('email', 'mailbox', 'inbox')
+                    appointment = @('calendar', 'event'); appointments = @('calendar', 'event')
+                    calendar = @('event', 'appointment'); meeting = @('calendar', 'event', 'appointment')
+                    meetings = @('calendar', 'event', 'appointment'); schedule = @('calendar', 'event')
+                    file = @('folder', 'path'); files = @('folder', 'path')
+                    image = @('picture', 'media', 'photo'); images = @('picture', 'media', 'photo')
+                    photo = @('image', 'media')
+                }
+                $expanded = @($words)
+                foreach ($w in $words) { if ($syn.ContainsKey($w)) { $expanded += $syn[$w] } }
+                $words = @($expanded | Select-Object -Unique)
+                if ($words.Count) {
+                    $ranked = @()
+                    foreach ($t in @(Get-AgentTools -A $A -Profile 'full')) {
+                        $n = [string]$t.name
+                        if (-not $n -or $have.ContainsKey($n)) { continue }
+                        $hay = ($n + ' ' + [string]$t.description).ToLowerInvariant()
+                        $score = 0
+                        foreach ($w in $words) { if ($hay.Contains($w)) { $score++ } }
+                        if ($score -lt 1) { continue }
+                        $ranked += [pscustomobject]@{ name = $n; score = $score; tool = $t }
+                    }
+                    $top = @($ranked | Sort-Object -Property @{ Expression = { $_.score }; Descending = $true }, @{ Expression = { $_.name } } | Select-Object -First 6)
+                    foreach ($r in $top) {
+                        $small += [pscustomobject]@{
+                            type     = 'function'
+                            function = [pscustomobject]@{ name = $r.name; description = $r.tool.description; parameters = $r.tool.parameters }
+                        }
+                        $have[$r.name] = $true
+                    }
+                }
+                $smallTokens = [int][math]::Ceiling((ConvertTo-Json -InputObject ([object[]]$small) -Depth 12 -Compress).Length / 3.2)
+            } catch { }
+            if ($smallTokens -gt 0 -and $smallTokens -lt $toolTokens) {
+                $usedMinimal = $true
+                $tools = $small
+            }
+        }
+        # One note, once per run: a fact about the model, not something that
+        # happened at each step. It says what was left out and what would fix it,
+        # so a transcript is not mostly budget chatter.
+        if (-not $Job.budgetNoted -and ($usedMinimal -or $mcpDropped -gt 0)) {
+            $Job.budgetNoted = $true
+            $what = $(if ($budgetWhat) {
+                    [string]$budgetWhat
+                } elseif ($usedMinimal) {
+                    'only the ten core tools plus any this task names were offered'
+                } else {
+                    'every built-in tool is offered, without the ' + $mcpDropped + ' MCP tools'
+                })
+            [void](Add-AgentStep $Job ([pscustomobject]@{
+                i    = $Job.step
+                kind = 'note'
+                text = ("the model's window is " + [int][math]::Floor($limit / 1024) + "k and the full tool set needs about " +
+                    [int][math]::Ceiling($fullToolTokens / 1024) + "k tokens, so " + $what +
+                    ". Raise the model's served context (or trim the tool list) to offer all of it.")
+            }))
+        }
+    }
+
+    $body = [ordered]@{
+        model          = $Job.model
+        messages       = $messages
+        stream         = $true
+        temperature    = 0.2
+        tools          = $tools
+        tool_choice    = 'auto'
+        stream_options = @{ include_usage = $true }
+    }
+    $json = ConvertTo-Json -InputObject $body -Depth 12 -Compress
+
+    $client = [System.Net.Http.HttpClient]::new()
+    $client.Timeout = [TimeSpan]::FromSeconds(600)
+
+    # A stream can stall forever. A thinking model keeps dribbling tokens that
+    # never become an answer, so the 120s read timeout below never fires - data
+    # is still arriving. The job has a time budget; enforce it here as well,
+    # because the loop only checks between steps, which is when it cannot help.
+    $deadline = 0.0
+    if ($Job.started -and $Job.maxSeconds) { $deadline = [double]$Job.started + [double]$Job.maxSeconds }
+    $timedOut = $false
+
+    $resp = $null
+    $attempt = 0
+    while ($true) {
+        $attempt++
+        # A request object cannot be resent, so build one per attempt.
+        $req = [System.Net.Http.HttpRequestMessage]::new(
+            [System.Net.Http.HttpMethod]::Post, (Get-ChatCompletionsUrl $Job.host))
+        $req.Content = [System.Net.Http.StringContent]::new($json, [System.Text.Encoding]::UTF8, 'application/json')
+        try { $req.Headers.Add('Accept', 'text/event-stream') } catch { }
+
+        $resp = $client.SendAsync($req, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+        if ($resp.IsSuccessStatusCode) { break }
+
+        $errBody = ''
+        try { $errBody = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult() } catch { }
+
+        # LM Studio aborts the engine on the first touch after an idle unload and
+        # answers 400 "Engine protocol startup was aborted". A retry a few
+        # seconds later loads the model normally.
+        $retryable = ($resp.StatusCode -in @('BadRequest', 'ServiceUnavailable')) -and
+                     ($errBody -match '(?i)load|startup|aborted')
+        $code = [int]$resp.StatusCode
+        try { $resp.Dispose() } catch { }
+        if ($retryable -and $attempt -lt 3) {
+            Start-Sleep -Seconds 4
+            continue
+        }
+
+        $client.Dispose()
+        throw ("model call failed: HTTP " + $code + " " + (Clip-Text $errBody 600))
+    }
+
+    $stream = $resp.Content.ReadAsStreamAsync().GetAwaiter().GetResult()
+    $decoder = [System.Text.Encoding]::UTF8.GetDecoder()
+    $buf = New-Object byte[] 8192
+    $lineBuf = ''
+
+    $text = ''
+    $think = ''
+    $calls = @{}          # index -> @{ id; name; args }
+    $promptTokens = $null
+    $completionTokens = $null
+    $deltaCount = 0
+
+    while ($true) {
+        if ($Job.cancelled) { break }
+
+        $readSeconds = 120
+        if ($deadline -gt 0) {
+            $left = $deadline - (Now-Unix)
+            if ($left -le 5) { $timedOut = $true; break }
+            if ($left -lt $readSeconds) { $readSeconds = [Math]::Max(5, [int]$left) }
+        }
+
+        $cts = [System.Threading.CancellationTokenSource]::new([TimeSpan]::FromSeconds($readSeconds))
+        try { $n = $stream.ReadAsync($buf, 0, $buf.Length, $cts.Token).GetAwaiter().GetResult() }
+        catch { break }
+        finally { try { $cts.Dispose() } catch { } }
+        if ($n -le 0) { break }
+
+        $chars = New-Object char[] $n
+        $got = $decoder.GetChars($buf, 0, $n, $chars, 0)
+        if ($got -le 0) { continue }
+        $lineBuf += (New-Object string($chars, 0, $got))
+
+        while ($lineBuf.Contains("`n")) {
+            $idx = $lineBuf.IndexOf("`n")
+            $line = $lineBuf.Substring(0, $idx).TrimEnd("`r")
+            $lineBuf = $lineBuf.Substring($idx + 1)
+            if (-not $line) { continue }
+            if ($line.StartsWith('data:')) { $line = $line.Substring(5).Trim() }
+            if (-not $line -or $line -eq '[DONE]') { continue }
+            if (-not $line.StartsWith('{')) { continue }
+
+            $obj = $null
+            try { $obj = $line | ConvertFrom-Json } catch { continue }
+            if (-not $obj) { continue }
+
+            if ($obj.usage) {
+                if ($null -ne $obj.usage.prompt_tokens) { $promptTokens = $obj.usage.prompt_tokens }
+                if ($null -ne $obj.usage.completion_tokens) { $completionTokens = $obj.usage.completion_tokens }
+            }
+
+            $choice = $null
+            if ($obj.choices -and $obj.choices.Count -gt 0) { $choice = $obj.choices[0] }
+            if (-not $choice) { continue }
+            $delta = $choice.delta
+            if (-not $delta) { continue }
+
+            $reason = $delta.reasoning
+            if (-not $reason) { $reason = $delta.reasoning_content }
+            if ($reason) {
+                $think += [string]$reason
+                # Show it as it arrives: a thinking model can spend minutes here,
+                # and an empty panel looks like a hang.
+                $Job.liveThink = $think
+            }
+
+            if ($delta.content) {
+                $piece = [string]$delta.content
+                $text += $piece
+                $deltaCount++
+                $Job.live += $piece
+                $Job.liveThink = $think
+            }
+
+            if ($delta.tool_calls) {
+                foreach ($tc in (To-Array $delta.tool_calls)) {
+                    $ix = 0
+                    if ($null -ne $tc.index) { $ix = [int]$tc.index }
+                    if (-not $calls.ContainsKey($ix)) {
+                        $calls[$ix] = @{ id = ''; name = ''; args = '' }
+                    }
+                    $slot = $calls[$ix]
+                    if ($tc.id) { $slot.id = [string]$tc.id }
+                    if ($tc.function) {
+                        if ($tc.function.name) { $slot.name += [string]$tc.function.name }
+                        # arguments arrive as fragments in OpenAI-compatible streams
+                        if ($null -ne $tc.function.arguments) { $slot.args += [string]$tc.function.arguments }
+                    }
+                    $calls[$ix] = $slot
+                }
+            }
+        }
+    }
+
+    try { $stream.Dispose() } catch { }
+    try { $resp.Dispose() } catch { }
+    try { $client.Dispose() } catch { }
+
+    if ($null -eq $completionTokens) { $completionTokens = $deltaCount }
+
+    $ordered = @()
+    foreach ($k in ($calls.Keys | Sort-Object)) {
+        $c = $calls[$k]
+        if (-not $c.name) { continue }
+        $ordered += [pscustomobject]@{
+            id        = $(if ($c.id) { $c.id } else { 'call_' + $Job.id + '_' + $Job.step + '_' + $k })
+            name      = $c.name
+            arguments = $c.args
+        }
+    }
+
+    if ($timedOut) {
+        $what = $(
+            if (-not $text.Trim() -and $think.Length -gt 0) {
+                "it reasoned for the whole budget and never wrote an answer - that is the model, not the tool: give it more seconds, or pick a model that does not think out loud"
+            } elseif (-not $text.Trim()) {
+                "it produced nothing at all - the model is too slow for this prompt, or the engine is busy"
+            } else {
+                "it was still writing when the budget ran out"
+            }
+        )
+        Add-AgentStep $Job ([pscustomobject]@{
+            i    = $Job.step
+            kind = 'note'
+            text = ("time budget reached ($([int]$Job.maxSeconds)s) while the model was still generating: " + $what)
+        })
+    }
+
+    return [pscustomobject]@{
+        text         = $text
+        thinking     = $think
+        toolCalls    = $ordered
+        promptTokens = $promptTokens
+        genTokens    = $completionTokens
+        timedOut     = $timedOut
+    }
+}
+

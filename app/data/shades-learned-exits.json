@@ -1,0 +1,362 @@
+[
+  {
+    "from": "Lost in Darkness",
+    "dir": "n",
+    "to": "Entrance Tunnel",
+    "at": "2026-11-20T12:17:07"
+  },
+  {
+    "from": "Entrance Tunnel",
+    "dir": "w",
+    "to": "Tunnel Mouth",
+    "at": "2026-11-20T12:17:10"
+  },
+  {
+    "from": "Tunnel Mouth",
+    "dir": "w",
+    "to": "Natural Cavern",
+    "at": "2026-11-20T12:17:14"
+  },
+  {
+    "from": "Natural Cavern",
+    "dir": "n",
+    "to": "Cavern Entrance",
+    "at": "2026-11-20T12:17:18"
+  },
+  {
+    "from": "Cavern Entrance",
+    "dir": "sw",
+    "to": "South of the Drawbridge",
+    "at": "2026-11-20T12:17:21"
+  },
+  {
+    "from": "Moats Bank",
+    "dir": "n",
+    "to": "South of the Drawbridge",
+    "at": "2026-11-20T12:18:30"
+  },
+  {
+    "from": "South of the Drawbridge",
+    "dir": "s",
+    "to": "Narrow Trail",
+    "at": "2026-11-22T01:24:12"
+  },
+  {
+    "from": "Narrow Trail",
+    "dir": "s",
+    "to": "Narrow Trail",
+    "at": "2026-11-22T01:24:16"
+  },
+  {
+    "from": "Narrow Trail",
+    "dir": "in",
+    "to": "Dense Forest",
+    "at": "2026-11-22T01:24:19"
+  },
+  {
+    "from": "Dense Forest",
+    "dir": "w",
+    "to": "Shaded Forest",
+    "at": "2026-11-22T01:24:23"
+  },
+  {
+    "from": "Shaded Forest",
+    "dir": "up",
+    "to": "LArge Branch",
+    "at": "2026-11-22T01:24:26"
+  },
+  {
+    "from": "LArge Branch",
+    "dir": "s",
+    "to": "BRanch Across River",
+    "at": "2026-11-22T01:24:30"
+  },
+  {
+    "from": "BRanch Across River",
+    "dir": "n",
+    "to": "Large BRanch",
+    "at": "2026-11-22T01:24:34"
+  },
+  {
+    "from": "LArge Branch",
+    "dir": "down",
+    "to": "Shaded Forest",
+    "at": "2026-11-22T01:24:48"
+  },
+  {
+    "from": "Shaded Forest",
+    "dir": "e",
+    "to": "Dense Forest",
+    "at": "2026-11-22T01:30:09"
+  },
+  {
+    "from": "Tunnel Mouth",
+    "dir": "nw",
+    "to": "Natural Cavern",
+    "at": "2026-11-22T08:49:56"
+  },
+  {
+    "from": "Cavern Entrance",
+    "dir": "w",
+    "to": "Moats Bank",
+    "at": "2026-11-22T08:49:58"
+  },
+  {
+    "from": "North of the Drawbridge",
+    "dir": "s",
+    "to": "Moats Bank",
+    "at": "2026-11-22T08:50:47"
+  },
+  {
+    "from": "Moats Bank",
+    "dir": "s",
+    "to": "South of the Drawbridge",
+    "at": "2026-11-22T08:50:48"
+  },
+  {
+    "from": "Rat Shrine",
+    "dir": "n",
+    "to": "Natural Cavern",
+    "at": "2026-11-22T09:03:15"
+  },
+  {
+    "from": "Moats Bank",
+    "dir": "w",
+    "to": "Drawbridge",
+    "at": "2026-11-22T09:03:52"
+  },
+  {
+    "from": "Drawbridge",
+    "dir": "nw",
+    "to": "Castle Courtyard",
+    "at": "2026-11-22T09:03:56"
+  },
+  {
+    "from": "Castle Courtyard",
+    "dir": "e",
+    "to": "Clerks Room",
+    "at": "2026-11-22T09:03:57"
+  },
+  {
+    "from": "Clerks Room",
+    "dir": "e",
+    "to": "Mad Kings Room",
+    "at": "2026-11-22T09:03:58"
+  },
+  {
+    "from": "South of the Drawbridge",
+    "dir": "n",
+    "to": "Moats Bank",
+    "at": "2026-11-22T09:07:01"
+  },
+  {
+    "from": "Mad Kings Room",
+    "dir": "w",
+    "to": "Clerks Room",
+    "at": "2026-11-22T09:08:29"
+  },
+  {
+    "from": "Clerks Room",
+    "dir": "w",
+    "to": "Castle Courtyard",
+    "at": "2026-11-22T09:08:33"
+  },
+  {
+    "from": "Castle Courtyard",
+    "dir": "se",
+    "to": "Drawbridge",
+    "at": "2026-11-22T09:08:36"
+  },
+  {
+    "from": "South of the Drawbridge",
+    "dir": "ne",
+    "to": "Cavern Entrance",
+    "at": "2026-11-22T09:13:44"
+  },
+  {
+    "from": "Cavern Entrance",
+    "dir": "s",
+    "to": "Natural Cavern",
+    "at": "2026-11-22T09:13:45"
+  },
+  {
+    "from": "Natural Cavern",
+    "dir": "se",
+    "to": "Tunnel Mouth",
+    "at": "2026-11-22T09:13:46"
+  },
+  {
+    "from": "Tunnel Mouth",
+    "dir": "e",
+    "to": "Entrance Tunnel",
+    "at": "2026-11-22T09:13:50"
+  },
+  {
+    "from": "Narrow Trail",
+    "dir": "n",
+    "to": "South of the Drawbridge",
+    "at": "2026-11-22T09:16:07"
+  },
+  {
+    "from": "Drawbridge",
+    "dir": "e",
+    "to": "Moats Bank",
+    "at": "2026-11-22T09:17:55"
+  },
+  {
+    "from": "Moats Bank",
+    "dir": "e",
+    "to": "Cavern Entrance",
+    "at": "2026-11-22T09:17:56"
+  },
+  {
+    "from": "Path by Woodpile",
+    "dir": "s",
+    "to": "Wood by moat",
+    "at": "2026-11-24T08:30:19"
+  },
+  {
+    "from": "Wood by moat",
+    "dir": "s",
+    "to": "Wood by Moat",
+    "at": "2026-11-24T08:30:21"
+  },
+  {
+    "from": "Wood by Moat",
+    "dir": "s",
+    "to": "North of the Drawbridge",
+    "at": "2026-11-24T08:30:22"
+  },
+  {
+    "from": "Drawbridge",
+    "dir": "s",
+    "to": "Moats Bank",
+    "at": "2026-11-26T00:24:47"
+  },
+  {
+    "from": "Castle Courtyard",
+    "dir": "nw",
+    "to": "Entrance Hall",
+    "at": "2026-11-27T17:46:31"
+  },
+  {
+    "from": "Entrance Hall",
+    "dir": "n",
+    "to": "Bottom of Staircase",
+    "at": "2026-11-27T17:46:32"
+  },
+  {
+    "from": "Bottom of Staircase",
+    "dir": "w",
+    "to": "Dining Room",
+    "at": "2026-11-27T17:46:38"
+  },
+  {
+    "from": "Dining Room",
+    "dir": "e",
+    "to": "Bottom of Staircase",
+    "at": "2026-11-27T17:47:06"
+  },
+  {
+    "from": "Bottom of Staircase",
+    "dir": "s",
+    "to": "Entrance Hall",
+    "at": "2026-11-27T17:47:08"
+  },
+  {
+    "from": "Entrance Hall",
+    "dir": "s",
+    "to": "Castle Courtyard",
+    "at": "2026-11-27T17:47:09"
+  },
+  {
+    "from": "Food Store",
+    "dir": "out",
+    "to": "kitchen",
+    "at": "2026-11-27T17:47:54"
+  },
+  {
+    "from": "kitchen",
+    "dir": "e",
+    "to": "Castle Courtyard",
+    "at": "2026-11-27T17:47:55"
+  },
+  {
+    "from": "Natural Cavern",
+    "dir": "s",
+    "to": "Rat Shrine",
+    "at": "2026-11-28T20:25:45"
+  },
+  {
+    "from": "Rat Shrine",
+    "dir": "down",
+    "to": "Large Square Room",
+    "at": "2026-11-28T20:25:47"
+  },
+  {
+    "from": "Large Square Room",
+    "dir": "out",
+    "to": "Rat Shrine",
+    "at": "2026-11-28T20:31:33"
+  },
+  {
+    "from": "Moats Bank",
+    "dir": "n",
+    "to": "Drawbridge",
+    "at": "2026-11-28T20:31:48"
+  },
+  {
+    "from": "Lost in Darkness",
+    "dir": "e",
+    "to": "Entrance Tunnel",
+    "at": "2026-11-28T21:24:12"
+  },
+  {
+    "from": "Drawbridge",
+    "dir": "w",
+    "to": "By the Horsetrough",
+    "at": "2026-11-29T02:21:12"
+  },
+  {
+    "from": "By the Horsetrough",
+    "dir": "n",
+    "to": "Castle Courtyard",
+    "at": "2026-11-29T02:21:13"
+  },
+  {
+    "from": "Food Store",
+    "dir": "e",
+    "to": "kitchen",
+    "at": "2026-11-29T10:07:27"
+  },
+  {
+    "from": "North of the Drawbridge",
+    "dir": "se",
+    "to": "Winding Path",
+    "at": "2026-11-29T10:11:06"
+  },
+  {
+    "from": "Winding Path",
+    "dir": "e",
+    "to": "An operator is Crucified here",
+    "at": "2026-11-29T10:11:11"
+  },
+  {
+    "from": "An operator is Crucified here",
+    "dir": "w",
+    "to": "Winding Path",
+    "at": "2026-11-29T10:12:49"
+  },
+  {
+    "from": "By the Horsetrough",
+    "dir": "e",
+    "to": "Drawbridge",
+    "at": "2026-11-29T20:07:09"
+  },
+  {
+    "from": "Castle Courtyard",
+    "dir": "w",
+    "to": "Kitchen",
+    "at": "2026-11-29T20:13:20"
+  }
+]

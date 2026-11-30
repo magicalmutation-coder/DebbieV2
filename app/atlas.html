@@ -1,0 +1,1999 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shades Crawler - PowerAgent</title>
+<style>
+:root{--bg:#070a11;--panel:#0c121b;--line:rgba(255,255,255,.09);--txt:#e9eefb;--dim:#93a0bb;--dim2:#5f6d8a;--cyan:#22d3ee;--mono:ui-monospace,Consolas,monospace;--green:#34d399;--red:#f87171;--amber:#fbbf24}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:13px/1.5 var(--mono)}
+body{display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap;flex:0 0 auto}
+h1{font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;margin:0 10px 0 0;color:var(--dim)}
+input{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:8px;color:var(--txt);font:12px var(--mono);padding:6px 8px;min-width:0}
+button{background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.4);color:#c9f7ff;border-radius:8px;font:12px var(--mono);padding:6px 10px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+a.ghost{color:var(--dim);font-size:11px;text-decoration:none;border-bottom:1px dotted var(--dim2);margin-left:6px}
+a.ghost:hover{color:var(--cyan)}
+#status{color:var(--dim2);font-size:11px;margin-left:auto}
+main{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:minmax(0,1fr) auto;gap:10px;padding:10px;flex:1 1 auto;min-height:0}
+#termPanel{grid-column:1 / -1;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:10px;background:var(--panel);min-height:0}
+#termPanel.collapsed #tOut,#termPanel.collapsed .trow,#termPanel.collapsed #tStats{display:none}
+#tHead{display:flex;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line);font-size:11px;color:var(--dim)}
+#tOut{height:150px;overflow:auto;padding:8px 10px;white-space:pre-wrap;word-break:break-word;font:11.5px/1.45 var(--mono);color:#cfdcf2;margin:0}
+.trow{display:flex;gap:6px;padding:6px 10px;border-top:1px solid var(--line)}
+.trow input{flex:1 1 auto}
+#tStats{display:flex;gap:12px;flex-wrap:wrap;padding:6px 10px;border-top:1px solid var(--line);font-size:11px;color:var(--dim)}
+#tStats b{color:var(--txt);font-weight:600}
+#mapWrap{position:relative;border:1px solid var(--line);border-radius:10px;background:#05080d;min-width:0;min-height:0;overflow:hidden}
+#map{display:block;width:100%;height:100%;cursor:grab}
+#map.drag{cursor:grabbing}
+#mapInfo{position:absolute;left:10px;bottom:8px;font-size:11px;color:var(--dim2);pointer-events:none}
+#legend{position:absolute;right:10px;top:10px;max-height:60%;overflow:auto;background:rgba(7,10,17,.86);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:10.5px;color:var(--dim);display:none}
+#legend.show{display:block}
+#legend div{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#legend i{width:9px;height:9px;border-radius:2px;display:inline-block}
+/* Room art, top right of the map: a card for where you are now, and the same scene
+   full size when you click it. Everything is drawn in the page (SVG), so a room with
+   no picture is still a picture - it just has no file behind it yet. */
+#artCard{position:absolute;right:10px;top:10px;width:188px;border:1px solid var(--line);border-radius:10px;background:rgba(7,10,17,.92);overflow:hidden;cursor:zoom-in;display:none}
+#artCard.show{display:block}
+#artCard svg,#artCard img{display:block;width:100%;height:auto}
+#artCard .cap{display:flex;gap:5px;align-items:center;padding:4px 6px;font-size:10px;color:var(--dim2);border-top:1px solid var(--line)}
+#artCard .cap b{flex:1 1 auto;font-size:10.5px;font-weight:600;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mapWrap.art #legend{top:auto;bottom:34px}
+#artPop{position:absolute;inset:0;background:rgba(3,6,10,.94);display:none;align-items:center;justify-content:center;padding:22px;z-index:20}
+#artPop.show{display:flex}
+#artPop .frame{max-width:100%;max-height:100%;display:flex;flex-direction:column;gap:8px}
+#artPop .big{border-radius:12px;overflow:hidden;border:1px solid var(--line);background:#0b1017}
+#artPop .big svg,#artPop .big img{display:block;width:100%;height:auto}
+#artPop .bar{display:flex;gap:8px;align-items:flex-start;font-size:11px;color:var(--dim)}
+#artPop .bar b{color:var(--txt);font-weight:600}
+#artPop .bar p{margin:0;flex:1 1 auto;color:var(--dim);line-height:1.45}
+aside{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:8px;overflow:auto;min-height:0}
+aside h2{font:600 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);margin:8px 4px 4px}
+.row{display:flex;gap:6px;margin:0 4px 6px}
+.row input{flex:1 1 auto}
+#hits,#routeOut,#roomOut{font-size:11.5px;color:var(--dim);margin:0 4px}
+.hit{padding:4px 6px;border-radius:6px;cursor:pointer;border:1px solid transparent}
+.hit:hover{background:rgba(34,211,238,.08);border-color:rgba(34,211,238,.25)}
+.hit b{color:var(--txt);font-weight:600}
+.chip{display:inline-block;font-size:10px;color:var(--dim2);border:1px solid var(--line);border-radius:999px;padding:0 6px;margin-left:6px}
+.step{padding:2px 0}
+.step b{color:var(--cyan);font-weight:600}
+.roomname{color:var(--txt);font-size:13px;font-weight:600}
+.muted{color:var(--dim2)}
+.bad{color:var(--red)} .good{color:var(--green)}
+@media (max-width: 900px) {
+  main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(260px,1fr) auto;overflow:auto}
+  aside{max-height:45vh}
+  #status{margin-left:0;flex:1 1 100%}
+}
+/* Player mode: the page as a game client - the map, where you are, what you carry
+   and the text - without the crawler's controls or the world notes. Everything
+   hidden here is still in the page; the switch only changes what is on screen. */
+#crawlBtns,#exportLinks{display:contents}
+body.player #worldBlock,
+body.player #crawlBtns,
+body.player #exportLinks{display:none}
+body.player #playerBtn{background:rgba(52,211,153,.18);border-color:rgba(52,211,153,.6);color:#a7f3d0}
+body.player #scopeBtn{display:inline-block}
+#scopeBtn{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Shades Crawler</h1>
+  <input id="q" placeholder="search rooms, items, creatures" spellcheck="false" style="width:260px">
+  <button id="go">find</button>
+  <button id="legendBtn" title="colour by region">regions</button>
+  <button id="fit" title="fit the whole world on screen">fit</button>
+  <button id="findMe" title="centre the map on you and zoom in">find me</button>
+  <button id="scopeBtn" title="show every room, or only the ones you have actually stood in">map: all</button>
+  <button id="playerBtn" title="player mode: the game client view, without the crawler controls">player mode</button>
+  <svg id="spark" width="120" height="24" title="score over the last readings"></svg>
+  <span id="status">loading...</span>
+  <span id="exportLinks">
+    <a class="ghost" id="dotLink" href="/api/modules/atlas/export?format=dot">DOT</a>
+    <a class="ghost" id="mmdLink" href="/api/modules/atlas/export?format=mermaid">Mermaid</a>
+    <a class="ghost" id="gmlLink" href="/api/modules/atlas/export?format=graphml">GraphML</a>
+  </span>
+</header>
+<main>
+  <div id="mapWrap">
+    <svg id="map" xmlns="http://www.w3.org/2000/svg">
+      <g id="edges"></g>
+      <g id="rooms"></g>
+      <g id="notes"></g>
+      <g id="labels"></g>
+    </svg>
+    <div id="mapInfo"></div>
+    <div id="legend"></div>
+    <div id="artCard" title="this room - click to enlarge"></div>
+    <div id="artPop">
+      <div class="frame">
+        <div class="big" id="artBig"></div>
+        <div class="bar">
+          <b id="artPopName">-</b>
+          <p id="artPopText"></p>
+          <button id="artDraw" title="draw this room with the local ComfyUI and save it next to the others" style="font-size:11px;padding:4px 10px">draw</button>
+          <button id="artDrawNear" title="draw the rooms you have discovered, up to twelve, one after another" style="font-size:11px;padding:4px 10px">draw discovered</button>
+          <button id="artPopClose" style="font-size:11px;padding:4px 10px">close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <aside>
+    <h2>route</h2>
+    <div class="row">
+      <input id="from" placeholder="from (room or id)" spellcheck="false">
+      <input id="to" placeholder="to (room or id)" spellcheck="false">
+      <button id="route">go</button>
+    </div>
+    <div id="routeOut" class="muted">pick a room on the map, or type two names</div>
+
+    <h2>inventory</h2>
+    <div class="row">
+      <button id="invRefresh">refresh</button>
+      <span id="invInfo" class="muted" style="font-size:11px;align-self:center">what you are carrying</span>
+    </div>
+    <div id="invBox" style="max-height:190px;overflow:auto;font-size:11.5px;line-height:1.5;margin:0 4px"></div>
+
+    <h2>room</h2>
+    <div id="roomOut" class="muted">nothing selected</div>
+
+    <h2>search</h2>
+    <div id="hits" class="muted">type a name above</div>
+
+    <div id="worldBlock">
+    <h2>world</h2>
+    <div id="stats" class="muted"></div>
+    <div id="keys" class="muted"></div>
+    <div id="mechanics" class="muted"></div>
+    <div id="actions" class="muted"></div>
+    <div id="commands" class="muted"></div>
+    <div id="mysteries" class="muted"></div>
+    <div id="kbEdit" style="margin-top:10px">
+      <button id="kbEditBtn" class="ghost" style="background:none;border:1px solid var(--line);color:var(--dim);padding:4px 8px;border-radius:6px;font-size:11px;cursor:pointer">add or edit what is known</button>
+      <div id="kbBox" style="display:none;margin-top:8px">
+        <div id="kbLists"></div>
+        <div style="display:flex;gap:6px;margin-top:8px;position:sticky;bottom:0;background:var(--panel);padding:6px 0">
+          <button id="kbSave">save all</button>
+          <button id="kbCancel">close</button>
+          <span id="kbStatus" class="muted" style="font-size:11px"></span>
+        </div>
+      </div>
+    </div>
+    </div>
+  </aside>
+  <div id="termPanel">
+    <div id="tHead">
+      <b style="color:var(--txt)">shades</b>
+      <span id="tStatus">not connected</span>
+      <button id="tConnect" style="margin-left:auto;font-size:10px;padding:2px 8px">connect</button>
+      <button id="tLogin" style="font-size:10px;padding:2px 8px">login</button>
+      <button id="tLogout" style="font-size:10px;padding:2px 8px">logout</button>
+      <span id="crawlBtns">
+      <button id="tCrawl" style="font-size:10px;padding:2px 8px;background:rgba(52,211,153,.14);border-color:rgba(52,211,153,.5);color:#a7f3d0">crawl</button>
+      <select id="tSpeed" title="how long one crawl may run" style="font-size:10px;padding:2px 4px;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:6px;color:var(--txt)">
+        <option value="brisk">brisk (8 steps)</option>
+        <option value="normal" selected>normal (15)</option>
+        <option value="thorough">thorough (25)</option>
+      </select>
+      <button id="tBank" title="walk to the Mad King's room by hand and drop what you carry - no model involved" style="font-size:10px;padding:2px 8px">bank now</button>
+      <button id="tAuto" title="let the coach pick the next errand and run it, round after round" style="font-size:10px;padding:2px 8px;background:rgba(52,211,153,.18);border-color:rgba(52,211,153,.6);color:#a7f3d0">auto</button>
+      <button id="tAsk" title="ask the local coach model what to do next, from the terminal tail" style="font-size:10px;padding:2px 8px;background:rgba(167,139,250,.14);border-color:rgba(167,139,250,.5);color:#ddd6fe">ask</button>
+      <button id="tKey" title="go and fetch the brass key - it opens the gates into the Ruined City" style="font-size:10px;padding:2px 8px">key</button>
+      <button id="tHeal" title="find the Strange Little Girl and touch her - she restores stamina to full" style="font-size:10px;padding:2px 8px;background:rgba(96,165,250,.14);border-color:rgba(96,165,250,.5);color:#bfdbfe">heal</button>
+      <button id="tArm" title="go to the nearest weapon the atlas knows and take it - fight power comes from a weapon" style="font-size:10px;padding:2px 8px">arm</button>
+      <button id="tLoot" title="cast WHERE (WH T) until it names treasure, walk there, take it and bank it - no model involved" style="font-size:10px;padding:2px 8px;background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.5);color:#fde68a">loot</button>
+      <button id="tCollect" title="collect the tiara by the drawbridge and bank it - no model involved" style="font-size:10px;padding:2px 8px">collect</button>
+      <button id="tCycle" title="one safe pass: wait for the reset if it is close, collect the three rooms that always hold something, bank, save, leave" style="font-size:10px;padding:2px 8px;background:rgba(52,211,153,.14);border-color:rgba(52,211,153,.5);color:#a7f3d0">cycle</button>
+      <button id="tQuest" title="run the game's own starting quest (HELP Hints): Moats Bank, thrice south, then the tree - no model involved" style="font-size:10px;padding:2px 8px">quest</button>
+      <button id="tChat" title="may the run answer tells? (TELL <player> <message>)" style="font-size:10px;padding:2px 8px">chat: off</button>
+      <button id="tStop" style="font-size:10px;padding:2px 8px;background:rgba(248,113,113,.12);border-color:rgba(248,113,113,.45);color:#ffb4b4">stop</button>
+      </span>
+      <button id="tRefresh" style="font-size:10px;padding:2px 8px">refresh stats</button>
+      <button id="tArt" title="ask the local model to describe this room for a picture, then draw it" style="font-size:10px;padding:2px 8px">picture</button>
+      <button id="tToggle" style="font-size:10px;padding:2px 8px">hide</button>
+    </div>
+    <pre id="tOut"></pre>
+    <div id="tTask" style="margin:4px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:rgba(0,0,0,.28);font-size:11.5px;color:var(--dim)">
+      <span class="muted" style="letter-spacing:.1em;text-transform:uppercase;font-size:9.5px">task</span>
+      <b id="tTaskText" style="color:var(--txt);font-weight:600">idle</b>
+      <span id="tTaskAge" class="muted"></span>
+    </div>
+    <div id="tStats">
+      <span>rank <b id="sRank">-</b></span>
+      <span>score <b id="sScore">-</b></span>
+      <span>stamina <b id="sStam">-</b></span>
+      <span>strength <b id="sStr">-</b></span>
+      <span>fight <b id="sFight">-</b></span>
+      <span title="carried weight / Strength. Over the limit the game drops everything">heavy <b id="sLoad">-</b></span>
+      <span title="what the treasure you carry is worth right now">worth <b id="sWorth">-</b></span>
+      <span>deaths <b id="sDeaths">-</b></span>
+    </div>
+    <div class="trow">
+      <button id="qLook" style="font-size:10px;padding:2px 8px">LOOK</button>
+      <button id="qEx" style="font-size:10px;padding:2px 8px">EX</button>
+      <button id="qSc" style="font-size:10px;padding:2px 8px">SC</button>
+      <select id="tQuick" style="font-size:11px;padding:4px 6px;background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:8px;color:var(--txt)">
+        <option value="">more commands...</option>
+      </select>
+      <input id="tCmd" placeholder="type a command and press Enter (LOOK, EX, SC, turn winch...)" spellcheck="false">
+      <button id="tSend">send</button>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+
+let DATA = null;           // { rooms, links, notes, stats, world }
+let BYID = new Map();
+let VIEW = { x: 0, y: 0, w: 1000, h: 1000 };   // viewBox
+let AREAS = new Map();     // area name -> colour
+let SELECTED = 0;
+let PATH = [];             // room ids on the highlighted route
+let DANGER = new Set();    // normalised names of rooms where we died or fled
+let PLAYER = false;        // player mode: the game client view, no crawler controls
+let SCOPE = 'all';         // 'all' | 'discovered' - which rooms the map draws
+let VISITED = new Set();   // normalised names of rooms Omon has actually stood in
+
+const normName = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+function shownRoom(r) { return SCOPE !== 'discovered' || VISITED.has(normName(r.name)); }
+
+function setStatus(t, cls) { $('status').textContent = t; $('status').className = cls || ''; }
+
+async function getJSON(url) {
+  const r = await fetch(url, { cache: 'no-store' });
+  return r.json();
+}
+
+function areaColour(name) {
+  if (!name) return 'rgba(147,160,187,.45)';
+  if (AREAS.has(name)) return AREAS.get(name);
+  // stable hue from the name, so the same region is the same colour every time
+  let h = 0;
+  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+  const c = 'hsl(' + h + ',62%,58%)';
+  AREAS.set(name, c);
+  return c;
+}
+
+function bounds(rooms) {
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (const r of rooms) {
+    minX = Math.min(minX, r.x); minY = Math.min(minY, r.y);
+    maxX = Math.max(maxX, r.x + r.w); maxY = Math.max(maxY, r.y + r.h);
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function setViewBox() {
+  const m = $('map');
+  m.setAttribute('viewBox', VIEW.x + ' ' + VIEW.y + ' ' + VIEW.w + ' ' + VIEW.h);
+}
+
+function fit() {
+  // Frame what is actually drawn: in "discovered" mode the undiscovered rooms are
+  // not on the map, so fitting the whole atlas would leave the explored part in one
+  // corner of an empty screen.
+  const shown = SCOPE === 'discovered' ? DATA.rooms.filter(shownRoom) : DATA.rooms;
+  if (!shown.length) { $('mapInfo').textContent = 'nothing discovered yet - walk somewhere'; return; }
+  const b = bounds(shown);
+  const pad = 80;
+  const w = (b.maxX - b.minX) + pad * 2;
+  const h = (b.maxY - b.minY) + pad * 2;
+  // keep the aspect ratio of the box we are drawing into
+  const box = $('mapWrap').getBoundingClientRect();
+  const aspect = box.height > 0 ? box.width / box.height : 1.6;
+  let vw = w, vh = h;
+  if (w / h > aspect) vh = w / aspect; else vw = h * aspect;
+  VIEW = { x: b.minX - pad - (vw - w) / 2, y: b.minY - pad - (vh - h) / 2, w: vw, h: vh };
+  setViewBox();
+  drawLabels();
+  if (SCOPE === 'discovered') {
+    $('mapInfo').textContent = shown.length + ' of ' + DATA.rooms.length + ' rooms discovered';
+  } else {
+    $('mapInfo').textContent = DATA.rooms.length + ' rooms, ' + DATA.links.length + ' links';
+  }
+}
+
+function zoomAt(cx, cy, factor) {
+  const m = $('map');
+  const box = m.getBoundingClientRect();
+  const fx = (cx - box.left) / box.width;
+  const fy = (cy - box.top) / box.height;
+  const wx = VIEW.x + fx * VIEW.w;
+  const wy = VIEW.y + fy * VIEW.h;
+  const nw = VIEW.w * factor;
+  const nh = VIEW.h * factor;
+  VIEW = { x: wx - fx * nw, y: wy - fy * nh, w: nw, h: nh };
+  setViewBox();
+  drawLabels();
+}
+
+function drawMap() {
+  const gEdges = $('edges'), gRooms = $('rooms'), gNotes = $('notes'), gLabels = $('labels');
+  gEdges.innerHTML = ''; gRooms.innerHTML = ''; gNotes.innerHTML = ''; gLabels.innerHTML = '';
+
+  for (const l of DATA.links) {
+    const a = BYID.get(l.f), b = BYID.get(l.t);
+    if (!a || !b) continue;
+    // A line to a room the map is not drawing would hang in space.
+    if (!shownRoom(a) || !shownRoom(b)) continue;
+    const x1 = a.x + a.w / 2, y1 = a.y + a.h / 2;
+    const x2 = b.x + b.w / 2, y2 = b.y + b.h / 2;
+    const ln = document.createElementNS(NS, 'line');
+    ln.setAttribute('x1', x1); ln.setAttribute('y1', y1);
+    ln.setAttribute('x2', x2); ln.setAttribute('y2', y2);
+    ln.setAttribute('stroke', 'rgba(34,211,238,.16)');
+    ln.setAttribute('stroke-width', '14');
+    if (l.o) ln.setAttribute('stroke-dasharray', '26 18');
+    gEdges.appendChild(ln);
+  }
+
+  const boxW = $('map').getBoundingClientRect().width || 1;
+  for (const r of DATA.rooms) {
+    if (!shownRoom(r)) continue;
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    const risky = DANGER.has(normName(r.name));
+    if (risky) {
+      // A room where something killed or chased us: a red ring, so a route through it
+      // is a decision rather than an accident.
+      const ring = document.createElementNS(NS, 'circle');
+      ring.setAttribute('cx', cx);
+      ring.setAttribute('cy', cy);
+      ring.setAttribute('r', '46');
+      ring.setAttribute('fill', 'none');
+      ring.setAttribute('stroke', 'rgba(248,113,113,.85)');
+      ring.setAttribute('stroke-width', '6');
+      ring.setAttribute('stroke-dasharray', '10 8');
+      ring.setAttribute('pointer-events', 'none');
+      const rt = document.createElementNS(NS, 'title');
+      rt.textContent = r.name + ' - fights have killed or chased us here';
+      ring.appendChild(rt);
+      gRooms.appendChild(ring);
+    }
+    const onScreen = r.w * (boxW / VIEW.w);
+    if (onScreen < 7) {
+      // A 515-room world at fit zoom: rectangles are a grey smear of overlapping
+      // outlines. One dot per room reads as a map instead.
+      const dot = document.createElementNS(NS, 'circle');
+      dot.setAttribute('cx', cx);
+      dot.setAttribute('cy', cy);
+      dot.setAttribute('r', 26);
+      dot.setAttribute('fill', areaColour(r.area));
+      dot.setAttribute('data-id', r.id);
+      dot.setAttribute('class', 'room');
+      const dt = document.createElementNS(NS, 'title');
+      dt.textContent = r.name + (r.area ? '  [' + r.area + ']' : '');
+      dot.appendChild(dt);
+      gRooms.appendChild(dot);
+      continue;
+    }
+    const rect = document.createElementNS(NS, 'rect');
+    const w = Math.max(40, r.w - 18), h = Math.max(26, r.h - 14);
+    rect.setAttribute('x', cx - w / 2);
+    rect.setAttribute('y', cy - h / 2);
+    rect.setAttribute('width', w);
+    rect.setAttribute('height', h);
+    rect.setAttribute('rx', 8);
+    rect.setAttribute('fill', 'rgba(12,18,27,.95)');
+    rect.setAttribute('stroke', areaColour(r.area));
+    rect.setAttribute('stroke-width', r.de ? 3 : 5);
+    if (r.dup) rect.setAttribute('stroke-dasharray', '16 10');
+    rect.setAttribute('data-id', r.id);
+    rect.setAttribute('class', 'room');
+    const title = document.createElementNS(NS, 'title');
+    title.textContent = r.name + (r.area ? '  [' + r.area + ']' : '');
+    rect.appendChild(title);
+    gRooms.appendChild(rect);
+  }
+
+  for (const n of DATA.notes) {
+    if (SCOPE === 'discovered') continue;
+    const p = document.createElementNS(NS, 'path');
+    const s = 22;
+    p.setAttribute('d', 'M' + n.x + ' ' + (n.y - s) + ' L' + (n.x + s) + ' ' + n.y +
+      ' L' + n.x + ' ' + (n.y + s) + ' L' + (n.x - s) + ' ' + n.y + ' Z');
+    p.setAttribute('fill', 'rgba(251,191,36,.85)');
+    const t = document.createElementNS(NS, 'title');
+    t.textContent = n.t;
+    p.appendChild(t);
+    gNotes.appendChild(p);
+  }
+  drawLabels();
+}
+
+function drawLabels() {
+  const g = $('labels');
+  g.innerHTML = '';
+  // Labels are in world units, so at a zoomed-out view a 13-unit font is two
+  // pixels of mush. Show a room's name only when the room itself is big enough on
+  // screen to hold it; the 19 landmark rooms always get one, sized to stay legible
+  // at any zoom (which is what keeps the whole-world view readable).
+  const box = $('map').getBoundingClientRect();
+  const pxPerUnit = box.width > 0 ? box.width / VIEW.w : 1;
+  for (const r of DATA.rooms) {
+    if (!shownRoom(r)) continue;
+    const onScreen = r.w * pxPerUnit;
+    const fits = onScreen >= 42;
+    if (!fits && !r.lm) continue;
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', r.x + r.w / 2);
+    t.setAttribute('y', r.y + r.h / 2 + (fits ? 5 : 0));
+    t.setAttribute('fill', fits ? '#c9d6ee' : 'rgba(147,160,187,.8)');
+    t.setAttribute('font-size', fits ? '13' : String(Math.round(12 / Math.max(pxPerUnit, 0.0001))));
+    t.setAttribute('font-weight', fits ? '400' : '600');
+    t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('pointer-events', 'none');
+    t.textContent = r.name;
+    g.appendChild(t);
+  }
+
+  // Direction letters on the links, once there is room for them: "n", "se", "u",
+  // "d" - the command you type, on the branch it belongs to.
+  if (VIEW.w < 2600) {
+    for (const l of DATA.links) {
+      const a = BYID.get(l.f), b = BYID.get(l.t);
+      if (!a || !b || !l.d) continue;
+      if (!shownRoom(a) || !shownRoom(b)) continue;
+      const x = (a.x + a.w / 2 + b.x + b.w / 2) / 2;
+      const y = (a.y + a.h / 2 + b.y + b.h / 2) / 2;
+      const t = document.createElementNS(NS, 'text');
+      t.setAttribute('x', x);
+      t.setAttribute('y', y + 6);
+      t.setAttribute('fill', l.o ? 'rgba(248,113,113,.9)' : 'rgba(34,211,238,.85)');
+      t.setAttribute('font-size', '18');
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('pointer-events', 'none');
+      t.textContent = String(l.d).toUpperCase().slice(0, 3);
+      g.appendChild(t);
+    }
+  }
+}
+
+async function centreOnMe() {
+  // "Where am I, up close": the last known room, zoomed to about six rooms across.
+  if (!HERE) { await drawPlayer(); }
+  const r = HERE ? BYID.get(HERE) : null;
+  if (!r) { setStatus('the terminal has not said where you are yet', 'bad'); return; }
+  const w = 1400;
+  const h = w * (VIEW.h / VIEW.w || 1);
+  VIEW = { x: r.x + r.w / 2 - w / 2, y: r.y + r.h / 2 - h / 2, w: w, h: h };
+  setViewBox();
+  drawLabels();
+  redrawPlayer();
+}
+
+function highlightPath() {
+  if (!PATH.length) return;
+  const g = $('edges');
+  for (let i = 1; i < PATH.length; i++) {
+    const a = BYID.get(PATH[i - 1]), b = BYID.get(PATH[i]);
+    if (!a || !b) continue;
+    const ln = document.createElementNS(NS, 'line');
+    ln.setAttribute('x1', a.x + a.w / 2); ln.setAttribute('y1', a.y + a.h / 2);
+    ln.setAttribute('x2', b.x + b.w / 2); ln.setAttribute('y2', b.y + b.h / 2);
+    ln.setAttribute('stroke', 'rgba(52,211,153,.85)');
+    ln.setAttribute('stroke-width', '30');
+    g.appendChild(ln);
+  }
+}
+
+function selectRoom(id, centre) {
+  const r = BYID.get(id);
+  if (!r) return;
+  SELECTED = id;
+  if (centre) {
+    VIEW = { x: r.x + r.w / 2 - VIEW.w / 2, y: r.y + r.h / 2 - VIEW.h / 2, w: VIEW.w, h: VIEW.h };
+    setViewBox();
+  }
+  $('from').value = r.name;
+  renderRoom(r);
+}
+
+async function renderRoom(r) {
+  const box = $('roomOut');
+  box.innerHTML = '<div class="muted">loading...</div>';
+  let d = null;
+  try { d = await getJSON('/api/modules/atlas/room?id=' + r.id); } catch (e) {}
+  if (!d || !d.ok) { box.innerHTML = '<div class="bad">could not read the room</div>'; return; }
+  const room = d.room;
+  let desc = '';
+  try {
+    const t = await getJSON('/api/modules/atlas/text?room=' + encodeURIComponent(room.name));
+    if (t && t.ok && t.text) desc = t.text;
+  } catch (e) { }
+  let html = '<div class="roomname">' + esc(room.name) + '</div>';
+  html += '<div class="muted" style="font-size:11px">' +
+    (room.area ? esc(room.area) : 'no region') +
+    (room.deadEnd ? ' - dead end' : '') +
+    ' - region ' + room.component + '</div>';
+  if (desc) {
+    // The game's own prose, kept from the last LOOK - better than anything written
+    // about the room since.
+    html += '<div class="muted" style="margin-top:6px;font-size:11px;line-height:1.5">' + esc(desc) + '</div>';
+  }
+  if (room.exits.length) {
+    html += '<div style="margin-top:6px">exits</div>';
+    const standing = (r.id === HERE);
+    for (const e of room.exits) {
+      const label = esc(e.dir || '?') + ' -> ' + '<a href="#" data-goto="' + e.toId + '" style="color:var(--dim)">' + esc(e.to) + '</a>' +
+        (e.oneWay ? ' <span class="muted">(one way)</span>' : '');
+      if (standing && e.dir) {
+        // Standing here: the exit is a button, not a note. That is the difference
+        // between reading a map and playing the game.
+        html += '<div class="step" style="display:flex;gap:6px;align-items:center">' +
+          '<button class="goexit" data-dir="' + esc(e.dir) + '" style="font-size:10px;padding:1px 7px">' + esc(e.dir) + '</button>' +
+          '<span>' + label.replace(/^[^>]*->\s*/, '') + '</span></div>';
+      } else {
+        html += '<div class="step">' + label + '</div>';
+      }
+    }
+  } else {
+    html += '<div class="muted" style="margin-top:6px">no exits recorded</div>';
+  }
+  if (room.items.length) html += '<div style="margin-top:6px">items here: ' + room.items.map(esc).join(', ') + '</div>';
+  if (room.notes.length) {
+    html += '<div style="margin-top:6px">notes</div>';
+    for (const n of room.notes) html += '<div class="muted" style="font-size:11px">' + esc(n) + '</div>';
+  }
+  if (room.extra) {
+    let x = room.extra.replace(/\s+/g, ' ').trim();
+    if (x.length > 700) x = x.slice(0, 700) + '...';
+    html += '<div class="muted" style="margin-top:6px;font-size:11px">' + esc(x) + '</div>';
+  }
+  box.innerHTML = html;
+  box.querySelectorAll('a[data-goto]').forEach(a => {
+    a.addEventListener('click', ev => {
+      ev.preventDefault();
+      const id = parseInt(a.dataset.goto, 10);
+      selectRoom(id, true);
+    });
+  });
+  box.querySelectorAll('button.goexit').forEach(b => {
+    b.addEventListener('click', async () => {
+      const dir = b.dataset.dir;
+      b.disabled = true;
+      try {
+        const r2 = await fetch('/api/modules/terminal/send', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: dir })
+        });
+        const out = await r2.json();
+        if (out && out.text) $('tOut').textContent = (String(out.text) + '\n' + ($('tOut').textContent || '')).slice(0, 8000);
+      } catch (e) { }
+      b.disabled = false;
+      await drawPlayer();
+      const now = HERE ? BYID.get(HERE) : null;
+      if (now) renderRoom(now);
+    });
+  });
+
+  // Walk there: only offered when we know where the player is and it is not
+  // already this room. The walk itself is the same verified one the agent uses.
+  if (SESSION && SESSION.room && (!HERE || HERE !== room.id)) {
+    const btn = document.createElement('button');
+    btn.textContent = 'walk here from ' + SESSION.room;
+    btn.style.cssText = 'margin-top:8px;font-size:11px;padding:4px 8px;border-radius:6px;cursor:pointer';
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      btn.textContent = 'walking...';
+      let r = null;
+      try {
+        r = await fetch('/api/modules/terminal/walk', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ from: SESSION.room, to: room.name })
+        }).then(x => x.json());
+      } catch (e) {}
+      btn.disabled = false;
+      btn.textContent = 'walk here from ' + SESSION.room;
+      if (r && r.ok) {
+        const box2 = document.createElement('pre');
+        box2.style.cssText = 'white-space:pre-wrap;font:11px/1.4 var(--mono);color:var(--dim);margin-top:6px';
+        box2.textContent = r.log;
+        $('roomOut').appendChild(box2);
+        drawPlayer();
+      } else {
+        $('kbStatus').textContent = (r && r.error) || 'walk failed';
+      }
+    });
+    box.appendChild(btn);
+  }
+}
+
+async function findRoute() {
+  const from = $('from').value.trim();
+  const to = $('to').value.trim();
+  if (!from || !to) { $('routeOut').textContent = 'both ends are needed'; return; }
+  const out = $('routeOut');
+  out.innerHTML = '<span class="muted">walking...</span>';
+  let d = null;
+  try { d = await getJSON('/api/modules/atlas/route?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to)); } catch (e) {}
+  PATH = [];
+  if (!d || !d.ok) {
+    out.innerHTML = '<span class="bad">' + esc((d && d.error) || 'no route') + '</span>';
+    return;
+  }
+  PATH = [d.from.id].concat(d.steps.map(s => s.toId));
+  let html = '<div>' + esc(d.from.name) + ' -> ' + esc(d.to.name) + ' : <b>' + d.distance + '</b> step(s)</div>';
+  if (d.note) html += '<div class="muted" style="font-size:11px">' + esc(d.note) + '</div>';
+  for (const s of d.steps) {
+    html += '<div class="step"><b>' + esc(s.dir || '?') + '</b> ' + esc(s.to) + '</div>';
+  }
+  out.innerHTML = html;
+  drawMap();
+  highlightPath();
+}
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function search() {
+  const q = $('q').value.trim();
+  const hits = $('hits');
+  if (!q) { hits.innerHTML = '<span class="muted">type a name above</span>'; return; }
+  hits.innerHTML = '<span class="muted">searching...</span>';
+  let d = null;
+  try { d = await getJSON('/api/modules/atlas/search?q=' + encodeURIComponent(q) + '&limit=30'); } catch (e) {}
+  if (!d || !d.ok) { hits.innerHTML = '<span class="bad">search failed</span>'; return; }
+  let html = '';
+  if (d.rooms.length) {
+    for (const r of d.rooms) {
+      html += '<div class="hit" data-room="' + r.id + '"><b>' + esc(r.name) + '</b>' +
+        (r.area ? '<span class="chip">' + esc(r.area) + '</span>' : '') + '</div>';
+    }
+  }
+  if (d.items.length) {
+    html += '<div class="muted" style="margin-top:6px">items</div>';
+    for (const it of d.items) {
+      html += '<div class="hit" data-item="' + esc(it.name) + '"><b>' + esc(it.name) + '</b>' +
+        (it.value >= 0 ? '<span class="chip">value ' + it.value + '</span>' : '') + '</div>';
+    }
+  }
+  if (d.creatures.length) {
+    html += '<div class="muted" style="margin-top:6px">creatures</div>';
+    for (const c of d.creatures) {
+      html += '<div class="hit"><b>' + esc(c.name) + '</b><span class="chip">power ' + c.power +
+        '</span><span class="chip">value ' + c.value + '</span><span class="chip">stamina ' + c.maxStamina + '</span></div>';
+    }
+  }
+  if (d.keys && d.keys.length) {
+    html += '<div class="muted" style="margin-top:6px">keys</div>';
+    for (const k of d.keys) {
+      html += '<div class="hit"><b>' + esc(k.key) + '</b>' +
+        (k.foundIn ? '<span class="chip">found: ' + esc(k.foundIn) + '</span>' : '') +
+        '<div class="muted" style="font-size:11px">unlocks: ' + esc(k.unlocks) + '</div></div>';
+    }
+  }
+  if (!html) html = '<span class="muted">nothing matches</span>';
+  hits.innerHTML = html;
+  hits.querySelectorAll('[data-room]').forEach(el => {
+    el.addEventListener('click', () => {
+      const id = parseInt(el.dataset.room, 10);
+      selectRoom(id, true);
+      if ($('to').value.trim()) findRoute();
+    });
+  });
+}
+
+async function stats() {
+  let d = null;
+  try { d = await getJSON('/api/modules/atlas/stats'); } catch (e) {}
+  if (!d || !d.ok) { $('stats').textContent = 'no stats'; return; }
+  const s = d.stats;
+  $('stats').innerHTML =
+    s.rooms + ' rooms - ' + s.links + ' links (' + s.oneWay + ' one-way)<br>' +
+    s.areas + ' regions - ' + s.components + ' components (largest ' + s.mainRooms + ')<br>' +
+    s.deadEnds + ' dead ends - ' + s.items + ' items - ' + s.creatures + ' creatures<br>' +
+    '<span class="muted">' + esc(DATA.world) + ' - ' + esc(DATA.fetched) + '</span>';
+  // the legend lists the regions with their colour
+  let lg = '';
+  AREAS.clear();
+  for (const a of d.areas) {
+    lg += '<div><i style="background:' + areaColour(a.area) + '"></i>' + esc(a.area) + ' <span class="muted">' + a.rooms + '</span></div>';
+  }
+  $('legend').innerHTML = lg;
+
+  // Keys, commands and mysteries are short lists that do not deserve a tab:
+  // folded shut, one click from useful.
+  const fold = (title, inner) => '<details style="margin-top:8px"><summary style="cursor:pointer;color:var(--dim)">' +
+    title + '</summary><div style="font-size:11px;line-height:1.5">' + inner + '</div></details>';
+
+  let kh = '';
+  for (const k of (d.keys || [])) {
+    kh += '<div style="margin-top:3px"><b style="color:var(--txt)">' + esc(k.key) + '</b>' +
+      (k.foundIn ? ' <span class="muted">(' + esc(k.foundIn) + ')</span>' : '') +
+      '<br><span class="muted">' + esc(k.unlocks) + '</span></div>';
+  }
+  $('keys').innerHTML = kh ? fold('keys and locked doors (' + (d.keys || []).length + ')', kh) : '';
+
+  let mh2 = '';
+  for (const m of (d.mechanics || [])) {
+    mh2 += '<div style="margin-top:3px"><b style="color:var(--txt)">' + esc(m.what) + '</b>' +
+      '<br><span class="muted">' + esc(m.detail) + '</span></div>';
+  }
+  $('mechanics').innerHTML = mh2 ? fold('how the game works (' + (d.mechanics || []).length + ')', mh2) : '';
+
+  let ah = '';
+  for (const a of (d.actions || [])) {
+    ah += '<div style="margin-top:3px"><b style="color:var(--txt)">' + esc(a.action || a.what) + '</b>' +
+      '<br><span class="muted">' + esc(a.what) + '</span></div>';
+  }
+  $('actions').innerHTML = ah ? fold('special actions (' + (d.actions || []).length + ')', ah) : '';
+
+  let ch = '';
+  for (const c of (d.commands || [])) {
+    ch += '<div><b style="color:var(--txt)">' + esc(c.cmd) + '</b> <span class="muted">' + esc(c.what) + '</span></div>';
+  }
+  $('commands').innerHTML = ch ? fold('commands (' + (d.commands || []).length + ')', ch) : '';
+
+  let mh = '';
+  for (const m of (d.mysteries || [])) {
+    mh += '<div style="margin-top:3px"><b style="color:var(--txt)">' + esc(m.title) + '</b>' +
+      '<br><span class="muted">' + esc(m.known) + '</span></div>';
+  }
+  $('mysteries').innerHTML = mh ? fold('puzzles: what is known (' + (d.mysteries || []).length + ')', mh) : '';
+  fillQuickCommands(d);
+}
+
+// ---- pan and zoom -------------------------------------------------------------
+(function wireMap() {
+  const svg = $('map');
+  let dragging = false, lastX = 0, lastY = 0, moved = 0;
+
+  svg.addEventListener('mousedown', ev => {
+    dragging = true; moved = 0; lastX = ev.clientX; lastY = ev.clientY;
+    svg.classList.add('drag');
+  });
+  window.addEventListener('mousemove', ev => {
+    if (!dragging || !DATA) return;
+    const box = svg.getBoundingClientRect();
+    const dx = (ev.clientX - lastX) * VIEW.w / box.width;
+    const dy = (ev.clientY - lastY) * VIEW.h / box.height;
+    moved += Math.abs(ev.clientX - lastX) + Math.abs(ev.clientY - lastY);
+    lastX = ev.clientX; lastY = ev.clientY;
+    VIEW = { x: VIEW.x - dx, y: VIEW.y - dy, w: VIEW.w, h: VIEW.h };
+    setViewBox();
+  });
+  window.addEventListener('mouseup', () => { dragging = false; svg.classList.remove('drag'); });
+  svg.addEventListener('wheel', ev => {
+    if (!DATA) return;
+    ev.preventDefault();
+    zoomAt(ev.clientX, ev.clientY, ev.deltaY > 0 ? 1.18 : 1 / 1.18);
+  }, { passive: false });
+  svg.addEventListener('click', ev => {
+    if (moved > 6) return;                 // that was a pan, not a click
+    const el = ev.target.closest('.room');
+    if (!el) return;
+    selectRoom(parseInt(el.getAttribute('data-id'), 10), false);
+  });
+})();
+
+// ---- the operator's notes -----------------------------------------------------
+// Four lists, each with its own fields. No JSON: the person playing this wrote the
+// game's answers down in a notebook, not in a schema.
+const KB_SECTIONS = [
+  { list: 'mechanics', label: 'How the game works', fields: [['what', 'name'], ['detail', 'detail']] },
+  { list: 'mysteries', label: 'Puzzles and what is known', fields: [['title', 'puzzle'], ['known', 'what is known']] },
+  { list: 'actions', label: 'Special actions', fields: [['action', 'action, e.g. jump east'], ['what', 'what it does']] },
+  { list: 'keys', label: 'Keys and doors', fields: [['key', 'key'], ['foundIn', 'found in'], ['unlocks', 'unlocks']] },
+  { list: 'commands', label: 'Commands', fields: [['cmd', 'command'], ['what', 'what it does']] }
+];
+let KB = null;
+let HERE = null;            // atlas room id the terminal says the player is in
+let SESSION = null;         // { id, room } when a terminal session is open
+
+function findRoomByName(name) {
+  if (!name) return null;
+  const norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  const n = norm(name);
+  if (!n) return null;
+  let best = null;
+  for (const r of DATA.rooms) {
+    const rn = norm(r.name);
+    if (!rn) continue;
+    if (rn === n) return r;
+    if (!best && (rn.includes(n) || n.includes(rn))) best = r;
+  }
+  return best;
+}
+
+async function drawPlayer() {
+  // Poll the terminal for the room the player is standing in and mark it. Cheap
+  // (one small request every few seconds) and it makes the map a live view.
+  let list = null;
+  try { list = await getJSON('/api/modules/terminal/list'); } catch (e) { return; }
+  const sessions = (list && list.sessions) || [];
+  const mine = sessions.filter(s => s && s.room).pop();
+  SESSION = mine ? { id: mine.id, room: mine.room } : null;
+  if (!mine) { HERE = null; }
+  else {
+    const r = findRoomByName(mine.room);
+    HERE = r ? r.id : null;
+  }
+  redrawPlayer();
+  paintArt();
+  if (mine) $('mapInfo').textContent = 'you are in ' + mine.room + (HERE ? '' : ' (not in the atlas)');
+}
+
+function redrawPlayer() {
+  const old = document.getElementById('here');
+  if (old) old.remove();
+  if (!HERE) return;
+  const r = BYID.get(HERE);
+  if (!r) return;
+  const g = document.createElementNS(NS, 'g');
+  g.setAttribute('id', 'here');
+  const halo = document.createElementNS(NS, 'circle');
+  halo.setAttribute('cx', r.x + r.w / 2);
+  halo.setAttribute('cy', r.y + r.h / 2);
+  halo.setAttribute('r', '60');
+  halo.setAttribute('fill', 'rgba(52,211,153,.18)');
+  halo.setAttribute('stroke', 'rgba(52,211,153,.9)');
+  halo.setAttribute('stroke-width', '6');
+  g.appendChild(halo);
+  const label = document.createElementNS(NS, 'text');
+  label.setAttribute('x', r.x + r.w / 2);
+  label.setAttribute('y', r.y - 14);
+  label.setAttribute('fill', '#34d399');
+  label.setAttribute('font-size', '26');
+  label.setAttribute('text-anchor', 'middle');
+  label.textContent = 'you';
+  g.appendChild(label);
+  $('labels').appendChild(g);
+}
+
+async function openKbEditor() {
+  $('kbBox').style.display = 'block';
+  $('kbStatus').textContent = 'loading...';
+  let d = null;
+  try { d = await getJSON('/api/modules/atlas/stats'); } catch (e) {}
+  if (!d || !d.ok) { $('kbStatus').textContent = 'could not read the notes'; return; }
+  KB = {
+    mechanics: d.mechanics || [],
+    mysteries: d.mysteries || [],
+    actions: d.actions || [],
+    keys: d.keys || [],
+    commands: d.commands || []
+  };
+  renderKb();
+  $('kbStatus').textContent = '';
+}
+
+function kbInput(list, index, field, value) {
+  const el = document.createElement('input');
+  el.type = 'text';
+  el.value = value || '';
+  el.placeholder = field[1];
+  el.dataset.list = list;
+  el.dataset.index = String(index);
+  el.dataset.field = field[0];
+  el.style.marginBottom = '3px';
+  return el;
+}
+
+function renderKb() {
+  const host = $('kbLists');
+  host.innerHTML = '';
+  for (const sec of KB_SECTIONS) {
+    const items = KB[sec.list] || [];
+    const h = document.createElement('div');
+    h.className = 'muted';
+    h.style.cssText = 'font-size:10px;letter-spacing:.12em;text-transform:uppercase;margin:10px 0 4px;color:var(--dim2)';
+    h.textContent = sec.label + ' (' + items.length + ')';
+    host.appendChild(h);
+
+    items.forEach((row, i) => {
+      const box = document.createElement('div');
+      box.style.cssText = 'border:1px solid var(--line);border-radius:8px;padding:6px;margin-bottom:6px;display:flex;flex-direction:column;gap:3px';
+      for (const f of sec.fields) box.appendChild(kbInput(sec.list, i, f, row[f[0]]));
+      const del = document.createElement('button');
+      del.textContent = 'delete';
+      del.style.cssText = 'align-self:flex-start;font-size:10px;padding:2px 8px;background:rgba(248,113,113,.1);border:1px solid rgba(248,113,113,.4);color:#ffb4b4;border-radius:6px;cursor:pointer';
+      del.addEventListener('click', () => {
+        KB[sec.list] = items.filter((_, j) => j !== i);
+        renderKb();
+      });
+      box.appendChild(del);
+      host.appendChild(box);
+    });
+
+    const add = document.createElement('button');
+    add.textContent = '+ add to ' + sec.label.toLowerCase();
+    add.style.cssText = 'font-size:11px;padding:3px 8px;border-radius:6px;cursor:pointer';
+    add.addEventListener('click', () => {
+      const blank = {};
+      for (const f of sec.fields) blank[f[0]] = '';
+      KB[sec.list] = (KB[sec.list] || []).concat([blank]);
+      renderKb();
+    });
+    host.appendChild(add);
+  }
+}
+
+function collectKb() {
+  // Read the form back. A row deleted after typing cannot come back from the DOM,
+  // so KB is the source of order and the inputs only carry values.
+  const out = { note: 'Edited in the atlas page.', world: (DATA && DATA.world) || 'games.world.co.uk:23' };
+  for (const sec of KB_SECTIONS) {
+    const rows = (KB[sec.list] || []).map((row, i) => {
+      const copy = {};
+      for (const f of sec.fields) {
+        const el = document.querySelector('input[data-list="' + sec.list + '"][data-index="' + i + '"][data-field="' + f[0] + '"]');
+        copy[f[0]] = el ? el.value : (row[f[0]] || '');
+      }
+      return copy;
+    }).filter(r => Object.values(r).some(v => String(v || '').trim()));
+    out[sec.list] = rows;
+  }
+  return out;
+}
+
+async function saveKb() {
+  $('kbStatus').textContent = 'saving...';
+  const payload = collectKb();
+  try {
+    const r = await fetch('/api/modules/atlas/knowledge', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ json: JSON.stringify(payload, null, 2) })
+    }).then(x => x.json());
+    if (!r || !r.ok) { $('kbStatus').textContent = (r && r.error) || 'save failed'; return; }
+  } catch (e) { $('kbStatus').textContent = 'save failed: ' + e.message; return; }
+  $('kbStatus').textContent = 'saved';
+  await stats();
+}
+
+$('kbEditBtn').addEventListener('click', openKbEditor);
+$('kbSave').addEventListener('click', saveKb);
+$('kbCancel').addEventListener('click', () => { $('kbBox').style.display = 'none'; });
+
+// ---- the terminal panel -------------------------------------------------------
+// A plain view of the socket: what the game sent, what anyone typed. Same session
+// the agent uses, so you can take over by typing.
+async function pollTerminal() {
+  let list = null;
+  try { list = await getJSON('/api/modules/terminal/list'); } catch (e) { return; }
+  const sessions = ((list && list.sessions) || []).filter(x => x);
+  if (!sessions.length) {
+    $('tStatus').textContent = 'no session - connect on /terminal';
+    return;
+  }
+  // Newest session, whatever order the server listed them in.
+  const s = sessions.slice().sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+  // What the crawler is doing right now, straight from the server: "step 7/17: w ->
+  // Drawbridge", "fighting tree sprite - stamina 85", "fetching the brass key".
+  // It rides on /list, so the box costs no extra request.
+  $('tTaskText').textContent = s.activity || 'idle';
+  const age = s.activity && s.activityAt ? Math.max(0, Math.round(Date.now() / 1000 - s.activityAt)) : 0;
+  $('tTaskAge').textContent = age > 1 ? '  (' + age + 's ago)' : '';
+  // While a crawl is running its progress owns the status line; the terminal poll
+  // must not overwrite it, or hitting "crawl" looks like nothing happened. The same
+  // goes for a result we just printed and want to keep on screen for a moment.
+  if (!CRAWL_ID && !LOOTING && Date.now() > STATUS_HOLD) { $('tStatus').textContent = (s.room ? s.room + '  ' : '') + '(' + s.id + ')'; }
+  let o = null;
+  try { o = await getJSON('/api/modules/terminal/output?id=' + encodeURIComponent(s.id) + '&tail=1&chars=4000'); } catch (e) { return; }
+  const text = (o && o.text) || '';
+  const out = $('tOut');
+  // Replace rather than append: /output is a shared read, so appending would show
+  // whatever this page happened to catch and nothing else.
+  if (text !== out.textContent) {
+    out.textContent = text;
+    out.scrollTop = out.scrollHeight;
+  }
+}
+
+async function sendText(text) {
+  if (!text) return;
+  let list = null;
+  try { list = await getJSON('/api/modules/terminal/list'); } catch (e) {}
+  const sessions = ((list && list.sessions) || []).filter(x => x);
+  if (!sessions.length) { $('tStatus').textContent = 'no session - press connect'; return; }
+  const s = sessions.slice().sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+  try {
+    await fetch('/api/modules/terminal/send', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: s.id, text: text })
+    }).then(x => x.json());
+  } catch (e) {}
+  pollTerminal();
+}
+
+async function sendCommand() {
+  const text = $('tCmd').value.trim();
+  if (!text) return;
+  $('tCmd').value = '';
+  await sendText(text);
+}
+
+function fillQuickCommands(d) {
+  // Built from the notes themselves: the game's own commands, then every special
+  // action the operator has recorded. A command needing an argument ("WH <thing>")
+  // is not offered - it would be typed literally.
+  const sel = $('tQuick');
+  const cmds = (d.commands || []).map(c => String(c.cmd || '')).filter(c => c && c.indexOf('<') < 0);
+  const acts = (d.actions || []).map(a => String(a.action || '')).filter(a => a);
+  let html = '<option value="">more commands...</option>';
+  if (cmds.length) html += '<optgroup label="commands">' + cmds.map(c => '<option>' + esc(c) + '</option>').join('') + '</optgroup>';
+  html += '<optgroup label="find"><option>WH T</option><option>WH &lt;name&gt;</option></optgroup>';
+  if (acts.length) html += '<optgroup label="actions">' + acts.map(a => '<option>' + esc(a) + '</option>').join('') + '</optgroup>';
+  sel.innerHTML = html;
+}
+
+// The strip is filled from a score block the caller already has, so no extra SC.
+// "heavy" is carried weight against Strength: over the limit the game drops
+// everything you carry, which is why it is shown next to the number.
+function showWeight(load, strength, value) {
+  const cap = strength >= 0 ? strength : -1;
+  if (load >= 0) {
+    $('sLoad').textContent = load + (cap > 0 ? ' / ' + cap : '') +
+      (cap > 0 && load >= cap * 0.8 ? ' !' : '');
+    $('sLoad').style.color = (cap > 0 && load >= cap * 0.8) ? '#fca5a5' : '';
+  }
+  if (value >= 0) $('sWorth').textContent = value;
+}
+
+async function refreshScore() {
+  $('tStatus').textContent = 'asking the game for SC...';
+  let d = null;
+  try { d = await getJSON('/api/modules/terminal/score'); } catch (e) {}
+  if (!d || !d.ok) { $('tStatus').textContent = (d && d.error) || 'no session'; return; }
+  $('sRank').textContent = d.rank || '-';
+  $('sScore').textContent = d.score >= 0 ? d.score : '-';
+  $('sStam').textContent = (d.stamina >= 0 ? d.stamina : '-') + (d.maxStamina >= 0 ? ' / ' + d.maxStamina : '');
+  $('sStr').textContent = d.strength >= 0 ? d.strength : '-';
+  $('sFight').textContent = d.fightPower >= 0 ? d.fightPower : '-';
+  showWeight(d.load, d.strength, d.value);
+  $('sDeaths').textContent = d.deaths >= 0 ? d.deaths : '-';
+  $('tStatus').textContent = 'stats updated';
+  pollTerminal();
+}
+
+async function stopAgent() {
+  // Take over: cancel whichever run is driving the session.
+  let d = null;
+  try { d = await getJSON('/api/agent'); } catch (e) {}
+  const jobs = (d && d.jobs) || [];
+  const running = jobs.filter(j => j && (j.status === 'running' || j.status === 'queued' || j.status === 'waiting_approval'));
+  if (!running.length) { $('tStatus').textContent = 'no run is playing'; return; }
+  $('tStatus').textContent = 'stopping ' + running[running.length - 1].id + '...';
+  for (const j of running) {
+    try {
+      await fetch('/api/agent/jobs/' + j.id + '/cancel', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+      });
+    } catch (e) {}
+  }
+  $('tStatus').textContent = 'stopped - the session is yours';
+}
+
+// ---- the four buttons that make this a game page ------------------------------
+async function currentSession() {
+  let list = null;
+  try { list = await getJSON('/api/modules/terminal/list'); } catch (e) {}
+  const sessions = ((list && list.sessions) || []).filter(x => x);
+  return sessions.slice().sort((a, b) => (b.at || 0) - (a.at || 0))[0] || null;
+}
+
+async function connectGame() {
+  let host = 'games.world.co.uk', port = 23;
+  try {
+    const s = await getJSON('/api/settings');
+    const v = (s && s.values) || {};
+    if (v['mud.host']) host = v['mud.host'];
+    if (v['mud.port']) port = Number(v['mud.port']);
+  } catch (e) {}
+  $('tStatus').textContent = 'connecting to ' + host + ':' + port + '...';
+  try {
+    const r = await fetch('/api/modules/terminal/open', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ host: host, port: port })
+    }).then(x => x.json());
+    $('tStatus').textContent = r && r.ok ? 'connected' : ('failed: ' + ((r && r.error) || 'unknown'));
+  } catch (e) { $('tStatus').textContent = 'failed: ' + e.message; }
+  pollTerminal();
+}
+
+async function loginGame() {
+  $('tStatus').textContent = 'logging in...';
+  try {
+    const r = await fetch('/api/modules/terminal/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+    }).then(x => x.json());
+    $('tStatus').textContent = r && r.ok
+      ? 'logged in (' + ((r.steps || []).length) + ' prompts answered)'
+      : ((r && r.error) || 'login failed');
+  } catch (e) { $('tStatus').textContent = 'login failed: ' + e.message; }
+  pollTerminal(); drawPlayer();
+}
+
+async function logoutGame() {
+  const s = await currentSession();
+  if (!s) { $('tStatus').textContent = 'not connected'; return; }
+  $('tStatus').textContent = 'disconnecting...';
+  try {
+    await fetch('/api/modules/terminal/close', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: s.id })
+    }).then(x => x.json());
+  } catch (e) {}
+  $('tStatus').textContent = 'disconnected';
+  pollTerminal(); drawPlayer();
+}
+
+let CRAWL_ID = '';   // the run this page started, so it can report progress
+let STATUS_HOLD = 0; // until this time, the status line belongs to a finished job
+let LOOTING = false; // a loot job is in flight; a second click must not start another
+async function crawl() {
+  // The same goal the batch runner uses, started from here against the live
+  // session: bank treasure, verify with SC.
+  let model = '';
+  try {
+    const a = await getJSON('/api/agent');
+    model = (a && a.lastModel) || '';
+  } catch (e) {}
+  if (!model) { $('tStatus').textContent = 'pick a model on the Agent tab first'; return; }
+  const objective = [
+    'You are playing the MUD Shades as the character Omon, through the terminal session that is already open.',
+    'Goal: bank treasure in MAd Kings Room so the score rises. Carrying treasure is worth nothing until it is dropped there.',
+    'term_read to see where you are, then mud_recall. Get treasure with GET T, or WH treasure for a location.',
+    'To travel, put the directions in ONE call: term_send with one direction per line ("n\nw\nnw"). term_walk(to) also works.',
+    'The drawbridge is raised: TURN WINCH in the room south of it. Then w Drawbridge, nw Castle Courtyard, e Clerks Room, e MAd Kings Room.',
+    'In MAd Kings Room type DROP T, then SC. Do not call term_open or mud_open.',
+    'If a command fails twice, do not send it a third time. Record what worked with mud_note.',
+    CHAT
+      ? 'If someone TELLs you, answer briefly with TELL <player> <message>. Never mention the account number, the password or that you are an AI - stay in character as Omon.'
+      : 'Do not chat: ignore tells and keep playing.'
+  ].join(' ');
+  const speed = ($('tSpeed') && $('tSpeed').value) || 'normal';
+  const budget = speed === 'brisk'
+    ? { steps: 8, secs: 180 }
+    : (speed === 'thorough' ? { steps: 25, secs: 900 } : { steps: 15, secs: 400 });
+  $('tStatus').textContent = 'starting a run with ' + model + ' (' + speed + ')...';
+  try {
+    const r = await fetch('/api/agent/jobs', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ objective: objective, model: model, engine: 'ollama', maxSteps: budget.steps, maxSeconds: budget.secs, autoApprove: true, project: 'mud:games.world.co.uk:23' })
+    }).then(x => x.json());
+    if (r && r.ok) {
+      CRAWL_ID = String(r.id);
+      $('tStatus').textContent = 'crawling: ' + CRAWL_ID;
+      pollCrawl();
+    } else {
+      $('tStatus').textContent = 'could not start: ' + ((r && r.error) || 'unknown');
+    }
+  } catch (e) { $('tStatus').textContent = 'could not start: ' + e.message; }
+}
+
+// "I hit crawl and nothing happened" - the run plays in the agent, not on this page,
+// so the status line has to say what it is doing.
+async function pollCrawl() {
+  if (!CRAWL_ID) return;
+  let d = null;
+  try { d = await getJSON('/api/agent/jobs/' + encodeURIComponent(CRAWL_ID)); } catch (e) {}
+  const job = d && d.job;
+  if (job) {
+    const step = job.step || 0;
+    const max = job.maxSteps || 0;
+    $('tStatus').textContent = 'crawling: step ' + step + (max ? '/' + max : '') + ' ' + job.status;
+    if (job.status && !['queued', 'running', 'waiting_approval'].includes(job.status)) {
+      $('tStatus').textContent = 'crawl finished: ' + job.status + (job.finishWhy ? ' (' + job.finishWhy + ')' : '');
+      CRAWL_ID = '';
+      pollTerminal(); drawPlayer(); refreshScore();   // one SC to report where the run ended
+      return;
+    }
+  }
+  setTimeout(pollCrawl, 3000);
+}
+
+// ---- chat (tells) -------------------------------------------------------------
+let CHAT = false;
+
+function paintChat() {
+  const b = $('tChat');
+  if (!b) return;
+  b.textContent = CHAT ? 'chat: on' : 'chat: off';
+  b.style.background = CHAT ? 'rgba(34,211,238,.16)' : '';
+  b.style.borderColor = CHAT ? 'rgba(34,211,238,.5)' : '';
+}
+
+async function loadChat() {
+  try {
+    const s = await getJSON('/api/settings');
+    CHAT = !!(s && s.values && s.values['mud.chat']);
+  } catch (e) { CHAT = false; }
+  paintChat();
+}
+
+async function toggleChat() {
+  CHAT = !CHAT;
+  paintChat();
+  try {
+    await fetch('/api/settings', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ values: { 'mud.chat': CHAT } })
+    }).then(x => x.json());
+    $('tStatus').textContent = CHAT ? 'chat on - runs may answer tells' : 'chat off';
+  } catch (e) {
+    $('tStatus').textContent = 'could not save the chat setting';
+  }
+}
+
+$('tChat').addEventListener('click', toggleChat);
+
+async function bankNow() {
+  // The deterministic loop, straight from the page: walk to the Mad King's room,
+  // DROP T, report the score. No model, so it works when the model is struggling.
+  $('tStatus').textContent = 'walking to the treasure room...';
+  let r = null;
+  try {
+    r = await fetch('/api/modules/terminal/bank', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+    }).then(x => x.json());
+  } catch (e) {}
+  if (!r || !r.ok) {
+    $('tStatus').textContent = (r && r.error) || 'bank failed';
+  } else {
+    $('tStatus').textContent = 'banked - score ' + r.score + ' (' + r.rank + ')';
+  }
+  if (r && r.log) {
+    const pre = document.createElement('pre');
+    pre.style.cssText = 'white-space:pre-wrap;font:11px/1.4 var(--mono);color:var(--dim);margin-top:6px';
+    pre.textContent = r.log;
+    $('roomOut').appendChild(pre);
+  }
+  pollTerminal(); drawPlayer(); if (r && r.ok) applyScore(r);
+}
+
+async function collectNow() {
+  // Gather and bank with no model: the tiara respawns by the drawbridge every
+  // reset, so the loop is always there to run.
+  $('tStatus').textContent = 'collecting...';
+  let r = null;
+  try {
+    r = await fetch('/api/modules/terminal/collect', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+    }).then(x => x.json());
+  } catch (e) {}
+  if (!r || !r.ok) { $('tStatus').textContent = (r && r.error) || 'collect failed'; }
+  else { $('tStatus').textContent = 'collected and banked - score ' + r.score + ' (' + r.rank + ')'; }
+  if (r && r.log) {
+    const pre = document.createElement('pre');
+    pre.style.cssText = 'white-space:pre-wrap;font:11px/1.4 var(--mono);color:var(--dim);margin-top:6px';
+    pre.textContent = r.log;
+    $('roomOut').appendChild(pre);
+  }
+  pollTerminal(); drawPlayer(); if (r && r.ok) applyScore(r);
+}
+
+async function questNow() {
+  // The route the game's own HELP Hints describes: Moats Bank, thrice south, then
+  // W SW NW N NE, the hollow tree, SE E, dig. No model - it is a fixed walk that
+  // the model could never finish inside a step budget.
+  $('tStatus').textContent = 'running the starting quest...';
+  let r = null;
+  try {
+    r = await fetch('/api/modules/terminal/quest', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+    }).then(x => x.json());
+  } catch (e) {}
+  if (!r || !r.ok) { $('tStatus').textContent = (r && r.error) || 'quest failed'; }
+  else { $('tStatus').textContent = 'quest run done - score ' + r.score + ' (' + r.rank + ')'; }
+  if (r && r.log) {
+    const pre = document.createElement('pre');
+    pre.style.cssText = 'white-space:pre-wrap;font:11px/1.4 var(--mono);color:var(--dim);margin-top:6px';
+    pre.textContent = r.log;
+    $('roomOut').appendChild(pre);
+  }
+  pollTerminal(); drawPlayer(); if (r && r.ok) applyScore(r);
+}
+
+async function lootNow() {
+  // Repeat until it stops producing: each pass casts WHERE, walks, takes, banks and
+  // saves. Stops when a pass finds nothing to pick up, or after three passes.
+  // The passes ask for no score (report:false) so the game sees ONE SC for the whole
+  // job rather than one per pass.
+  // One job at a time: two clicks would type two routines into the same socket and
+  // each would read the other's answers.
+  if (LOOTING) { $('tStatus').textContent = 'a loot is already running'; STATUS_HOLD = Date.now() + 4000; return; }
+  LOOTING = true;
+  try {
+    $('tStatus').textContent = 'looting...';
+    const logs = [];
+    const skip = [];              // rooms this job has already found empty
+    let last = null;
+    let banked = 0;
+    let failure = '';
+    for (let pass = 1; pass <= 3; pass++) {
+      let r = null;
+      try {
+        r = await fetch('/api/modules/terminal/loot', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ report: false, skip: skip })
+        }).then(x => x.json());
+      } catch (e) { break; }
+      if (!r || !r.ok) { failure = (r && r.error) || 'the server did not answer'; if (r && r.log) logs.push(r.log); break; }
+      last = r;
+      logs.push('--- pass ' + pass + ' (' + r.target + ', ' + r.casts + ' cast) ---\n' + r.log);
+      if (!r.items || r.items <= 0) {
+        // The spell's list is a snapshot: the room may have been cleared before we
+        // got there. Try the next-nearest on the next pass rather than the same one.
+        if (r.target) skip.push(r.target);
+        continue;
+      }
+      banked += r.items;
+      if (pass < 3) { $('tStatus').textContent = 'looting... pass ' + (pass + 1); }
+    }
+    if (logs.length) {
+      const pre = document.createElement('pre');
+      pre.style.cssText = 'white-space:pre-wrap;font:11px/1.4 var(--mono);color:var(--dim);margin-top:6px';
+      pre.textContent = logs.join('\n');
+      $('roomOut').appendChild(pre);
+    }
+    // One score at the end, and only because points were actually banked.
+    pollTerminal(); drawPlayer();
+    if (banked > 0) { await refreshScore(); }
+    if (failure) {
+      // A fight, a blocked route, a dead socket: say which, instead of claiming the
+      // loot finished.
+      $('tStatus').textContent = 'loot stopped: ' + failure;
+    } else if (last && last.ok) {
+      $('tStatus').textContent = 'looted ' + last.target +
+        (banked > 0 ? (' - score ' + $('sScore').textContent + ' (' + $('sRank').textContent + ')') : ' - nothing to bank');
+    } else if (last === null) {
+      $('tStatus').textContent = 'loot did not get an answer from the server';
+    }
+    STATUS_HOLD = Date.now() + 20000;   // let the result stay on screen
+  } finally {
+    LOOTING = false;
+  }
+}
+
+// Autonomous loop: the model chooses which errand to run, this runs it, repeat.
+// Every decision and its result goes into the log, so the run can be read back.
+let AUTOPILOT = false;
+
+async function autoNow() {
+  if (AUTOPILOT) { $('tStatus').textContent = 'already running'; STATUS_HOLD = Date.now() + 4000; return; }
+  AUTOPILOT = true;
+  $('tStatus').textContent = 'auto: asking the coach what to do...';
+  STATUS_HOLD = Date.now() + 600000;
+  const rounds = 6;
+  const avoid = [];   // errands that just failed; not re-offered this run
+  try {
+    for (let r = 1; r <= rounds; r++) {
+      let plan = null;
+      try {
+        plan = await fetch('/api/modules/terminal/plan', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ avoid: avoid })
+        }).then(x => x.json());
+      } catch (e) { addLootLog('auto: plan failed - ' + e.message); break; }
+      if (!plan || !plan.ok) { addLootLog('auto: ' + ((plan && plan.error) || 'no plan')); break; }
+      addLootLog('AUTO round ' + r + ': ' + plan.choice + '  (' + plan.why + ')');
+      if (plan.choice === 'stop') { $('tStatus').textContent = 'auto: the coach says stop'; break; }
+      $('tStatus').textContent = 'auto ' + r + '/' + rounds + ': ' + plan.choice;
+
+      let res = null;
+      const post = (url, body) => fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body || {})
+      }).then(x => x.json()).catch(e => ({ ok: false, error: e.message }));
+
+      if (plan.choice === 'heal') res = await post('/api/modules/terminal/heal');
+      else if (plan.choice === 'bank') res = await post('/api/modules/terminal/bank');
+      else if (plan.choice === 'arm') res = await post('/api/modules/terminal/arm');
+      else if (plan.choice === 'key') res = await post('/api/modules/terminal/key', { name: 'brass key' });
+      else if (plan.choice === 'loot') res = await post('/api/modules/terminal/loot', { report: false, skip: [] });
+
+      if (res && res.log) addLootLog(res.log);
+      if (!res || res.ok === false) {
+        addLootLog('AUTO: ' + ((res && res.error) || 'that errand failed') + ' - not trying it again this run');
+        if (plan.choice) avoid.push(plan.choice);
+      }
+      pollTerminal(); drawPlayer();
+      if (res && res.score >= 0) applyScore(res);
+    }
+  } finally {
+    AUTOPILOT = false;
+    if (!/^auto/.test($('tStatus').textContent)) STATUS_HOLD = Date.now() + 15000;
+  }
+  pollTerminal(); drawPlayer();
+}
+
+$('tAuto').addEventListener('click', autoNow);
+
+async function askNow() {
+  // The script is the pilot; this asks the local coach to look at what just
+  // happened and say what it would try. Its answer is logged, not obeyed.
+  $('tStatus').textContent = 'asking the coach...';
+  const tail = ($('tOut').textContent || '').slice(-2000);
+  let r = null;
+  try {
+    r = await fetch('/api/modules/terminal/advise', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ log: tail, room: '' })
+    }).then(x => x.json());
+  } catch (e) {}
+  if (r && r.ok) {
+    $('tStatus').textContent = 'coach (' + (r.model || '?') + '): ' + (r.advice || 'nothing').split('\n')[0];
+    if (r.advice) addLootLog('ADVICE (' + (r.model || '?') + '):\n' + r.advice);
+  } else {
+    $('tStatus').textContent = (r && r.error) || 'coach unavailable';
+  }
+  STATUS_HOLD = Date.now() + 20000;
+}
+
+$('tAsk').addEventListener('click', askNow);
+
+async function keyNow() {
+  $('tStatus').textContent = 'looking for the brass key...';
+  let r = null;
+  try {
+    r = await fetch('/api/modules/terminal/key', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"name":"brass key"}'
+    }).then(x => x.json());
+  } catch (e) {}
+  $('tStatus').textContent = (r && r.ok) ? ('got the ' + r.key + ' - it opens the city gates') : ((r && r.error) || 'key failed');
+  if (r && r.log) addLootLog(r.log);
+  STATUS_HOLD = Date.now() + 15000;
+  pollTerminal(); drawPlayer();
+}
+
+$('tKey').addEventListener('click', keyNow);
+
+async function healNow() {
+  $('tStatus').textContent = 'looking for the girl...';
+  let r = null;
+  try {
+    r = await fetch('/api/modules/terminal/heal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(x => x.json());
+  } catch (e) {}
+  $('tStatus').textContent = (r && r.ok)
+    ? ('stamina ' + (r.stamina >= 0 ? r.stamina : '?') + (r.log ? '' : ' - she was not about'))
+    : ((r && r.error) || 'heal failed');
+  if (r && r.log) addLootLog(r.log);
+  STATUS_HOLD = Date.now() + 15000;
+  pollTerminal(); drawPlayer();
+}
+
+async function armNow() {
+  $('tStatus').textContent = 'looking for a weapon...';
+  let r = null;
+  try {
+    r = await fetch('/api/modules/terminal/arm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).then(x => x.json());
+  } catch (e) {}
+  $('tStatus').textContent = (r && r.ok) ? ('weapon: ' + (r.weapon || '?')) : ((r && r.error) || 'arm failed');
+  if (r && r.log) addLootLog(r.log);
+  STATUS_HOLD = Date.now() + 15000;
+  pollTerminal(); drawPlayer();
+}
+
+// The log block under the room panel: one place so every action reports the same way.
+function addLootLog(text) {
+  const pre = document.createElement('pre');
+  pre.style.cssText = 'white-space:pre-wrap;font:11px/1.4 var(--mono);color:var(--dim);margin-top:6px';
+  pre.textContent = text;
+  $('roomOut').appendChild(pre);
+}
+
+$('tHeal').addEventListener('click', healNow);
+$('tArm').addEventListener('click', armNow);
+
+$('tLoot').addEventListener('click', lootNow);
+
+$('tQuest').addEventListener('click', questNow);
+
+$('tCollect').addEventListener('click', collectNow);
+
+$('tBank').addEventListener('click', bankNow);
+
+$('tConnect').addEventListener('click', connectGame);
+$('tLogin').addEventListener('click', loginGame);
+$('tLogout').addEventListener('click', logoutGame);
+$('tCrawl').addEventListener('click', crawl);
+
+$('tToggle').addEventListener('click', () => {
+  const p = $('termPanel');
+  p.classList.toggle('collapsed');
+  $('tToggle').textContent = p.classList.contains('collapsed') ? 'show' : 'hide';
+});
+// ---- inventory ---------------------------------------------------------------
+async function refreshInventory() {
+  $('invInfo').textContent = 'asking the game...';
+  let d = null;
+  try { d = await getJSON('/api/modules/terminal/inventory'); } catch (e) {}
+  if (!d || !d.ok) { $('invInfo').textContent = (d && d.error) || 'no session'; return; }
+  const groups = [['keys', d.keys], ['treasure', d.treasure], ['weapons', d.weapons], ['items', d.items]];
+  let html = '';
+  for (const g of groups) {
+    const list = g[1] || [];
+    if (!list.length) continue;
+    html += '<div style="margin-top:4px;color:var(--dim2);font-size:10px;letter-spacing:.1em;text-transform:uppercase">' +
+      g[0] + ' (' + list.length + ')</div>';
+    for (const it of list) {
+      html += '<div>' + esc(it.text) +
+        (it.value >= 0 ? ' <span class="muted">' + it.value + '</span>' : '') + '</div>';
+    }
+  }
+  $('invBox').innerHTML = html || '<span class="muted">nothing carried</span>';
+  $('invInfo').textContent = d.count + ' item(s)';
+}
+
+$('invRefresh').addEventListener('click', refreshInventory);
+
+$('tSend').addEventListener('click', sendCommand);
+$('qLook').addEventListener('click', () => sendText('LOOK'));
+$('qEx').addEventListener('click', () => sendText('EX'));
+$('qSc').addEventListener('click', refreshScore);   // one SC, not sendText + refresh
+$('tQuick').addEventListener('change', () => {
+  const sel = $('tQuick');
+  const v = sel.value;
+  if (!v) return;
+  sel.value = '';
+  if (v.indexOf('<') >= 0) { $('tCmd').value = v.replace(/<[^>]*>/g, '').trim(); $('tCmd').focus(); return; }
+  sendText(v);
+});
+$('tCmd').addEventListener('keydown', ev => { if (ev.key === 'Enter') sendCommand(); });
+$('tRefresh').addEventListener('click', refreshScore);
+$('tStop').addEventListener('click', stopAgent);
+
+// Fill the stats strip from a response we already have, instead of asking the game
+// for SC again - one SC per banking, one at the start of a run, none per pickup.
+function applyScore(d) {
+  if (!d) return;
+  if (d.rank) $('sRank').textContent = d.rank;
+  if (d.score >= 0) $('sScore').textContent = d.score;
+  if (d.stamina >= 0) $('sStam').textContent = d.stamina + (d.maxStamina >= 0 ? ' / ' + d.maxStamina : '');
+  if (d.strength >= 0) $('sStr').textContent = d.strength;
+  if (d.fightPower >= 0) $('sFight').textContent = d.fightPower;
+  showWeight(d.load, d.strength, d.value);
+  if (d.deaths !== undefined && d.deaths >= 0) $('sDeaths').textContent = d.deaths;
+}
+
+$('go').addEventListener('click', search);
+$('q').addEventListener('keydown', ev => { if (ev.key === 'Enter') search(); });
+$('route').addEventListener('click', findRoute);
+$('to').addEventListener('keydown', ev => { if (ev.key === 'Enter') findRoute(); });
+$('fit').addEventListener('click', () => { if (DATA) fit(); });
+$('findMe').addEventListener('click', centreOnMe);
+$('legendBtn').addEventListener('click', () => $('legend').classList.toggle('show'));
+
+// ---- room art ---------------------------------------------------------------
+// A picture for the room you are in. If data\shades-art\<slug>.png (or .jpg) exists,
+// that file is shown; otherwise the page draws the scene itself from the room's
+// name, region, notes and any description the model wrote. One style throughout -
+// ink outlines, flat washes, paper - so the map keeps one look whether a picture
+// came out of the folder or out of this function.
+const ART = { paper: '#f2e9db', ink: '#22303a', teal: '#3f7f7f', deep: '#1b3d43', amber: '#d2913f', rose: '#b4554c', mist: '#dbe3da', night: '#152e38' };
+let ART_SLUGS = new Set();   // rooms that have a generated picture on disk
+let ART_TEXT = '';           // the last model description for ART_SEEN
+let ART_SEEN = '';           // room that description belongs to
+let ART_DRAWN = '';          // key of what the card is currently showing
+let VISITED_LIST = [];       // real room names, for the draw batch
+
+function artSlug(name) {
+  return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+/, '').slice(0, 60).replace(/-+$/, '');
+}
+
+function artHash(s) {
+  let h = 2166136261;
+  s = String(s || '').toLowerCase();
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+
+function artRng(seed) {
+  let x = seed || 1;
+  return () => {
+    x = Math.imul(x ^ (x >>> 15), 2246822507) >>> 0;
+    x = (x ^ (x >>> 13)) >>> 0;
+    return x / 4294967296;
+  };
+}
+
+function artScene(room, desc) {
+  const W = 320, H = 200;
+  const name = (room && room.name) || '';
+  const blob = (((room && (room.name + ' ' + room.area + ' ' + room.extra)) || '') + ' ' + String(desc || '')).toLowerCase();
+  const rnd = artRng(artHash(name + blob));
+  const under = /cave|cavern|tunnel|crypt|underground|cellar|mine|pit|grotto/.test(blob);
+  const dark = under || /dark|night|gloom|shadow/.test(blob);
+  const castle = /castle|keep|tower|battlement|parapet|ward\b|bailey|courtyard|gatehouse|crenel/.test(blob);
+  const town = /street|market|shop|city|town|lane|avenue|road|square|alley|drive|close\b|terrace|emporium|rooftop/.test(blob);
+  const trees = /forest|wood\b|tree|branch|thicket|grove|orchard|bush|hedge|garden|leaf|canopy/.test(blob);
+  const water = /moat|river|lake|pond|pool|stream|sea\b|bank\b|swamp|marsh|ford|water|canal|rapids/.test(blob);
+  const shrine = /chapel|church|altar|shrine|temple|cathedral|nave/.test(blob);
+  const bridge = /bridge/.test(blob);
+  const indoor = /room\b|hall\b|chamber|kitchen|bedroom|closet|wardrobe|corridor|stair|lobby|office|cell\b|study|larder|pantry/.test(blob);
+
+  const bg = under ? ART.night : (dark ? ART.night : ART.mist);
+  const ink = ART.ink;
+  const s = [];
+  s.push('<rect width="' + W + '" height="' + H + '" fill="' + ART.paper + '"/>');
+  s.push('<rect x="6" y="6" width="' + (W - 12) + '" height="' + (H - 12) + '" fill="' + bg + '" stroke="' + ink + '" stroke-width="2.5" rx="6"/>');
+
+  // sky: a band of lighter wash, with a moon and stars when it is dark
+  if (!under) {
+    s.push('<rect x="7" y="7" width="' + (W - 14) + '" height="' + (dark ? 96 : 86) + '" fill="' + (dark ? '#1d3b46' : '#e9efe6') + '"/>');
+    if (dark) {
+      s.push('<circle cx="' + (52 + Math.floor(rnd() * 30)) + '" cy="42" r="13" fill="#f4ecd9" stroke="' + ink + '" stroke-width="2"/>');
+      for (let i = 0; i < 9; i++) s.push('<circle cx="' + Math.floor(10 + rnd() * 300) + '" cy="' + Math.floor(12 + rnd() * 60) + '" r="1.4" fill="#f4ecd9"/>');
+    }
+  }
+
+  // distant hills, always: the horizon is what makes a place look like a place
+  s.push('<path d="M7 120 L' + (60 + rnd() * 30) + ' ' + (86 + rnd() * 14) + ' L' + (150 + rnd() * 40) + ' ' + (100 + rnd() * 12) + ' L' + (240 + rnd() * 40) + ' ' + (88 + rnd() * 16) + ' L313 120 Z" fill="' + ART.teal + '" stroke="' + ink + '" stroke-width="2"/>');
+  s.push('<rect x="7" y="118" width="306" height="75" fill="' + (under ? '#20333a' : '#cfd9cd') + '"/>');
+
+  if (under) {
+    // a cave mouth: dark arch, a few teeth of rock, one shaft of light
+    s.push('<path d="M40 190 Q40 96 160 92 Q280 96 280 190 Z" fill="#0d1a20" stroke="' + ink + '" stroke-width="3"/>');
+    for (let i = 0; i < 7; i++) {
+      const x = 48 + i * 36 + rnd() * 8, len = 12 + rnd() * 20;
+      s.push('<path d="M' + x + ' 100 l7 ' + len + ' l7 -' + len + ' z" fill="#16272e" stroke="' + ink + '" stroke-width="1.6"/>');
+    }
+    s.push('<path d="M150 190 L166 118 L178 190 Z" fill="rgba(240,232,214,.24)"/>');
+  }
+
+  if (castle) {
+    const bx = 150 + Math.floor(rnd() * 40);
+    s.push('<rect x="' + (bx - 52) + '" y="96" width="104" height="66" fill="#b9c2bd" stroke="' + ink + '" stroke-width="2.5"/>');
+    for (let i = 0; i < 5; i++) s.push('<rect x="' + (bx - 52 + i * 22) + '" y="88" width="12" height="10" fill="#b9c2bd" stroke="' + ink + '" stroke-width="2"/>');
+    s.push('<rect x="' + (bx - 74) + '" y="74" width="30" height="88" fill="#aab4b0" stroke="' + ink + '" stroke-width="2.5"/>');
+    s.push('<path d="M' + (bx - 78) + ' 74 l19 -20 l19 20 z" fill="' + ART.rose + '" stroke="' + ink + '" stroke-width="2.5"/>');
+    s.push('<rect x="' + (bx + 44) + '" y="82" width="26" height="80" fill="#aab4b0" stroke="' + ink + '" stroke-width="2.5"/>');
+    s.push('<path d="M' + (bx + 40) + ' 82 l17 -18 l17 18 z" fill="' + ART.rose + '" stroke="' + ink + '" stroke-width="2.5"/>');
+    s.push('<path d="M' + (bx - 10) + ' 162 v-26 a10 10 0 0 1 20 0 v26 z" fill="#2b3d42" stroke="' + ink + '" stroke-width="2"/>');
+  } else if (town) {
+    for (let i = 0; i < 5; i++) {
+      const bw = 34 + rnd() * 26, bh = 44 + rnd() * 46, x = 40 + i * 50 + rnd() * 8, y = 160 - bh;
+      s.push('<rect x="' + x + '" y="' + y + '" width="' + bw + '" height="' + bh + '" fill="' + (i % 2 ? '#c8cfc6' : '#b7c1bd') + '" stroke="' + ink + '" stroke-width="2.4"/>');
+      s.push('<path d="M' + (x - 6) + ' ' + y + ' l' + (bw / 2 + 6) + ' -18 l' + (bw / 2 + 6) + ' 18 z" fill="' + ART.rose + '" stroke="' + ink + '" stroke-width="2.2"/>');
+      s.push('<rect x="' + (x + 8) + '" y="' + (y + 14) + '" width="9" height="11" fill="' + (dark ? '#f0cf87' : '#5d6f6b') + '" stroke="' + ink + '" stroke-width="1.4"/>');
+    }
+  } else if (trees) {
+    for (let i = 0; i < 6; i++) {
+      const x = 30 + i * 46 + rnd() * 18, y = 150 + rnd() * 14, h = 40 + rnd() * 34;
+      s.push('<rect x="' + (x - 3) + '" y="' + (y - 12) + '" width="6" height="16" fill="#6b5138" stroke="' + ink + '" stroke-width="1.6"/>');
+      s.push('<path d="M' + x + ' ' + (y - h) + ' l18 ' + h + ' l-36 0 z" fill="' + ART.teal + '" stroke="' + ink + '" stroke-width="2.2"/>');
+    }
+  }
+
+  if (water) {
+    s.push('<path d="M7 150 Q60 142 120 150 T240 150 T313 148 L313 193 L7 193 Z" fill="' + (dark ? '#173a44' : '#9fc4c1') + '" stroke="' + ink + '" stroke-width="2"/>');
+    for (let i = 0; i < 4; i++) {
+      const y = 160 + i * 9;
+      s.push('<path d="M' + (20 + i * 12) + ' ' + y + ' q18 -5 36 0 q18 5 36 0" fill="none" stroke="' + (dark ? '#2f6270' : '#7fb0ad') + '" stroke-width="2"/>');
+    }
+  }
+
+  if (bridge) {
+    s.push('<path d="M40 176 Q160 118 280 176" fill="none" stroke="' + ink + '" stroke-width="4"/>');
+    s.push('<path d="M40 176 Q160 126 280 176" fill="none" stroke="#8a6a4a" stroke-width="9"/>');
+    for (let i = 0; i < 8; i++) {
+      const t = i / 7, x = 40 + t * 240, y = 176 - Math.sin(t * Math.PI) * 44;
+      s.push('<line x1="' + x + '" y1="' + y + '" x2="' + x + '" y2="' + (y + 16) + '" stroke="' + ink + '" stroke-width="2"/>');
+    }
+  }
+
+  if (shrine) {
+    s.push('<path d="M96 190 L96 120 Q160 84 224 120 L224 190 Z" fill="#d8d2c4" stroke="' + ink + '" stroke-width="2.6"/>');
+    s.push('<path d="M112 190 L112 126 Q160 98 208 126 L208 190 Z" fill="' + (dark ? '#22343b' : '#efe9db') + '" stroke="' + ink + '" stroke-width="2"/>');
+    s.push('<rect x="140" y="150" width="40" height="18" fill="#c9c2b2" stroke="' + ink + '" stroke-width="2"/>');
+    s.push('<circle cx="160" cy="132" r="5" fill="' + ART.amber + '" stroke="' + ink + '" stroke-width="1.6"/>');
+  }
+
+  if (indoor && !under) {
+    s.push('<rect x="7" y="7" width="306" height="186" fill="' + (dark ? '#222f36' : '#e3ddd0') + '"/>');
+    s.push('<path d="M7 7 L313 193 M313 7 L7 193" stroke="rgba(34,48,58,.10)" stroke-width="2"/>');
+    s.push('<rect x="120" y="46" width="80" height="58" fill="' + (dark ? '#2f5561' : '#bcd4d2') + '" stroke="' + ink + '" stroke-width="2.6"/>');
+    s.push('<path d="M160 46 v58 M120 75 h80" stroke="' + ink + '" stroke-width="2"/>');
+    s.push('<rect x="7" y="150" width="306" height="43" fill="#b9a888" stroke="' + ink + '" stroke-width="2"/>');
+    s.push('<circle cx="268" cy="120" r="9" fill="' + ART.amber + '" stroke="' + ink + '" stroke-width="2"/>');
+  }
+
+  // foreground: a few tufts or stones, so the bottom is not a straight line
+  for (let i = 0; i < 7; i++) {
+    const x = 14 + i * 44 + rnd() * 10, y = 186 + rnd() * 6;
+    s.push('<path d="M' + x + ' ' + y + ' q4 -9 8 0" fill="none" stroke="' + ink + '" stroke-width="1.6"/>');
+  }
+
+  // the sketch itself: a paper grain and a wobble on every stroke
+  const body = s.join('');
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" role="img">' +
+    '<defs>' +
+    '<filter id="wob" x="-6%" y="-6%" width="112%" height="112%">' +
+    '<feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="' + (artHash(name) % 97) + '" result="n"/>' +
+    '<feDisplacementMap in="SourceGraphic" in2="n" scale="2.2" xChannelSelector="R" yChannelSelector="G"/>' +
+    '</filter>' +
+    '<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2" seed="7"/>' +
+    '<feColorMatrix type="saturate" values="0"/>' +
+    '<feComponentTransfer><feFuncA type="linear" slope="0.10"/></feComponentTransfer>' +
+    '<feComposite operator="over" in2="SourceGraphic"/></filter>' +
+    '</defs>' +
+    '<g filter="url(#wob)">' + body + '</g>' +
+    '<rect width="' + W + '" height="' + H + '" filter="url(#grain)" opacity="0.5" fill="transparent"/>' +
+    '</svg>';
+}
+
+function artFigure(room, desc) {
+  const slug = artSlug(room.name);
+  if (ART_SLUGS.has(slug)) {
+    return '<img src="/api/modules/atlas/art?room=' + encodeURIComponent(room.name) + '" alt="' + esc(room.name) + '">';
+  }
+  return artScene(room, desc);
+}
+
+function artRoom() { return HERE ? BYID.get(HERE) : null; }
+
+function paintArt(force) {
+  const room = artRoom();
+  const card = $('artCard');
+  if (!room) {
+    card.classList.remove('show');
+    $('mapWrap').classList.remove('art');
+    ART_DRAWN = '';
+    return;
+  }
+  const desc = (ART_SEEN === room.name) ? ART_TEXT : '';
+  const key = room.id + '|' + desc;
+  if (!force && key === ART_DRAWN) return;
+  ART_DRAWN = key;
+  card.innerHTML = artFigure(room, desc) +
+    '<div class="cap"><b>' + esc(room.name) + '</b><span>' + (ART_SLUGS.has(artSlug(room.name)) ? 'picture' : 'sketch') + '</span></div>';
+  card.classList.add('show');
+  $('mapWrap').classList.add('art');
+  $('artPopName').textContent = room.name;
+  $('artPopText').textContent = desc || '';
+  $('artBig').innerHTML = artFigure(room, desc);
+}
+
+async function loadArtIndex() {
+  try {
+    const d = await getJSON('/api/modules/atlas/art');
+    if (d && d.ok) ART_SLUGS = new Set(d.rooms || []);
+  } catch (e) { }
+}
+
+function openArt() {
+  if (!artRoom()) return;
+  paintArt();
+  $('artPop').classList.add('show');
+}
+
+function closeArt() { $('artPop').classList.remove('show'); }
+
+function updateScopeBtn() {  $('scopeBtn').textContent = SCOPE === 'discovered'
+    ? 'map: discovered (' + VISITED.size + ')'
+    : 'map: all';
+}
+
+async function loadVisited() {
+  // What "discovered" means: rooms the terminal has positively identified while
+  // walking, recorded in data\shades-visited.json. An empty answer is honest - a
+  // fresh character has been nowhere.
+  try {
+    const d = await getJSON('/api/modules/terminal/visited');
+    if (d && d.ok) {
+      VISITED_LIST = (d.rooms || []).slice();
+      VISITED = new Set(VISITED_LIST.map(normName));
+      updateScopeBtn();
+    }
+  } catch (e) { }
+}
+
+async function loadDanger() {
+  try {
+    const d = await getJSON('/api/modules/terminal/danger');
+    if (d && d.ok) {
+      const next = new Set((d.rooms || []).map(r => normName(r.room)));
+      const changed = next.size !== DANGER.size;
+      DANGER = next;
+      if (changed) drawMap();
+    }
+  } catch (e) { }
+}
+
+function drawSpark(points) {
+  const svg = $('spark');
+  svg.innerHTML = '';
+  const pts = (points || []).map(p => Number(p.score)).filter(n => isFinite(n) && n >= 0);
+  if (!pts.length) return;
+  if (pts.length === 1) {
+    const dot = document.createElementNS(NS, 'circle');
+    dot.setAttribute('cx', '116'); dot.setAttribute('cy', '12'); dot.setAttribute('r', '3');
+    dot.setAttribute('fill', '#34d399');
+    svg.appendChild(dot);
+    const one = document.createElementNS(NS, 'title');
+    one.textContent = 'score ' + pts[0] + ' (one reading so far)';
+    svg.appendChild(one);
+    return;
+  }
+  const min = Math.min(...pts), max = Math.max(...pts);
+  const W = 120, H = 24, pad = 2;
+  const span = Math.max(1, max - min);
+  const d = pts.map((v, i) => {
+    const x = pad + i * (W - pad * 2) / (pts.length - 1);
+    const y = H - pad - (v - min) * (H - pad * 2) / span;
+    return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+  }).join(' ');
+  const p = document.createElementNS(NS, 'path');
+  p.setAttribute('d', d);
+  p.setAttribute('fill', 'none');
+  p.setAttribute('stroke', '#34d399');
+  p.setAttribute('stroke-width', '2');
+  svg.appendChild(p);
+  const t = document.createElementNS(NS, 'title');
+  t.textContent = 'score ' + min + ' to ' + max + ' over ' + pts.length + ' readings';
+  svg.appendChild(t);
+}
+
+async function loadHistory() {
+  try {
+    const d = await getJSON('/api/modules/terminal/history?limit=60');
+    drawSpark((d && d.points) || []);
+  } catch (e) { }
+}
+
+function applyPlayer() {
+  document.body.classList.toggle('player', PLAYER);
+  $('playerBtn').textContent = PLAYER ? 'crawler mode' : 'player mode';
+}
+
+(async function init() {
+  try {
+    DATA = await getJSON('/api/modules/atlas/map');
+  } catch (e) {
+    setStatus('could not load the atlas', 'bad');
+    return;
+  }
+  if (!DATA || !DATA.ok) {
+    setStatus((DATA && DATA.error) || 'no atlas data - run import-atlas.ps1', 'bad');
+    return;
+  }
+  BYID = new Map(DATA.rooms.map(r => [r.id, r]));
+  // Both switches survive a reload: a player who chose the player view and the
+  // discovered map should not be handed the crawler view on every refresh.
+  try { PLAYER = localStorage.getItem('shades.player') === '1'; } catch (e) { }
+  try { SCOPE = localStorage.getItem('shades.scope') === 'discovered' ? 'discovered' : 'all'; } catch (e) { }
+  await loadVisited();
+  await loadArtIndex();
+  await loadDanger();
+  await loadHistory();
+  applyPlayer();
+  $('playerBtn').onclick = () => {
+    PLAYER = !PLAYER;
+    applyPlayer();
+    try { localStorage.setItem('shades.player', PLAYER ? '1' : ''); } catch (e) { }
+  };
+  $('scopeBtn').onclick = async () => {
+    SCOPE = SCOPE === 'all' ? 'discovered' : 'all';
+    try { localStorage.setItem('shades.scope', SCOPE); } catch (e) { }
+    if (SCOPE === 'discovered') await loadVisited();
+    updateScopeBtn();
+    drawMap();
+    fit();
+    redrawPlayer();
+    paintArt(true);
+  };
+  $('artCard').onclick = openArt;
+  $('artPopClose').onclick = closeArt;
+  $('artDraw').onclick = async () => {    // The picture service does the drawing; this button is the whole interface to it.
+    const room = artRoom();
+    if (!room) { setStatus('the terminal has not said where you are yet', 'bad'); return; }
+    const btn = $('artDraw');
+    btn.disabled = true; btn.textContent = 'drawing...';
+    setStatus('drawing ' + room.name + ' - about twenty seconds...');
+    try {
+      const r = await fetch('/api/modules/atlas/art/draw?room=' + encodeURIComponent(room.name), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: (ART_SEEN === room.name ? ART_TEXT : '') })
+      });
+      const d = await r.json();
+      if (!d || !d.ok) {
+        setStatus((d && d.error) || 'the drawing failed', 'bad');
+      } else {
+        await loadArtIndex();
+        paintArt(true);
+        setStatus('drew ' + room.name + ' with ' + (d.checkpoint || 'ComfyUI'));
+      }
+    } catch (e) {
+      setStatus('could not reach the atlas', 'bad');
+    }
+    btn.disabled = false; btn.textContent = 'draw';
+  };
+  $('artDrawNear').onclick = async () => {
+    // A night's batch: the rooms we have actually stood in, twelve at a time. The
+    // picture service draws one after another, so this is a long call by design.
+    const rooms = VISITED_LIST.slice(0, 12);
+    if (!rooms.length) { setStatus('nothing discovered yet - walk somewhere first', 'bad'); return; }
+    const btn = $('artDrawNear');
+    btn.disabled = true; btn.textContent = 'drawing ' + rooms.length + '...';
+    setStatus('drawing ' + rooms.length + ' rooms, one at a time...');
+    try {
+      const r = await fetch('/api/modules/atlas/art/draw/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rooms })
+      });
+      const d = await r.json();
+      if (!d || !d.ok) setStatus((d && d.error) || 'the batch failed', 'bad');
+      else {
+        await loadArtIndex();
+        paintArt(true);
+        setStatus('drew ' + d.drawn + ' of ' + (d.drawn + d.failed) + ' rooms');
+      }
+    } catch (e) { setStatus('could not reach the atlas', 'bad'); }
+    btn.disabled = false; btn.textContent = 'draw discovered';
+  };
+  $('tCycle').onclick = async () => {
+    // One safe pass: reset if it is close, the three rooms, bank, save, leave.
+    const btn = $('tCycle');
+    btn.disabled = true;
+    setStatus('cycle: collecting and banking...');
+    try {
+      const r = await fetch('/api/modules/terminal/cycle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const d = await r.json();
+      if (d && d.ok) setStatus('cycle done: score ' + d.score + (d.rank ? ' (' + d.rank + ')' : ''), 'good');
+      else setStatus((d && d.error) || 'cycle failed', 'bad');
+      await drawPlayer();
+      await loadHistory();
+      await loadVisited();
+      await loadDanger();
+    } catch (e) { setStatus('cycle failed', 'bad'); }
+    btn.disabled = false;
+  };
+  $('artPop').addEventListener('click', (e) => { if (e.target && e.target.id === 'artPop') closeArt(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeArt(); });
+  $('tArt').onclick = async () => {
+    // "What does this place look like": the local model writes one sentence, and the
+    // sentence is then drawn - keywords in it decide water, trees, towers, weather.
+    const room = artRoom();
+    if (!room) { setStatus('the terminal has not said where you are yet', 'bad'); return; }
+    setStatus('describing ' + room.name + '...');
+    try {
+      const r = await fetch('/api/modules/atlas/art/prompt?room=' + encodeURIComponent(room.name), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}'
+      });
+      const d = await r.json();
+      if (!d || !d.ok) { setStatus((d && d.error) || 'the model did not answer', 'bad'); return; }
+      ART_TEXT = d.text; ART_SEEN = room.name;
+      paintArt(true);
+      setStatus('drawn from ' + (d.model || 'the local model'));
+    } catch (e) {
+      setStatus('could not reach the atlas', 'bad');
+    }
+  };
+  drawMap();
+  fit();
+  await stats();
+  setStatus(DATA.rooms.length + ' rooms loaded', 'good');
+  // Live position: the terminal knows the room, the atlas knows where that is.
+  drawPlayer();
+  setInterval(drawPlayer, 4000);
+  setInterval(loadHistory, 60000);
+  pollTerminal();
+  setInterval(pollTerminal, 2500);
+  // Discovered list grows while playing; redraw it when the scope depends on it.
+  setInterval(async () => {
+    if (SCOPE !== 'discovered') return;
+    const before = VISITED.size;
+    await loadVisited();
+    if (VISITED.size !== before) { drawMap(); redrawPlayer(); }
+  }, 20000);
+  loadChat();
+})();
+</script>
+</body>
+</html>

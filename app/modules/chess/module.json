@@ -1,0 +1,18 @@
+{
+  "name": "chess",
+  "label": "Chess",
+  "description": "Two seats, the standard game, and a board you click. The pack generates every legal move, so a bot chooses from a list rather than inventing a move - which is what makes chess a fair game against a model. Castling, en passant, promotion (to a queen), check, checkmate, stalemate and the fifty-move rule are enforced; threefold repetition and insufficient material are not. No hidden information.",
+  "version": "1.0",
+  "enabledByDefault": true,
+  "pane": true,
+  "tabGroup": "apps",
+  "routes": false,
+  "category": "Play",
+  "game": {
+    "name": "chess",
+    "minPlayers": 2,
+    "maxPlayers": 2,
+    "teams": false,
+    "turnSteps": 1
+  }
+}

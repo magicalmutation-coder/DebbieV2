@@ -1,0 +1,56 @@
+{
+  "name": "subscriptions",
+  "label": "Subscriptions",
+  "description": "What gets sent to you, and how. A subscription is a prompt plus a channel - WhatsApp, email, both, or the header ticker - and it becomes a routine, so quiet hours and the timer already apply. Every message goes to the primary user from the profile and nowhere else. Managed in Settings > Subscriptions; each app can offer a ready-made one.",
+  "version": "1.0",
+  "enabledByDefault": true,
+  "pane": false,
+  "settings": true,
+  "settingsSection": "Subscriptions",
+  "settingsLabel": "Subscriptions",
+  "category": "Settings",
+  "toolsFunction": "Get-SubscriptionTools",
+  "routes": true,
+  "syncFunction": "Sync-SubscriptionRoutines",
+  "guidance": "Sending something to the operator: notify_user. What is already being sent: subscribe_list. Setting one up: subscribe_add.",
+  "help": {
+    "steps": [
+      [
+        "Subscribe to something",
+        "Settings > Subscriptions. The catalogue at the top has ready-made ones - the morning brief, the weather, what is worth reading - and pressing subscribe creates the routine behind it. A custom one needs a prompt (what to produce) and a channel."
+      ],
+      [
+        "Where it goes",
+        "Always the primary user: the email address and WhatsApp number in Settings > Me and security. A subscription cannot be pointed at anybody else, which is what stops a digest becoming a broadcast. Test sends a real message so a broken channel is found now, not at 7am."
+      ],
+      [
+        "How often",
+        "every_n minutes, 1 to 10080 (1440 is daily). It is a routine, so Settings > Quiet hours still holds messages back overnight and the run list shows each send."
+      ],
+      [
+        "Send it to the header instead",
+        "Channel ticker posts one short line in the header strip and sends nothing: no WhatsApp message, no email. It is the right channel for \"tell me when\" - a weather line, a new-article line - and Settings > App output can mute it like any other app's line."
+      ],
+      [
+        "From the agent",
+        "notify_user sends to you directly (whatsapp, email or both) - a routine or a chat can use it. subscribe_list, subscribe_add and subscribe_remove manage the list; adding and removing ask first."
+      ]
+    ],
+    "fixes": [
+      [
+        "the test says whatsapp failed",
+        "The WhatsApp bridge is not linked or not running: check the WhatsApp page shows connected, and Settings > WhatsApp for the port. Email goes through the agent's own mailbox first, then your signed-in account - if neither is signed in it says so."
+      ],
+      [
+        "a subscription never arrives",
+        "Read the run list with the automation filter on: each send is a run named sub- followed by its id. A run that failed says why. Quiet hours hold it back, and every_n is counted from the last run, not from midnight."
+      ],
+      [
+        "I want it to stop",
+        "Untick it (the routine is disabled, the entry stays so you can turn it back on) or remove it (the routine goes with it). Disabling this app in Settings > Features disables every subscription routine too."
+      ]
+    ],
+    "shortcuts": [],
+    "slash": []
+  }
+}

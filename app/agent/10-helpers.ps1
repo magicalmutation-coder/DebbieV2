@@ -1,0 +1,277 @@
+# agent\10-helpers.ps1
+#
+# Small stateless helpers shared by everything below.
+#
+# Dot-sourced into agent-core.psm1 - same scope, same $script: variables.
+# Do not Import-Module this file; it has no exports of its own.
+
+# --------------------------------------------------------------------------
+# small helpers
+# --------------------------------------------------------------------------
+
+function Get-AgentDisplayName {
+    # The operator can name the main agent (Settings > Identity > Agent name).
+    # Everywhere a prompt used to say "the foreman" it should say that name, so
+    # the bots talk about "Tamara" the way the operator does.
+    param($A)
+    $n = ''
+    try { $n = [string](Get-ConfigValue $A.Settings 'agent.name') } catch { }
+    if (-not $n.Trim()) { $n = 'poweragent' }
+    return $n.Trim()
+}
+
+function Get-TaskModel {
+    # Which model should do this kind of work? Settings > Models by task maps a task
+    # ('chat', 'tools', 'vision', 'image') to a model name; blank means "whatever the
+    # run already chose", so an unset section changes nothing.
+    #
+    # Returns { model, engine, host, kind, source, note }. `source` says why the model
+    # was chosen ('setting' or 'fallback'), which is what the caller tells the user -
+    # a routed model that is not installed must not look like the setting was ignored.
+    param(
+        $A,
+        [string]$Task,
+        [string]$FallbackModel = '',
+        [string]$FallbackEngine = '',
+        [string]$FallbackHost = ''
+    )
+
+    $out = [pscustomobject]@{
+        model = $FallbackModel; engine = $FallbackEngine; host = $FallbackHost; kind = ''
+        source = 'fallback'; note = ''
+    }
+    if (-not $Task) { return $out }
+
+    $want = ''
+    try {
+        if ($A -and $A.Settings -and $A.Settings.Config) {
+            $cfg = $A.Settings.Config
+            if ($cfg.Contains('model.' + $Task)) { $want = [string]$cfg['model.' + $Task] }
+        }
+    } catch { }
+    $want = $want.Trim()
+
+    $localOnly = $true
+    try {
+        if ($A.Settings.Config.Contains('model.localOnly')) { $localOnly = [bool]$A.Settings.Config['model.localOnly'] }
+    } catch { }
+
+    # The stack: an ordered fallback list, used when this task has no model of its
+    # own AND when the one it names is not installed (a setting that points at a
+    # model which has since been removed must not cost the run its routing).
+    $stack = @()
+    try {
+        $raw = [string]$A.Settings.Config['model.stack']
+        $stack = @($raw -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ } | Select-Object -Unique)
+    } catch { }
+
+    # Where does a name live? Ask each engine's own list rather than assuming the
+    # current one: a vision model is often only installed on Ollama while the run is
+    # pointed at LM Studio.
+    $engines = @()
+    try { $engines = @($A.Settings.Engines.GetEnumerator() | ForEach-Object { $_.Value }) } catch { }
+    function Find-Installed {
+        param([string]$Name)
+        foreach ($e in $engines) {
+            $names = @()
+            try { $names += @($e.models | ForEach-Object { [string]$_.name }) } catch { }
+            try { $names += @($e.installed | ForEach-Object { [string]$_.name }) } catch { }
+            if ($names -and ($names -contains $Name)) { return $e }
+        }
+        return $null
+    }
+
+    # Does a model actually see images? Ask the engine - Ollama's /api/show reports
+    # capabilities (gemma4:12b is `completion,vision,audio,tools,thinking`), so a name
+    # like 'gemma4' that says nothing about vision is still correctly accepted. The
+    # name heuristic is only the fallback for an engine that will not answer.
+    $seesImages = {
+        param($e, $name)
+        try {
+            $probe = [pscustomobject]@{ engine = [string]$e.name; model = $name; host = [string]$e.host }
+            $caps = Get-ModelCaps $probe
+            if ($caps -and $null -ne $caps.vision) { return [bool]$caps.vision }
+        } catch { }
+        return ([string]$name -match '(?i)(vl|llava|vision|minicpm-v|bakllava|moondream)')
+    }
+
+    $candidates = @()
+    if ($want) { $candidates = @($want) } else { $candidates = @($stack) }
+
+    foreach ($name in $candidates) {
+        $e = Find-Installed -Name $name
+        if (-not $e) { continue }
+        if ($Task -eq 'vision' -and -not (& $seesImages $e $name)) { continue }
+        $out.model = $name
+        $out.engine = [string]$e.name
+        $out.host = [string]$e.host
+        $out.kind = [string]$e.kind
+        $out.source = $(if ($want) { 'setting' } else { 'stack' })
+        return $out
+    }
+
+    # Nothing matched. Say exactly what was wanted and what happened, because "the
+    # setting was ignored" is the one thing a routing table must never do silently.
+    if ($want) {
+        $where = Find-Installed -Name $want
+        $usable = ($where -and -not ($Task -eq 'vision' -and -not (& $seesImages $where $want)))
+        if (-not $usable -and $localOnly -and $stack.Count) {
+            foreach ($name in $stack) {
+                $e = Find-Installed -Name $name
+                if (-not $e) { continue }
+                if ($Task -eq 'vision' -and -not (& $seesImages $e $name)) { continue }
+                $out.model = $name
+                $out.engine = [string]$e.name
+                $out.host = [string]$e.host
+                $out.kind = [string]$e.kind
+                $out.source = 'stack'
+                $why = $(if ($Task -eq 'vision' -and $where -and -not (& $seesImages $where $want)) { 'cannot see images' } else { 'is not installed' })
+                $out.note = ("'" + $want + "' is set for " + $Task + " but " + $why + " - using '" +
+                    $name + "' from the stack. Settings > Models by task.")
+                return $out
+            }
+        }
+        if ($Task -eq 'vision' -and $where -and -not (& $seesImages $where $want)) {
+            $out.note = ("'" + $want + "' is set for vision but the engine says it cannot see images - using " +
+                $(if ($FallbackModel) { $FallbackModel } else { 'the run''s model' }) + " instead.")
+        } elseif ($localOnly) {
+            $out.note = ("'" + $want + "' is set for " + $Task + " but is not installed on any engine - using " +
+                $(if ($FallbackModel) { $FallbackModel } else { 'the run''s model' }) + " instead. Settings > Models by task.")
+        } else {
+            $out.model = $want
+            $out.source = 'setting'
+            $out.note = ("using '" + $want + "' for " + $Task + " - it is not in this engine's list, so the call decides")
+        }
+        return $out
+    }
+
+    if ($stack.Count) {
+        $out.note = ('nothing in the fallback order is installed on this machine (' + ($stack -join ', ') + ')')
+    }
+    return $out
+}
+
+function To-Array {
+    param($Value)
+    if ($null -eq $Value) { return ,([object[]]@()) }
+    # A value that is already an array must not go through @(): this build's @()
+    # wraps a JSON array into a single item, which silently turns five messages
+    # into one. Same family as the @($list) failure.
+    if ($Value -is [System.Array]) { return ,([object[]]$Value) }
+    if ($Value -is [System.Management.Automation.PSObject] -and
+        $Value.BaseObject -is [System.Array]) {
+        return ,([object[]]$Value.BaseObject)
+    }
+    if ($Value -is [System.Collections.Generic.List[object]] -or
+        $Value -is [System.Collections.ArrayList]) {
+        return ,([object[]]$Value.ToArray())
+    }
+    return ,([object[]]@($Value))
+}
+
+function Now-Unix { [double]([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) / 1000.0 }
+
+function Write-Audit {
+    # NB: the parameter must not be called $Args - that is an automatic variable
+    # and binding it silently yields an empty string, which is exactly the field
+    # an audit trail exists to keep.
+    param($A, $Job, [string]$Tool, [string]$ArgText, [string]$Decision, [string]$Result, [int]$ExitCode = 0)
+
+    $line = [pscustomobject]@{
+        t        = (Get-Date).ToString('s')
+        job      = $Job.id
+        tool     = $Tool
+        args     = ([string]$ArgText)
+        decision = $Decision
+        exit     = $ExitCode
+        result   = ([string]$Result)
+    }
+    $json = 'null'
+    try { $json = ConvertTo-Json -InputObject $line -Depth 4 -Compress } catch { }
+    if ($json.Length -gt 2000) { $json = $json.Substring(0, 2000) + '"}' }
+    # Rotating, not plain append: an unguarded agent can write thousands of
+    # audit lines a day, and an unbounded log file is a slow disk-full bug.
+    $maxBytes = 5MB
+    $keep = 5
+    if ($A -and $A.LogMaxBytes) { $maxBytes = [int]$A.LogMaxBytes }
+    if ($A -and $null -ne $A.LogKeep) { $keep = [int]$A.LogKeep }
+    Write-RotatingLog -Path $A.AuditPath -Text $json -MaxBytes $maxBytes -Keep $keep
+}
+
+function Clip-Text {
+    param([string]$Text, [int]$Cap = $script:ToolOutputCap)
+    if (-not $Text) { return '' }
+    if ($Text.Length -le $Cap) { return $Text }
+    $head = $script:ToolHeadTail
+    $tail = $script:ToolHeadTail
+    return ($Text.Substring(0, $head) +
+            "`n... [" + ($Text.Length - $head - $tail) + " chars omitted] ...`n" +
+            $Text.Substring($Text.Length - $tail))
+}
+
+function Clip-Observation {
+    # Tool output is the main way a run blows its context window. Keep the head
+    # and the tail (errors live at the end) and say plainly how much went.
+    param($A, [string]$Text)
+
+    $cap = 6000
+    if ($A -and $A.ObserveMax) { $cap = [int]$A.ObserveMax }
+    if (-not $Text) { return '' }
+    if ($Text.Length -le $cap) { return $Text }
+    $head = [int]($cap * 0.6)
+    $tail = $cap - $head
+    $elided = $Text.Length - $head - $tail
+    return ($Text.Substring(0, $head) +
+            "`n... [$elided chars elided; read a slice, or grep for what you need] ...`n" +
+            $Text.Substring($Text.Length - $tail))
+}
+
+function ConvertTo-RedactedArgs {
+    # A copy of a tool's arguments with secret-looking values replaced, for the
+    # audit log, the transcript and the approval bar. The handler always gets the
+    # real object - this is only ever used for what is written down.
+    param($Value, [int]$Depth = 0)
+
+    if ($null -eq $Value -or $Depth -gt 8) { return $Value }
+    if ($Value -is [string] -or $Value -is [ValueType]) { return $Value }
+
+    $secretName = '^(?i)(password|passwd|pass|secret|token|api[-_]?key|authorization|private[-_]?key)$'
+
+    if ($Value -is [System.Collections.IDictionary]) {
+        $out = [ordered]@{}
+        foreach ($k in $Value.Keys) {
+            if ([string]$k -match $secretName) { $out[$k] = '***' }
+            else { $out[$k] = ConvertTo-RedactedArgs $Value[$k] ($Depth + 1) }
+        }
+        return $out
+    }
+    if ($Value -is [System.Collections.IEnumerable] -and -not ($Value -is [string])) {
+        # The comma keeps a one-element list a list; without it the recorded JSON
+        # turns [x] into x, which is a different shape from what was called.
+        return , @($Value | ForEach-Object { ConvertTo-RedactedArgs $_ ($Depth + 1) })
+    }
+    if ($Value -is [psobject]) {
+        $out = [ordered]@{}
+        foreach ($p in $Value.PSObject.Properties) {
+            if ([string]$p.Name -match $secretName) { $out[$p.Name] = '***' }
+            else { $out[$p.Name] = ConvertTo-RedactedArgs $p.Value ($Depth + 1) }
+        }
+        return [pscustomobject]$out
+    }
+    return $Value
+}
+
+function Get-RedactedJsonText {
+    # The model hands us arguments as JSON; the transcript stores that text, so it
+    # gets the same treatment as the audit line.
+    param([string]$Json)
+
+    if (-not $Json) { return $Json }
+    try {
+        $obj = $Json | ConvertFrom-Json
+        return (ConvertTo-Json -InputObject (ConvertTo-RedactedArgs $obj) -Depth 8 -Compress)
+    } catch {
+        return $Json
+    }
+}
+

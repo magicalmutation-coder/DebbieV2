@@ -1,0 +1,240 @@
+Screen {
+    background: #070b16;
+    color: #d7e1ff;
+}
+
+#hero {
+    height: 1;
+    padding: 0 1;
+    background: #0d1526;
+}
+
+#title {
+    width: auto;
+    color: #67e8f9;
+    text-style: bold;
+}
+
+#hero-status {
+    width: 1fr;
+    content-align: center middle;
+    text-style: bold;
+}
+
+#hero-meta {
+    width: auto;
+    color: #7f93c4;
+}
+
+#stats {
+    height: 5;
+    layout: horizontal;
+    padding: 0 1;
+}
+
+.stat-card {
+    width: 1fr;
+    height: 5;
+    margin: 0 1 0 0;
+    padding: 0 1;
+    background: #0b1222;
+    border-top: solid #1f2d4d;
+}
+
+.stat-head {
+    height: 1;
+    layout: horizontal;
+}
+
+.stat-head .stat-label {
+    width: 1fr;
+}
+
+.stat-label {
+    height: 1;
+    color: #6f86b8;
+    text-style: bold;
+}
+
+.mini-button {
+    width: 3;
+    min-width: 3;
+    height: 1;
+    min-height: 1;
+    padding: 0;
+    border: none;
+    background: #1f2d4d;
+    color: #c4b5fd;
+}
+
+.mini-button:hover {
+    background: #2b3a67;
+}
+
+.stat-value {
+    height: 3;
+    color: #67e8f9;
+}
+
+#stat-errors {
+    color: #fb7185;
+}
+
+#stat-latency {
+    color: #fbbf24;
+    content-align: left middle;
+}
+
+#stat-tokens {
+    color: #c4b5fd;
+    content-align: left middle;
+    text-wrap: nowrap;
+}
+
+#graphs {
+    height: 7;
+    padding: 0 1;
+}
+
+.graph-panel {
+    width: 1fr;
+    height: 7;
+    margin: 0 1 0 0;
+    padding: 0 1;
+    background: #0b1222;
+    border-top: solid #1f2d4d;
+}
+
+.perf-line {
+    height: 1;
+    text-wrap: nowrap;
+    overflow: hidden;
+}
+
+.graph-title {
+    height: 1;
+    color: #6f86b8;
+    text-style: bold;
+}
+
+.spark {
+    height: 2;
+    text-wrap: nowrap;
+    overflow: hidden;
+}
+
+#rate-spark {
+    color: #22d3ee;
+}
+
+#latency-spark {
+    color: #a5b4fc;
+}
+
+#rate-text {
+    height: 1;
+    color: #a5b4fc;
+}
+
+#rate-bar {
+    height: 1;
+}
+
+#main {
+    height: 1fr;
+    padding: 0 1;
+}
+
+.panel {
+    width: 1fr;
+    height: 1fr;
+    margin: 0 1 0 0;
+    background: #0b1222;
+    border-top: solid #1f2d4d;
+}
+
+#left-col {
+    width: 2fr;
+    height: 1fr;
+}
+
+#right-col {
+    width: 1fr;
+    height: 1fr;
+}
+
+#requests-wrap {
+    height: 2fr;
+}
+
+#sent-wrap,
+#received-wrap,
+#activity-wrap {
+    height: 1fr;
+}
+
+.panel-title {
+    height: 1;
+    padding: 0 1;
+    color: #6f86b8;
+    text-style: bold;
+}
+
+#requests {
+    width: 1fr;
+    height: 1fr;
+    background: transparent;
+}
+
+#sent,
+#received,
+#activity {
+    width: 1fr;
+    height: 1fr;
+    background: transparent;
+    text-wrap: wrap;
+    overflow-x: hidden;
+}
+
+#statusbar {
+    height: 1;
+    padding: 0 1;
+    background: #0d1526;
+    color: #8fa4d6;
+}
+
+#statusbar Static {
+    width: auto;
+    margin-right: 3;
+}
+
+#status-error {
+    max-width: 34;
+    text-wrap: nowrap;
+    overflow: hidden;
+}
+
+#status-hint {
+    width: 1fr;
+    content-align: right middle;
+    color: #4f5f8a;
+}
+
+Footer {
+    background: #0d1526;
+    color: #6f86b8;
+}
+
+HelpScreen {
+    background: #070b16;
+    align: center middle;
+}
+
+#help-box {
+    width: 70%;
+    height: auto;
+    padding: 1 2;
+    border: round #67e8f9;
+    background: #0b1222;
+    color: #d7e1ff;
+}

@@ -1,0 +1,182 @@
+#!/bin/bash
+# Single-container startup: prepare persistent state, start Ollama and the
+# bundled Copilot bridge, apply env settings, then hand off to PowerAgent.
+set -e
+
+: "${PA_UI_PORT:=7795}"
+: "${PA_BIND_ADDRESS:=0.0.0.0}"
+: "${PA_COPILOT_PORT:=8100}"
+: "${PA_OLLAMA_IN_CONTAINER:=1}"
+
+# PowerShell code uses $env:TEMP throughout; Linux containers only set TMPDIR.
+: "${TMPDIR:=/tmp}"
+export TMPDIR TEMP="$TMPDIR" TMP="$TMPDIR"
+
+mkdir -p /data/{jobs,data,workspace,media,logs,ollama/models,copilot-session,trash}
+
+# Copilot sign-in needs a visible browser. The display is normally off; the
+# Settings > Copilot "connect" button starts it (vnc-up.sh) and a watcher takes
+# it down when the sign-in finishes. PA_VNC=1 starts it at boot for debugging.
+if [ "${PA_VNC:-0}" = "1" ]; then
+  /usr/local/bin/vnc-up.sh
+  export DISPLAY=:99
+  echo "Sign-in display: http://<host>:6080/vnc.html"
+fi
+
+# Point the app's mutable directories at the one persistent volume.
+for d in jobs data workspace media; do
+  rm -rf "/app/$d"
+  ln -s "/data/$d" "/app/$d"
+done
+
+# Directories the operator or the agent writes into. Seeded from the image on
+# first run, then the volume wins so a rebuild never loses them.
+for d in notes daybook inbox skills; do
+  mkdir -p "/data/$d"
+  if [ -d "/app/$d" ] && [ -z "$(ls -A "/data/$d" 2>/dev/null)" ]; then
+    cp -a "/app/$d/." "/data/$d/" 2>/dev/null || true
+  fi
+  rm -rf "/app/$d"
+  ln -s "/data/$d" "/app/$d"
+done
+
+# Installed avatar packs land in assets/avatars.
+mkdir -p /data/assets/avatars
+if [ -d /app/assets/avatars ]; then
+  if [ -z "$(ls -A /data/assets/avatars 2>/dev/null)" ]; then
+    cp -a /app/assets/avatars/. /data/assets/avatars/ 2>/dev/null || true
+  fi
+  rm -rf /app/assets/avatars
+  ln -s /data/assets/avatars /app/assets/avatars
+fi
+
+# Module-private state (modules/<name>/data).
+for md in /app/modules/*/data; do
+  [ -d "$md" ] || continue
+  name="$(basename "$(dirname "$md")")"
+  mkdir -p "/data/modules/$name/data"
+  if [ -z "$(ls -A "/data/modules/$name/data" 2>/dev/null)" ]; then
+    cp -a "$md/." "/data/modules/$name/data/" 2>/dev/null || true
+  fi
+  rm -rf "$md"
+  ln -s "/data/modules/$name/data" "$md"
+done
+
+# WhatsApp link (the session is the QR pairing).
+if [ -d /app/bridges/whatsapp/session ]; then
+  mkdir -p /data/whatsapp-session
+  if [ -z "$(ls -A /data/whatsapp-session 2>/dev/null)" ]; then
+    cp -a /app/bridges/whatsapp/session/. /data/whatsapp-session/ 2>/dev/null || true
+  fi
+  rm -rf /app/bridges/whatsapp/session
+  ln -s /data/whatsapp-session /app/bridges/whatsapp/session
+fi
+
+# Root-level state files (accounts, schedules, links, ...) must survive a
+# rebuild too, or the sign-in account is recreated empty every deploy.
+for f in users.json schedules.json routines-state.json watches.json triggers.json \
+         crew.json links.json store.json mcp.json voice-agents.json \
+         evals.json eval-results.json creds.env .env; do
+  [ -e "/app/$f" ] || [ -e "/data/$f" ] || continue
+  [ -e "/data/$f" ] || cp "/app/$f" "/data/$f"
+  rm -f "/app/$f"
+  ln -s "/data/$f" "/app/$f"
+done
+
+# ---- Ollama ---------------------------------------------------------------
+if [ "$PA_OLLAMA_IN_CONTAINER" = "1" ]; then
+  export OLLAMA_MODELS="${OLLAMA_MODELS:-/data/ollama/models}"
+  mkdir -p "$OLLAMA_MODELS"
+  echo "Starting bundled Ollama (models: $OLLAMA_MODELS) ..."
+  # OLLAMA_HOST is Ollama's bind address; the app's address is PA_OLLAMA_HOST.
+  OLLAMA_HOST=127.0.0.1:11434 ollama serve > /data/logs/ollama.log 2>&1 &
+  ollama_pid=$!
+  for i in $(seq 1 60); do
+    if curl -fsS http://127.0.0.1:11434/api/version >/dev/null 2>&1; then
+      echo "Ollama ready: $(curl -fsS http://127.0.0.1:11434/api/version)"
+      break
+    fi
+    if ! kill -0 "$ollama_pid" 2>/dev/null; then
+      echo "Ollama exited. Log:" >&2
+      cat /data/logs/ollama.log >&2
+      exit 1
+    fi
+    sleep 1
+  done
+  PA_OLLAMA_HOST="${PA_OLLAMA_HOST:-http://127.0.0.1:11434}"
+
+  # Optional first-boot model pulls, in the background so startup is not blocked.
+  if [ -n "${PA_OLLAMA_PULL:-}" ]; then
+    (
+      IFS=','
+      for model in $PA_OLLAMA_PULL; do
+        model="$(echo "$model" | xargs)"
+        [ -z "$model" ] && continue
+        echo "pulling $model ..."
+        ollama pull "$model" || echo "pull failed: $model" >&2
+      done
+    ) >> /data/logs/ollama-pull.log 2>&1 &
+  fi
+else
+  if [ -z "${PA_OLLAMA_HOST:-}" ]; then
+    echo "PA_OLLAMA_IN_CONTAINER=0 requires PA_OLLAMA_HOST" >&2
+    exit 1
+  fi
+  echo "Using external Ollama at $PA_OLLAMA_HOST"
+fi
+: "${PA_OLLAMA_HOST:=http://127.0.0.1:11434}"
+export PA_OLLAMA_HOST
+
+# ---- Settings -------------------------------------------------------------
+if [ ! -f /data/ollamamon.settings.json ]; then
+  cp /app/ollamamon.settings.json /data/ollamamon.settings.json
+fi
+rm -f /app/ollamamon.settings.json
+ln -s /data/ollamamon.settings.json /app/ollamamon.settings.json
+python3 /usr/local/bin/apply-env.py /data/ollamamon.settings.json
+
+# ---- Copilot bridge -------------------------------------------------------
+# A crashed Chromium leaves a singleton lock in the profile; the next launch then
+# refuses to start ("profile appears to be in use"). Clear it on every boot,
+# when no browser from this container can still be running.
+rm -f /data/copilot-session/profile/SingletonLock \
+      /data/copilot-session/profile/SingletonCookie \
+      /data/copilot-session/profile/SingletonSocket
+
+# The bridge that ships with the app is the current one (refresh token over
+# plain HTTP, no browser for renewal). One session directory, shared by it and
+# by the dashboard's sign-in button.
+rm -rf /app/bridges/copilot/session
+ln -s /data/copilot-session /app/bridges/copilot/session
+(
+  cd /app/bridges/copilot
+  HOST=127.0.0.1 PORT="$PA_COPILOT_PORT" COPILOT_TUI=0 \
+    python3 app.py > /data/logs/copilot-bridge.log 2>&1
+) &
+bridge_pid=$!
+
+echo "Waiting for Copilot bridge on 127.0.0.1:${PA_COPILOT_PORT} ..."
+for i in $(seq 1 60); do
+  if curl -fsS "http://127.0.0.1:${PA_COPILOT_PORT}/v1/models" >/dev/null 2>&1; then
+    echo "Copilot bridge ready."
+    break
+  fi
+  if ! kill -0 "$bridge_pid" 2>/dev/null; then
+    echo "Copilot bridge exited. Log:" >&2
+    cat /data/logs/copilot-bridge.log >&2
+    exit 1
+  fi
+  sleep 1
+done
+
+# ---- PowerAgent -----------------------------------------------------------
+args=(-NoProfile -File /app/poweragent.ps1
+      -Port "$PA_UI_PORT"
+      -BindAddress "$PA_BIND_ADDRESS"
+      -Ollama "$PA_OLLAMA_HOST")
+if [ -n "${PA_AUTH_TOKEN:-}" ]; then
+  args+=(-Auth -Token "$PA_AUTH_TOKEN")
+fi
+
+echo "Starting PowerAgent: pwsh ${args[*]}"
+exec pwsh "${args[@]}"

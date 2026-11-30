@@ -1,0 +1,18 @@
+{
+  "name": "nim",
+  "label": "Nim",
+  "description": "The smallest real game in the house, and the worked example in docs/ADDING_GAMES.md: three piles of 3, 4 and 5 stones, take 1-3 from one pile, and whoever takes the last stone wins. No hidden information, one move per turn - which makes it the easiest pack to read if you want to write your own.",
+  "version": "1.0",
+  "enabledByDefault": true,
+  "pane": true,
+  "tabGroup": "apps",
+  "routes": false,
+  "category": "Play",
+  "game": {
+    "name": "nim",
+    "minPlayers": 2,
+    "maxPlayers": 4,
+    "teams": false,
+    "turnSteps": 1
+  }
+}
