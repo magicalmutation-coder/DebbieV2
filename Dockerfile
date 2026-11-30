@@ -20,23 +20,28 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       wget ca-certificates apt-transport-https \
       sqlite3 jq curl git procps iproute2 netcat-openbsd \
-      xvfb x11vnc novnc websockify \
+      xvfb x11vnc novnc websockify python3-venv \
  && wget -q https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb \
       -O /tmp/packages-microsoft-prod.deb \
  && dpkg -i /tmp/packages-microsoft-prod.deb \
  && apt-get update \
  && apt-get install -y --no-install-recommends powershell \
  && rm -f /tmp/packages-microsoft-prod.deb \
- && rm -rf /var/lib/apt/lists/* \
- && ln -sf /usr/bin/python3 /usr/local/bin/python
+ && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 
 # Copilot bridge runtime deps (small list — no TUI, no MCP server).
 COPY app/bridges/copilot/requirements-runtime.txt /tmp/bridge-requirements.txt
-RUN pip install --no-cache-dir --ignore-installed -r /tmp/bridge-requirements.txt \
- && python -m playwright install chromium \
+RUN pip install --no-cache-dir --ignore-installed --break-system-packages \
+      -r /tmp/bridge-requirements.txt \
+ && python3 -m playwright install chromium \
  && rm -f /tmp/bridge-requirements.txt
+
+# Piper TTS: a local neural voice, CPU only. Its own venv because it pins its
+# own onnxruntime; PowerAgent looks for /app/.venv-piper/bin/python.
+RUN /usr/bin/python3 -m venv /app/.venv-piper \
+ && /app/.venv-piper/bin/pip install --no-cache-dir piper-tts
 
 # Ollama runtime, copied from the official image so the app, bridge and engine
 # all share one container and one data volume.

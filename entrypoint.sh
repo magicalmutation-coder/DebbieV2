@@ -135,6 +135,19 @@ fi
 : "${PA_OLLAMA_HOST:=http://127.0.0.1:11434}"
 export PA_OLLAMA_HOST
 
+# ---- Piper voice ----------------------------------------------------------
+# One voice is 60-110 MB, so it is fetched once into the persistent media dir
+# rather than baked into the image. Backgrounded so startup is not blocked.
+mkdir -p /data/media/piper-voices
+if ! ls /data/media/piper-voices/*.onnx > /dev/null 2>&1; then
+  (
+    base="https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB/alan/medium"
+    curl -fsSL -o /data/media/piper-voices/en_GB-alan-medium.onnx "$base/en_GB-alan-medium.onnx" &&
+    curl -fsSL -o /data/media/piper-voices/en_GB-alan-medium.onnx.json "$base/en_GB-alan-medium.onnx.json" &&
+    echo "voice downloaded"
+  ) >> /data/logs/piper-voice.log 2>&1 &
+fi
+
 # ---- Settings -------------------------------------------------------------
 if [ ! -f /data/ollamamon.settings.json ]; then
   cp /app/ollamamon.settings.json /data/ollamamon.settings.json
