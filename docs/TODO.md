@@ -1,0 +1,99 @@
+# DebbieV2 — TODO
+
+Open items, with enough detail that they can be picked up cold.
+
+## 1. Public multi-game gateway (subdomains)
+
+**Status:** blocked on DNS records (user controls `example.com`, will add later).
+
+Tailscale Funnel gives one hostname and three ports (443/8443/10000), which
+cannot host four games plus a gateway. Subdomains solve it because each game
+then lives at its own root and keeps its absolute links.
+
+Plan:
+
+1. DNS: add four A records (or CNAMEs) pointing at the host that runs the
+   container, e.g.
+   - `starlanes.example.com`
+   - `tap.example.com`
+   - `dworld.example.com`
+   - `space.example.com`
+2. Certificate: one wildcard or four names. Either
+   - Caddy + **DNS-01** with an API token for the DNS provider (no port
+     forwarding needed), or
+   - forward public 80/443 to your-host and use HTTP-01.
+3. Port 443 ownership: Tailscale Funnel currently binds host 443. To serve
+   subdomains from Caddy, move Funnel off 443 (or disable it) and let Caddy own
+   443; the games-only vhost then becomes the subdomain routing table.
+4. Caddy: one site block per subdomain, each `reverse_proxy` to its container.
+   Keep the static landing page as the gateway index with one card per game.
+5. Gateway page: extend `public/index.html` with cards linking to the four
+   subdomains (and to the PowerAgent games if wanted).
+
+Games and their ports (verified locally):
+
+| Game | Containers | Port |
+|---|---|---|
+| StarLanes | `starlanes` | 3100 |
+| Tap-Tap Adventure | `wtf-mysql`, `wtf-server`, `wtf-client` | 3001 (client), 8081 (server) |
+| D-World | `dworld` (Java) | 8080 |
+| SpaceBattle | `sb-p1`, `sb-p2`, `sb-viewer` | 9090, 9090, 3019 |
+
+Notes:
+- StarLanes' own compose publishes host 80/443 for its bundled Caddy; run it
+  with **3100 only** or it fights Tailscale.
+- The games are currently started by hand. Add a compose file for them (with
+  `restart: unless-stopped` where wanted) so a reboot brings them back.
+
+## 2. Home / garage notifications
+
+`garage check` (hourly, agent `home`) is **disabled** — it was the car spam.
+The `home` module itself has no poller and there are no watches.
+
+To re-enable safely: run it daily, and notify only when something crosses a
+threshold (30 days / 7 days), honouring `voice.quietHours`. Do not notify on
+every run.
+
+## 3. Secrets to rotate (deferred by the operator)
+
+These were briefly in a commit before being scrubbed; they now live only in the
+private archive repo `DebbieV2-archive-20261130` and on disk:
+
+- `spotify.clientSecret`, `spotify.refreshToken`
+- `invest.apiSecret`
+- `mud.personaPassword`
+- `games.hostToken`
+
+Rotate in the respective dashboards, then update both the container and the
+Windows install. Once rotated, delete the archive repo (needs
+`gh auth refresh -s delete_repo`).
+
+## 4. Tailscale certificate renewal
+
+The cert in `/data/caddy` for `your-host.tailnet.ts.net` expires
+**2027-02-28**. Regenerate with `sudo tailscale cert …` (write to
+`/var/snap/tailscale/common/` — the snap has a private `/tmp`) and copy into the
+volume. Automate with a systemd timer if the HTTPS vhost is kept.
+
+## 5. App Store: self-heal a non-git store directory
+
+A leftover non-empty `data/store/pas` made the first pull fail with
+"destination already exists". `Invoke-StorePull` should detect a directory that
+is not a git checkout and re-clone it (or move it to trash) instead of erroring.
+
+## 6. Copilot / M365 follow-ups
+
+- Copilot sign-in works through the on-demand noVNC display; the bridge renews
+  over plain HTTP. Keep VNC off (`PA_VNC=0`) except when re-auth is needed.
+- M365: `me` = magicalmutation, `agent` = agent, both public client, no secret.
+  If either expires, use the device-code button on `/graph`, or
+  `scripts/migrate-graph-token.ps1`.
+- Agent voice assignments reference voices not installed (jenny, northern
+  english male…); they fall back to `en_GB-alan-medium`. Install more in
+  Settings → Voice if the crew should sound distinct.
+
+## 7. Shades crawler
+
+One round was started and logged in as Omon. It is a manual script
+(`mud-autoplay.ps1`, now with a Linux-safe sqlite path). Decide whether it
+should run on a schedule; its output feeds `jobs/mud-lessons.log` and the atlas.
