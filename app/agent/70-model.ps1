@@ -142,6 +142,8 @@ function Invoke-ContextCompaction {
         $client.Timeout = [TimeSpan]::FromSeconds(90)
         $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Post, (Get-ChatCompletionsUrl $Job.host))
         $req.Content = [System.Net.Http.StringContent]::new((ConvertTo-Json -InputObject $body -Depth 8 -Compress), [System.Text.Encoding]::UTF8, 'application/json')
+        $cKey = [string]$Job.apiKey
+        if ($cKey) { try { $req.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $cKey) } catch { } }
         $resp = $client.SendAsync($req).GetAwaiter().GetResult()
         $json = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         $client.Dispose()
@@ -382,6 +384,12 @@ function Invoke-ModelTurn {
             [System.Net.Http.HttpMethod]::Post, (Get-ChatCompletionsUrl $Job.host))
         $req.Content = [System.Net.Http.StringContent]::new($json, [System.Text.Encoding]::UTF8, 'application/json')
         try { $req.Headers.Add('Accept', 'text/event-stream') } catch { }
+        # A remote provider needs its own credential on every turn. Local engines
+        # have no key, so this is a no-op for them.
+        $jobKey = [string]$Job.apiKey
+        if ($jobKey) {
+            try { $req.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $jobKey) } catch { }
+        }
 
         $resp = $client.SendAsync($req, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
         if ($resp.IsSuccessStatusCode) { break }

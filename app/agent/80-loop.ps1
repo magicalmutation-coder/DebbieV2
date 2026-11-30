@@ -454,6 +454,8 @@ function Invoke-SecondOpinion {
         $client.Timeout = [TimeSpan]::FromSeconds(120)
         $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Post, $url)
         $req.Content = [System.Net.Http.StringContent]::new((ConvertTo-Json -InputObject $body -Depth 8 -Compress), [System.Text.Encoding]::UTF8, 'application/json')
+        $dKey = [string]$Job.apiKey
+        if ($dKey) { try { $req.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $dKey) } catch { } }
         $resp = $client.SendAsync($req).GetAwaiter().GetResult()
         $raw = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         $client.Dispose()
@@ -630,6 +632,8 @@ function Invoke-DelegateText {
         $client.Timeout = [TimeSpan]::FromSeconds(180)
         $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Post, $url)
         $req.Content = [System.Net.Http.StringContent]::new((ConvertTo-Json -InputObject $body -Depth 8 -Compress), [System.Text.Encoding]::UTF8, 'application/json')
+        $dKey = [string]$Job.apiKey
+        if ($dKey) { try { $req.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $dKey) } catch { } }
         $resp = $client.SendAsync($req).GetAwaiter().GetResult()
         $raw = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         $client.Dispose()
@@ -795,6 +799,10 @@ Rules:
     try {
         $client = [System.Net.Http.HttpClient]::new()
         $client.Timeout = [TimeSpan]::FromSeconds(90)
+        $lKey = [string]$Job.apiKey
+        if ($lKey) {
+            try { $client.DefaultRequestHeaders.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $lKey) } catch { }
+        }
         $content = [System.Net.Http.StringContent]::new($body, [System.Text.Encoding]::UTF8, 'application/json')
         $resp = $client.PostAsync((Get-ChatCompletionsUrl $Job.host), $content).GetAwaiter().GetResult()
         $json = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()

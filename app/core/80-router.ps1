@@ -253,7 +253,7 @@ function Start-AgentJob {
     }
 
     $job = New-AgentJob -A $S.Agent -Objective $objective -Model $model -Engine $engineName `
-        -Host_ $host_ -System $system -MaxSteps $maxSteps -MaxSeconds $maxSeconds `
+        -Host_ $host_ -ApiKey ([string]$S.Engines[$engineName].apiKey) -System $system -MaxSteps $maxSteps -MaxSeconds $maxSeconds `
         -Attachments $attachments -AutoApprove $autoApprove -Goal $goal -Project $project `
         -SecondEngine $secondEngine -SecondModel $secondModel -SecondMode $secondMode -Offload $offload `
         -Crew $pinnedSlug -WorkingFolder $pinnedWorkDir
@@ -379,7 +379,7 @@ function Invoke-AgentWatcher {
             if ($objective.Length -gt 4000) { $objective = $objective.Substring(0, 4000) }
 
             $job = New-AgentJob -A $S.Agent -Objective $objective -Model $model -Engine $engineName `
-                -Host_ ([string]$S.Engines[$engineName].host) -System (Get-DefaultAgentSystem $S.Agent.Workspace ([string](Get-ConfigValue $S 'agent.name'))) `
+                -Host_ ([string]$S.Engines[$engineName].host) -ApiKey ([string]$S.Engines[$engineName].apiKey) -System (Get-DefaultAgentSystem $S.Agent.Workspace ([string](Get-ConfigValue $S 'agent.name'))) `
                 -MaxSteps 12 -MaxSeconds 600 -AutoApprove ([bool]$S.Yolo)
             Start-AgentJobRun $S $job
             Move-Item -LiteralPath $f.FullName -Destination (Join-Path $done $f.Name) -Force
@@ -581,7 +581,7 @@ function Invoke-AgentScheduler {
             $pinDir = ''
             if ($pinMember -and -not $project) { $pinDir = Join-Path (Join-Path $S.Agent.Workspace 'crew') ([string]$pinMember.slug) }
             $job = New-AgentJob -A $S.Agent -Objective $objective -Model $model -Engine $engineName `
-                -Host_ ([string]$S.Engines[$engineName].host) -System $sys `
+                -Host_ ([string]$S.Engines[$engineName].host) -ApiKey ([string]$S.Engines[$engineName].apiKey) -System $sys `
                 -MaxSteps 12 -MaxSeconds 600 -AutoApprove ([bool]$S.Yolo) `
                 -SecondEngine $secondEngine -SecondModel $secondModel -Offload $offload `
                 -Tools ([string]$entry.profile) -WorkingFolder $pinDir
@@ -1087,7 +1087,7 @@ function Invoke-AgentApi {
         if ($pinMember) { $pinDir = Join-Path (Join-Path $S.Agent.Workspace 'crew') ([string]$pinMember.slug) }
         try {
             $job = New-AgentJob -A $S.Agent -Objective ([string]$routine.objective) -Model $model -Engine $engineName `
-                -Host_ ([string]$S.Engines[$engineName].host) -System $sys `
+                -Host_ ([string]$S.Engines[$engineName].host) -ApiKey ([string]$S.Engines[$engineName].apiKey) -System $sys `
                 -MaxSteps 16 -MaxSeconds 900 -AutoApprove ([bool]$S.Yolo) `
                 -SecondEngine '' -SecondModel '' -Offload $false `
                 -Tools ([string]$routine.profile) -WorkingFolder $pinDir

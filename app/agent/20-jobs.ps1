@@ -230,6 +230,9 @@ function New-AgentJob {
         [string]$Model,
         [string]$Engine = 'ollama',
         [string]$Host_  = 'http://127.0.0.1:11434',
+        # Credential for a remote provider (Ollama Cloud, OpenAI, ...). Empty for
+        # a local engine, which needs none.
+        [string]$ApiKey  = '',
         [string]$System  = '',
         [int]$MaxSteps   = 12,
         [int]$MaxSeconds = 300,
@@ -292,6 +295,7 @@ function New-AgentJob {
         model       = $Model
         engine      = $Engine
         host        = $Host_.TrimEnd('/')
+        apiKey      = $ApiKey
         system      = $System
         workDir     = $workDir
         status      = 'queued'

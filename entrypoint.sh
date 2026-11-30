@@ -89,7 +89,11 @@ if [ "$PA_OLLAMA_IN_CONTAINER" = "1" ]; then
   mkdir -p "$OLLAMA_MODELS"
   echo "Starting bundled Ollama (models: $OLLAMA_MODELS) ..."
   # OLLAMA_HOST is Ollama's bind address; the app's address is PA_OLLAMA_HOST.
-  OLLAMA_HOST=127.0.0.1:11434 ollama serve > /data/logs/ollama.log 2>&1 &
+  # 4k is Ollama's default and far too small for PowerAgent's tool prompt;
+  # 16k keeps the CPU usable while giving the agent room to see its tools.
+  OLLAMA_HOST=127.0.0.1:11434 \
+  OLLAMA_CONTEXT_LENGTH="${OLLAMA_CONTEXT_LENGTH:-16384}" \
+    ollama serve > /data/logs/ollama.log 2>&1 &
   ollama_pid=$!
   for i in $(seq 1 60); do
     if curl -fsS http://127.0.0.1:11434/api/version >/dev/null 2>&1; then

@@ -510,6 +510,8 @@ function Save-RunMemories {
         $client.Timeout = [TimeSpan]::FromSeconds(60)
         $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::Post, (Get-ChatCompletionsUrl $Job.host))
         $req.Content = [System.Net.Http.StringContent]::new((ConvertTo-Json -InputObject $body -Depth 8 -Compress), [System.Text.Encoding]::UTF8, 'application/json')
+        $mKey = [string]$Job.apiKey
+        if ($mKey) { try { $req.Headers.Authorization = [System.Net.Http.Headers.AuthenticationHeaderValue]::new('Bearer', $mKey) } catch { } }
         $resp = $client.SendAsync($req).GetAwaiter().GetResult()
         $raw = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         $client.Dispose()
