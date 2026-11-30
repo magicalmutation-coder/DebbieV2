@@ -26,6 +26,10 @@ Notes:
   own compose file.
 - StarLanes' own compose also maps host 80/443 for its bundled Caddy. That is
   intentionally not used here; the image's `CMD` is the Node server on 3100.
+- **StarLanes' AI captains need an LLM.** It is pointed at the host's Ollama
+  (`http://host.docker.internal:11434`) with `gemma4:e2b-it-qat`. Override with
+  `STARLANES_LLM_URL` / `STARLANES_MODEL`; the host Ollama must be listening on
+  `0.0.0.0:11434`, which the snap is.
 - To rebuild a game's image after a code change, build in its repository, then
   `docker compose up -d --force-recreate <service>` here.
 

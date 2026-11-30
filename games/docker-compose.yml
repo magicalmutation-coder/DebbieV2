@@ -22,6 +22,13 @@ services:
       PORT: "3100"
       STARLANES_DB: /data/starlanes.db
       STARLANES_ADMIN_PASS: ${STARLANES_ADMIN_PASS:-admin}
+      # The AI captains need an LLM. Use the Ollama already running on the
+      # host (it has the models); the game's own sidecar is optional.
+      STARLANES_PROVIDER: ${STARLANES_PROVIDER:-ollama}
+      STARLANES_LLM_URL: ${STARLANES_LLM_URL:-http://host.docker.internal:11434}
+      STARLANES_MODEL: ${STARLANES_MODEL:-gemma4:e2b-it-qat}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - starlanes-data:/data
 
