@@ -4,6 +4,9 @@ Open items, with enough detail that they can be picked up cold.
 
 ## Recently done
 
+- **Route dispatcher quiet**: `features.psm1` no longer tries to load a Python
+  app as a PowerShell module, which had been writing `module notes is enabled but
+  not loaded` into `jobs/feature.log` on every route call and burying real errors.
 - **StarLanes telemetry**: the game's owner is the dashboard's primary user
   (`STARLANES_ADMIN_USER`, default `owner`), its password syncs from `games/.env`
   without wiping 2FA, and the launcher reads the galaxy snapshot server-side.
@@ -104,14 +107,7 @@ is not a git checkout and re-clone it (or move it to trash) instead of erroring.
   english male…); they fall back to `en_GB-alan-medium`. Install more in
   Settings → Voice if the crew should sound distinct.
 
-## 7. Route dispatcher noise for python modules
-
-Every module route logs `module notes is enabled but not loaded` (the loop tries
-to load a Python app as a PowerShell module). Harmless, but it fills
-`jobs/feature.log` and hides real failures. Skip modules whose manifest says
-`"runtime": "python"` when iterating PowerShell module routes.
-
-## 8. Shades crawler
+## 7. Shades crawler
 
 One round was started and logged in as Omon. It is a manual script
 (`mud-autoplay.ps1`, now with a Linux-safe sqlite path). Decide whether it

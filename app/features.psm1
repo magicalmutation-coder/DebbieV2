@@ -395,6 +395,10 @@ function Invoke-FeatureRoutes {
 
     foreach ($m in (Get-FeatureManifests)) {
         if (-not $m.routes) { continue }
+        # A Python app (runtime=python) serves its routes from its own process
+        # through /api/py/<name>/; it has no .psm1 to import, so trying would log
+        # "is enabled but not loaded" on every route call and hide real failures.
+        if ([string]$m.runtime -eq 'python' -or -not $m.hasModule) { continue }
         if (-not (Get-FeatureEnabled $S $m)) { continue }
         $mod = Get-Module -Name $m.name -ErrorAction SilentlyContinue | Select-Object -Last 1
         if (-not $mod) {
