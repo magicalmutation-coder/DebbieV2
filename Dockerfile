@@ -40,6 +40,13 @@ RUN pip install --no-cache-dir --ignore-installed --break-system-packages \
  && python3 -m playwright install chromium \
  && rm -f /tmp/bridge-requirements.txt
 
+# Caddy, for HTTPS in front of the dashboard. Optional: only used when
+# PA_TLS_DOMAIN is set and a cert is mounted in /data/caddy.
+RUN curl -fsSL -o /usr/local/bin/caddy \
+      "https://caddyserver.com/api/download?os=linux&arch=$(dpkg --print-architecture)" \
+ && chmod +x /usr/local/bin/caddy \
+ && caddy version
+
 # nuclei (vulnscan) is not packaged; take the latest release for this arch.
 RUN set -eux; \
     arch="$(dpkg --print-architecture)"; \
@@ -74,6 +81,10 @@ COPY app/ /app/
 RUN /usr/bin/python3 -m venv /app/bridges/whatsapp/.venv \
  && /app/bridges/whatsapp/.venv/bin/pip install --no-cache-dir \
       'fastapi>=0.110' 'uvicorn>=0.29' 'segno>=1.6' 'pillow>=10.0' 'neonize>=0.12'
+
+# Public landing page (seeded into /data/public on first boot, so it can be
+# edited without a rebuild). Kept after the venv layers so they stay cached.
+COPY public/ /opt/public/
 
 # Linux compatibility + startup.
 COPY linux-compat.psm1 /app/linux-compat.psm1

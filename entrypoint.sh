@@ -210,21 +210,36 @@ fi
 # /data/caddy (e.g. from `tailscale cert`). Without both, HTTP on PA_UI_PORT is
 # still served and nothing changes.
 if [ -n "${PA_TLS_DOMAIN:-}" ]; then
+  # Landing page for guests: seeded once, then owned by the operator.
+  mkdir -p /data/public
+  if [ ! -f /data/public/index.html ]; then
+    cp /opt/public/index.html /data/public/index.html 2>/dev/null || true
+  fi
   cat > /data/caddy/Caddyfile <<EOF
 {
 	admin off
 }
 
 # Guests (game invites) cannot join a tailnet. Tailscale Funnel terminates TLS
-# on the host at 443 and proxies here, so this vhost exposes the game module and
-# its assets and nothing else - the dashboard, settings and agent stay private.
+# on the host at 443 and proxies here, so this vhost exposes the game module,
+# its assets, and a static landing page - and nothing else. The dashboard,
+# settings and agent stay private.
 :8443 {
-	@games path /api/modules/games* /assets/* /favicon.ico
+	root * /data/public
+
+	@games path /api/modules/games* /assets/*
 	handle @games {
 		reverse_proxy 127.0.0.1:${PA_UI_PORT}
 	}
-	handle {
+
+	@api path /api/*
+	handle @api {
 		respond "not found" 404
+	}
+
+	handle {
+		try_files {path} /index.html
+		file_server
 	}
 }
 EOF

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Debbie — Games</title>
+<style>
+  :root{
+    --bg:#070a11; --panel:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.018));
+    --line:rgba(255,255,255,.085); --txt:#e9eefb; --dim:#93a0bb; --dim2:#5f6d8a;
+    --cyan:#22d3ee; --violet:#a78bfa;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:
+      radial-gradient(1100px 600px at 15% -10%, rgba(34,211,238,.16), transparent 60%),
+      radial-gradient(900px 520px at 90% 0%, rgba(167,139,250,.14), transparent 60%),
+      var(--bg);
+    color:var(--txt); font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,sans-serif;
+    display:grid; place-items:center; padding:28px;
+  }
+  .card{
+    width:min(720px,100%); background:var(--panel); border:1px solid var(--line);
+    border-radius:20px; padding:44px 40px; text-align:center;
+    box-shadow:0 24px 60px rgba(0,0,0,.45);
+  }
+  .mark{
+    display:flex; align-items:center; justify-content:center; gap:12px; margin-bottom:22px;
+  }
+  .dot{
+    width:44px;height:44px;border-radius:14px;
+    background:linear-gradient(140deg,var(--cyan),var(--violet));
+    display:grid;place-items:center;color:#06121a;font-weight:800;font-size:20px;
+    box-shadow:0 8px 24px rgba(34,211,238,.35);
+  }
+  .name{letter-spacing:.28em; font-size:13px; color:var(--dim2); text-transform:uppercase}
+  h1{margin:6px 0 10px; font-size:34px; line-height:1.15; font-weight:650}
+  h1 span{background:linear-gradient(90deg,var(--cyan),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+  p{color:var(--dim); font-size:15.5px; line-height:1.65; margin:0 auto; max-width:52ch}
+  .note{
+    margin-top:26px; padding:16px 18px; border:1px solid var(--line); border-radius:12px;
+    background:rgba(0,0,0,.28); font-size:13.5px; color:var(--dim); text-align:left;
+  }
+  .note b{color:var(--txt)}
+  .foot{margin-top:26px; font-size:11.5px; color:var(--dim2); letter-spacing:.04em}
+  a{color:var(--cyan); text-decoration:none}
+  a:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="mark">
+      <div class="dot">D</div>
+      <div class="name">Debbie</div>
+    </div>
+    <h1>Welcome to the <span>game table</span></h1>
+    <p>
+      This is a private game server. You are only here because someone sent you
+      a seat link — open that link on this device to see the board and take your turn.
+    </p>
+
+    <div class="note">
+      <b>How to join</b><br>
+      Use the link you were sent (it looks like
+      <code>/api/modules/games/state?id=…&amp;key=…</code>). Keep it private: it is your seat.
+      A code may be sent separately to confirm the claim.
+    </div>
+
+    <div class="foot">Only the game pages are public. Everything else stays private.</div>
+  </main>
+</body>
+</html>
