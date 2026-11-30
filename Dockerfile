@@ -21,6 +21,8 @@ RUN apt-get update \
       wget ca-certificates apt-transport-https \
       sqlite3 jq curl git procps iproute2 netcat-openbsd \
       xvfb x11vnc novnc websockify python3-venv \
+      nmap ffmpeg poppler-utils dnsutils whois traceroute rsync \
+      tcpdump iputils-ping net-tools unzip sqlmap \
  && wget -q https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb \
       -O /tmp/packages-microsoft-prod.deb \
  && dpkg -i /tmp/packages-microsoft-prod.deb \
@@ -37,6 +39,18 @@ RUN pip install --no-cache-dir --ignore-installed --break-system-packages \
       -r /tmp/bridge-requirements.txt \
  && python3 -m playwright install chromium \
  && rm -f /tmp/bridge-requirements.txt
+
+# nuclei (vulnscan) is not packaged; take the latest release for this arch.
+RUN set -eux; \
+    arch="$(dpkg --print-architecture)"; \
+    url="$(curl -fsSL https://api.github.com/repos/projectdiscovery/nuclei/releases/latest \
+            | grep -oE 'https://[^"]*linux_'"$arch"'[^"]*[.]zip' | head -n1)"; \
+    test -n "$url"; \
+    curl -fsSL -o /tmp/nuclei.zip "$url"; \
+    unzip -o /tmp/nuclei.zip nuclei -d /usr/local/bin; \
+    chmod +x /usr/local/bin/nuclei; \
+    rm -f /tmp/nuclei.zip; \
+    /usr/local/bin/nuclei -version
 
 # Piper TTS: a local neural voice, CPU only. Its own venv because it pins its
 # own onnxruntime; PowerAgent looks for /app/.venv-piper/bin/python.
