@@ -110,6 +110,13 @@ function Invoke-EventStream {
             })
         }
     } catch {
+        # A stream that opens 200 and sends nothing looks like "server not
+        # reachable" in the page, with no clue why. Record it.
+        try {
+            [System.IO.File]::AppendAllText('/tmp/stream-errors.log',
+                ((Get-Date).ToString('s') + '  ' + $_.Exception.Message + "`n" +
+                 [string]$_.ScriptStackTrace + "`n"))
+        } catch { }
         return
     } finally {
         try { $Ctx.Response.Close() } catch { }

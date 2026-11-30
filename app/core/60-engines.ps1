@@ -50,8 +50,13 @@ function Test-LocalEngineAddress {
 
 function Get-OllamaExe {
     # PATH first (the installer puts it there), then the two usual install spots.
-    $c = Get-Command 'ollama.exe' -ErrorAction SilentlyContinue
-    if ($c -and $c.Source) { return [string]$c.Source }
+    # V2 (Linux): the binary is just `ollama` on PATH and the Windows env vars are
+    # null - joining them threw and took the whole state stream down with it.
+    foreach ($name in @('ollama', 'ollama.exe')) {
+        $c = Get-Command $name -ErrorAction SilentlyContinue
+        if ($c -and $c.Source) { return [string]$c.Source }
+    }
+    if (-not $IsWindows) { return '' }
     foreach ($p in @(
             (Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'),
             (Join-Path $env:ProgramFiles 'Ollama\ollama.exe')
