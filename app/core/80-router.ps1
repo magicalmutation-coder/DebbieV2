@@ -129,6 +129,18 @@ Rules:
 "@
 }
 
+function Set-DeclaredContext {
+    # A remote provider cannot say how big its window is, so the agent guesses
+    # 8192 and compacts constantly. Let the operator declare it once.
+    param($S, $Job, [string]$EngineName)
+    try {
+        $declared = [int](Get-ConfigValue $S 'agent.contextLimit')
+        if ($declared -gt 0 -and [string]$S.Engines[$EngineName].kind -eq 'openai') {
+            $Job.contextLimit = $declared
+        }
+    } catch { }
+}
+
 function Start-AgentJob {
     param($S, $Body)
 
@@ -257,6 +269,7 @@ function Start-AgentJob {
         -Attachments $attachments -AutoApprove $autoApprove -Goal $goal -Project $project `
         -SecondEngine $secondEngine -SecondModel $secondModel -SecondMode $secondMode -Offload $offload `
         -Crew $pinnedSlug -WorkingFolder $pinnedWorkDir
+    Set-DeclaredContext $S $job $engineName
 
     if ($pinnedMember) {
         $job.crew = [string]$pinnedMember.slug
@@ -381,6 +394,7 @@ function Invoke-AgentWatcher {
             $job = New-AgentJob -A $S.Agent -Objective $objective -Model $model -Engine $engineName `
                 -Host_ ([string]$S.Engines[$engineName].host) -ApiKey ([string]$S.Engines[$engineName].apiKey) -System (Get-DefaultAgentSystem $S.Agent.Workspace ([string](Get-ConfigValue $S 'agent.name'))) `
                 -MaxSteps 12 -MaxSeconds 600 -AutoApprove ([bool]$S.Yolo)
+            Set-DeclaredContext $S $job $engineName
             Start-AgentJobRun $S $job
             Move-Item -LiteralPath $f.FullName -Destination (Join-Path $done $f.Name) -Force
         } catch {
@@ -585,6 +599,7 @@ function Invoke-AgentScheduler {
                 -MaxSteps 12 -MaxSeconds 600 -AutoApprove ([bool]$S.Yolo) `
                 -SecondEngine $secondEngine -SecondModel $secondModel -Offload $offload `
                 -Tools ([string]$entry.profile) -WorkingFolder $pinDir
+            Set-DeclaredContext $S $job $engineName
             if ($pinMember) {
                 $job.crew = [string]$pinMember.slug
                 $job.crewName = [string]$pinMember.name
@@ -1091,6 +1106,7 @@ function Invoke-AgentApi {
                 -MaxSteps 16 -MaxSeconds 900 -AutoApprove ([bool]$S.Yolo) `
                 -SecondEngine '' -SecondModel '' -Offload $false `
                 -Tools ([string]$routine.profile) -WorkingFolder $pinDir
+            Set-DeclaredContext $S $job $engineName
             if ($pinMember) {
                 $job.crew = [string]$pinMember.slug
                 $job.crewName = [string]$pinMember.name
