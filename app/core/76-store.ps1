@@ -210,6 +210,7 @@ function Get-StoreUpdates {
                 label            = [string]$a.label
                 installedVersion = [string]$a.installedVersion
                 version          = [string]$a.version
+                requires         = [object[]]@($a.requires)
                 capabilities     = [object[]]@($a.capabilities)
                 sha256           = [string]$a.sha256
             }
@@ -266,6 +267,10 @@ function Get-StoreApps {
             sha256      = [string]$(if ($extra -and $extra.sha256) { $extra.sha256 } else { '' })
             hashAlgo    = [string]$(if ($extra -and $extra.hashAlgo) { $extra.hashAlgo } else { '' })
             declared    = [object[]]@($(if ($m.permissions) { @($m.permissions) } else { @() }))
+            # What the install needs beyond copying files. "docker" means the app
+            # is a launcher and the thing it launches is a container started
+            # separately; the page says so before anyone installs it.
+            requires    = [object[]]@($(if ($m.requires) { @($m.requires) } elseif ($extra -and $extra.requires) { @($extra.requires) } else { @() }))
             capabilities = [object[]]@(Get-AppPackageCapabilities $dir.FullName $m)
         }
     }
@@ -345,6 +350,7 @@ function Install-StoreApp {
         sha256       = $got
         verified     = $verified
         declared     = [object[]]@($(if ($m -and $m.permissions) { @($m.permissions) } else { @() }))
+        requires     = [object[]]@($(if ($m -and $m.requires) { @($m.requires) } else { @() }))
         capabilities = [object[]]@(Get-AppPackageCapabilities $folder $m)
     }
 }
@@ -482,6 +488,7 @@ function Publish-StoreApp {
         sha256       = (Get-AppPackageDigest $dest)
         hashAlgo     = 'content-lf-sha256/1'
         permissions  = [object[]]@($(if ($m.permissions) { @($m.permissions) } else { @() }))
+        requires     = [object[]]@($(if ($m.requires) { @($m.requires) } else { @() }))
         capabilities = [object[]]@(Get-AppPackageCapabilities $dest $m)
     }
     $apps = @()

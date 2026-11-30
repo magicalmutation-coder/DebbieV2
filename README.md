@@ -28,6 +28,8 @@ entrypoint.sh   state wiring, env application, bridge startup, app handoff
 scripts/        env-to-settings helper
 docs/PORTING.md Windows-specific call sites and their status
 docs/M365.md    Microsoft 365 / Graph setup for a new install
+docs/GAMES.md   the game containers and their launcher app
+games/          the game stacks (separate from the agent container)
 ```
 
 All mutable state is redirected to a single volume at `/data`:

@@ -168,6 +168,8 @@ function capsLine(a){
   if (caps.indexOf('server.boot') >= 0) bits.push('<span class="badge">starts at boot</span>');
   if (caps.indexOf('assets.write') >= 0) bits.push('<span class="badge">writes assets</span>');
   if (caps.indexOf('personalities') >= 0) bits.push('<span class="badge" title="adds voices to Settings > Personalities">adds personalities</span>');
+  const req = (a.requires || []).filter(Boolean);
+  if (req.indexOf('docker') >= 0) bits.push('<span class="badge srv" title="the app is a launcher; what it launches is a separate Docker container you start yourself">needs Docker</span>');
   const own = bits.length ? bits.join(' ') : '<span class="badge">page only</span>';
   const asks = declared.length ? ' · asks for ' + esc(declared.join(', ')) : '';
   return own + asks;
@@ -205,6 +207,14 @@ function installConfirm(rec, app){
     lines.push('it can read and write your files and use your network. Only install code you trust.');
   } else if (caps.indexOf('page.sameorigin') >= 0) {
     lines.push('Its page runs inside the dashboard (same origin), so it can read what the dashboard can.');
+  }
+  const needs = ((rec && rec.requires) || []).filter(Boolean);
+  if (needs.indexOf('docker') >= 0) {
+    lines.push('');
+    lines.push('THIS APP IS A LAUNCHER. What it opens runs as a SEPARATE DOCKER CONTAINER,');
+    lines.push('started by you, not by this install:');
+    lines.push('  docker compose -f games/starlanes.compose.yml up -d');
+    lines.push('Until that runs, the app shows its game as down.');
   }
   lines.push('');
   lines.push(rec && rec.sha256

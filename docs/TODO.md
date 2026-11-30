@@ -2,6 +2,13 @@
 
 Open items, with enough detail that they can be picked up cold.
 
+## Recently done
+
+- **StarLanes launcher published** to the `pas` store (`fb6fba5`), declaring
+  `"requires": ["docker"]`. The App Store card now shows **needs Docker** and the
+  install dialog says the game is a separate container the install does not
+  start. See `docs/GAMES.md`.
+
 ## 1. Public multi-game gateway (subdomains)
 
 **Status:** blocked on DNS records (user controls `example.com`, will add later).
