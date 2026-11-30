@@ -25,47 +25,6 @@ services:
     volumes:
       - starlanes-data:/data
 
-  # --- D-World -------------------------------------------------------------
-  dworld:
-    image: dworld:latest
-    container_name: dworld
-    restart: unless-stopped
-    ports:
-      # 8080 on the host is the Ollama WebUI snap; D-World sits on 8088.
-      - "8088:8080"
-
-  # --- SpaceBattle ---------------------------------------------------------
-  # p1 and p2 are the two players' engines; the viewer watches port 3019.
-  sb-p1:
-    image: spacebattle-p1
-    container_name: sb-p1
-    restart: unless-stopped
-    ports:
-      - "9091:9090"
-    networks:
-      - spacebattle
-
-  sb-p2:
-    image: spacebattle-p2
-    container_name: sb-p2
-    restart: unless-stopped
-    ports:
-      - "9092:9090"
-    networks:
-      - spacebattle
-
-  sb-viewer:
-    image: spacebattle-viewer
-    container_name: sb-viewer
-    restart: unless-stopped
-    depends_on:
-      - sb-p1
-      - sb-p2
-    ports:
-      - "3019:3019"
-    networks:
-      - spacebattle
-
   # --- Tap-Tap Adventure ---------------------------------------------------
   # The repository stays at its own path; its data and public/ are mounted so
   # admin edits and sprite uploads persist.
@@ -121,8 +80,3 @@ volumes:
   wtf-mysql-data:
     external: true
     name: wtf-mysql-data
-
-networks:
-  spacebattle:
-    external: true
-    name: spacebattle-net

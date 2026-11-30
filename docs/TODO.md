@@ -6,19 +6,17 @@ Open items, with enough detail that they can be picked up cold.
 
 **Status:** blocked on DNS records (user controls `example.com`, will add later).
 
-Tailscale Funnel gives one hostname and three ports (443/8443/10000), which
-cannot host four games plus a gateway. Subdomains solve it because each game
-then lives at its own root and keeps its absolute links.
+Tailscale Funnel gives one hostname and three ports (443/8443/10000), which is
+not enough for several games plus a gateway. Subdomains solve it because each
+game then lives at its own root and keeps its absolute links.
 
 Plan:
 
-1. DNS: add four A records (or CNAMEs) pointing at the host that runs the
+1. DNS: add two A records (or CNAMEs) pointing at the host that runs the
    container, e.g.
    - `starlanes.example.com`
    - `tap.example.com`
-   - `dworld.example.com`
-   - `space.example.com`
-2. Certificate: one wildcard or four names. Either
+2. Certificate: one wildcard or two names. Either
    - Caddy + **DNS-01** with an API token for the DNS provider (no port
      forwarding needed), or
    - forward public 80/443 to your-host and use HTTP-01.
@@ -27,7 +25,7 @@ Plan:
    443; the games-only vhost then becomes the subdomain routing table.
 4. Caddy: one site block per subdomain, each `reverse_proxy` to its container.
    Keep the static landing page as the gateway index with one card per game.
-5. Gateway page: extend `public/index.html` with cards linking to the four
+5. Gateway page: extend `public/index.html` with cards linking to the two
    subdomains (and to the PowerAgent games if wanted).
 
 Games and their ports (verified locally):
@@ -36,16 +34,16 @@ Games and their ports (verified locally):
 |---|---|---|
 | StarLanes | `starlanes` | 3100 |
 | Tap-Tap Adventure | `wtf-mysql`, `wtf-server`, `wtf-client` | 3001 (client), 8081 (server) |
-| D-World | `dworld` (Java) | 8080 |
-| SpaceBattle | `sb-p1`, `sb-p2`, `sb-viewer` | 9090, 9090, 3019 |
+
+D-World and SpaceBattle were removed: old builds that do not work.
 
 Notes:
 - StarLanes' own compose publishes host 80/443 for its bundled Caddy; run it
   with **3100 only** or it fights Tailscale.
-- **Games are in `games/docker-compose.yml`** (done): StarLanes 3100, D-World
-  8088 (8080 is the Ollama WebUI snap), SpaceBattle viewer 3019, Tap-Tap client
-  3001 / server 8081. All `restart: unless-stopped`. The subdomain routing in
-  step 4 still has to point at these ports.
+- **Games are in `games/docker-compose.yml`** (done): StarLanes 3100,
+  SpaceBattle viewer 3019, Tap-Tap client 3001 / server 8081. All
+  `restart: unless-stopped`. The subdomain routing in step 4 still has to point
+  at these ports.
 
 ## 2. Home / garage notifications
 

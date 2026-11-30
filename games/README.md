@@ -1,6 +1,6 @@
 # Games
 
-The four game stacks, kept out of the agent container so a game restart never
+The game stacks, kept out of the agent container so a game restart never
 touches the dashboard.
 
 ```sh
@@ -13,8 +13,6 @@ docker compose ps
 |---|---|---|
 | **StarLanes** — space trading | http://127.0.0.1:3100 | `starlanes` |
 | **Tap-Tap Adventure** | http://127.0.0.1:3001 (client) · :8081 (server) | `wtf-mysql`, `wtf-server`, `wtf-client` |
-| **D-World** | http://127.0.0.1:8088 (8080 is the Ollama WebUI snap) | `dworld` |
-| **SpaceBattle** | http://127.0.0.1:3019 (viewer) · :9091 / :9092 (players) | `sb-p1`, `sb-p2`, `sb-viewer` |
 
 Notes:
 
@@ -34,5 +32,5 @@ Notes:
 ## Public access
 
 Today only the PowerAgent game pages are public, through Tailscale Funnel on
-`https://your-host.tailnet.ts.net`. Making these four public needs
+`https://your-host.tailnet.ts.net`. Making these two public needs
 subdomains — see `../docs/TODO.md`.
