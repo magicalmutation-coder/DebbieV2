@@ -49,6 +49,12 @@ services:
       PA_AUTH_TOKEN: ${PA_AUTH_TOKEN:-}
       # Optional. Address guests use for game invites.
       PA_GUEST_URL: ${PA_GUEST_URL:-}
+      # The StarLanes launcher logs in to the game server-side to read the
+      # galaxy telemetry (the same owner account the game seeds). Keep these
+      # equal to STARLANES_ADMIN_USER / STARLANES_ADMIN_PASS in games/.env.
+      PA_STARLANES_URL: ${PA_STARLANES_URL:-http://host.docker.internal:3100}
+      PA_STARLANES_USER: ${PA_STARLANES_USER:-owner}
+      PA_STARLANES_PASS: ${PA_STARLANES_PASS:-}
 
     volumes:
       # Single persistent volume: all mutable state is symlinked into /data.

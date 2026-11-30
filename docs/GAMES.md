@@ -6,7 +6,8 @@ small app that shows it and offers a link.
 
 ```
 games/docker-compose.yml          the game stacks (StarLanes, Tap-Tap Adventure)
-app/modules/starlanes/            the launcher app: page, status route, tool
+games/.env(.example)              the game owner account + LLM wiring
+app/modules/starlanes/            the launcher app: page, status/telemetry routes, tools
 pas/starlanes/                    the same app, published to the App Store
 ```
 
@@ -51,6 +52,55 @@ STARLANES_MODEL: gemma4:e2b-it-qat
 `host.docker.internal` is added via `extra_hosts: host-gateway`. The host's
 Ollama must be listening on all interfaces (`0.0.0.0:11434`, the snap is).
 
+## The game's owner is the dashboard's owner
+
+StarLanes seeds one admin account. That account is **the same person who owns
+the dashboard**, not a separate captain: the game reads `STARLANES_ADMIN_USER`
+(default `owner`) instead of having the name baked in.
+
+```ini
+# games/.env   (gitignored)
+STARLANES_ADMIN_USER=owner
+STARLANES_ADMIN_PASS=<same value as in the dashboard .env>
+STARLANES_ADMIN_SYNC=1
+```
+
+- `STARLANES_ADMIN_SYNC=1` applies the password on boot. It UPDATEs the password
+  columns only — an authenticator already set up on that account keeps working
+  (the game's own `upsertUser` is `INSERT OR REPLACE`, which would wipe 2FA).
+- The game's account and the dashboard's account are still **separate stores**
+  with separate sessions: changing one does not change the other. Keeping the
+  passwords equal is a choice made in the two `.env` files, not a shared login.
+
+## Telemetry: the agent can see the game
+
+The launcher logs in to the game server-side (JSON `POST /login`, `starlanes`
+cookie held in memory, refreshed every 20 minutes) and reads
+`/api/games/trade/agent-snapshot`. Nothing is written; no game password ever
+reaches the browser.
+
+```ini
+# .env, for the agent container
+PA_STARLANES_URL=http://host.docker.internal:3100
+PA_STARLANES_USER=owner
+PA_STARLANES_PASS=<game admin password>
+```
+
+The same values are passed through `docker-compose.yml`; they must match
+`STARLANES_ADMIN_USER` / `STARLANES_ADMIN_PASS` in `games/.env` or the game
+answers 401 and the tool says so.
+
+| Surface | What it shows |
+|---|---|
+| Page pills | ship, credits, energy, sector, captain count, charted sectors |
+| `GET /api/modules/starlanes/captain` | `captain`, `galaxy`, `captains[]`, `ms` |
+| `starlanes_captain` tool | one sentence the agent can quote: ship, credits, energy, hold, position, galaxy counters, other captains |
+| `starlanes_status` tool | up/down, HTTP status, latency, page title |
+
+The snapshot is the game's own galaxy tick, which costs ~1 s, so the module
+caches it for 10 seconds. A move made in the game appears within that window;
+`refresh` on the page re-reads it after the cache expires.
+
 ## Installing the app from the store
 
 Apps → App Store → pull `pas` → **StarLanes**. The card is marked **needs
@@ -58,7 +108,9 @@ Docker** (the manifest declares `"requires": ["docker"]`) and the install
 dialog says the game is a separate container that the install does not start.
 
 After install, open **Apps → StarLanes**. It shows the game's status, embeds it,
-and gives the agent a `starlanes_status` tool.
+and gives the agent `starlanes_status` and `starlanes_captain` tools. The store
+package carries the same module (version 1.1); its README repeats the owner and
+telemetry variables above.
 
 ## Public access
 

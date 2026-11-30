@@ -21,7 +21,13 @@ services:
     environment:
       PORT: "3100"
       STARLANES_DB: /data/starlanes.db
+      # The owner of the game is the same person who owns the dashboard, not a
+      # second account: STARLANES_ADMIN_USER is seeded as the game's admin.
+      # STARLANES_ADMIN_SYNC=1 pushes the password on boot (password columns
+      # only, so an authenticator on the account survives).
+      STARLANES_ADMIN_USER: ${STARLANES_ADMIN_USER:-owner}
       STARLANES_ADMIN_PASS: ${STARLANES_ADMIN_PASS:-admin}
+      STARLANES_ADMIN_SYNC: ${STARLANES_ADMIN_SYNC:-1}
       # The AI captains need an LLM. Use the Ollama already running on the
       # host (it has the models); the game's own sidecar is optional.
       STARLANES_PROVIDER: ${STARLANES_PROVIDER:-ollama}

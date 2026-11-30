@@ -4,6 +4,11 @@ Open items, with enough detail that they can be picked up cold.
 
 ## Recently done
 
+- **StarLanes telemetry**: the game's owner is the dashboard's primary user
+  (`STARLANES_ADMIN_USER`, default `owner`), its password syncs from `games/.env`
+  without wiping 2FA, and the launcher reads the galaxy snapshot server-side.
+  Page pills, `GET /api/modules/starlanes/captain` and the `starlanes_captain`
+  tool all come from one cached read. See `docs/GAMES.md`.
 - **StarLanes launcher published** to the `pas` store (`fb6fba5`), declaring
   `"requires": ["docker"]`. The App Store card now shows **needs Docker** and the
   install dialog says the game is a separate container the install does not
