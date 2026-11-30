@@ -26,6 +26,11 @@ if (Test-Path -LiteralPath $script:HttpModule) {
 $script:WaRoot = Join-Path $script:AppRoot 'bridges\whatsapp'
 $script:BridgeScript = Join-Path $script:WaRoot 'app.py'
 $script:Python = Join-Path $script:WaRoot '.venv\Scripts\python.exe'
+if (-not (Test-Path -LiteralPath $script:Python)) {
+    # V2 (Linux): a POSIX venv puts the interpreter under bin/.
+    $alt = Join-Path $script:WaRoot '.venv/bin/python'
+    if (Test-Path -LiteralPath $alt) { $script:Python = $alt }
+}
 
 function Get-WaJobsDir {
     $dir = Join-Path $script:AppRoot 'jobs'
@@ -203,7 +208,7 @@ function Start-WaBridge {
     try {
         $proc = Start-Process -FilePath $script:Python `
             -ArgumentList $args `
-            -WorkingDirectory $script:WaRoot -PassThru -WindowStyle Hidden `
+            -WorkingDirectory $script:WaRoot -PassThru `
             -RedirectStandardOutput $log -RedirectStandardError $err
     } catch {
         return [pscustomobject]@{ ok = $false; error = $_.Exception.Message }

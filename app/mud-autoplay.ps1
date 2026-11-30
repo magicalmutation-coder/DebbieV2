@@ -253,8 +253,12 @@ $o = (Invoke-WebRequest "$Base/api/modules/terminal/output?id=$sid&tail=1&chars=
 if ($o.text) { Write-Host ([string]$o.text) }
 
 Write-Host '=== rooms'
-$exe = 'D:\ocg\poweragent\vendor\sqlite\sqlite3.exe'
-$db = 'D:\ocg\poweragent\jobs\memories.db'
+$exe = Join-Path $PSScriptRoot 'vendor\sqlite\sqlite3.exe'
+if (-not (Test-Path -LiteralPath $exe)) {
+    $c = Get-Command 'sqlite3' -ErrorAction SilentlyContinue
+    if ($c) { $exe = $c.Source }
+}
+$db = Join-Path $PSScriptRoot 'jobs\memories.db'
 if ((Test-Path $exe) -and (Test-Path $db)) {
     ("SELECT COUNT(*) FROM mud_rooms WHERE world = '$World';") | & $exe $db 2>&1 | ForEach-Object { Write-Host ('  total: ' + $_) }
 }

@@ -23,6 +23,13 @@ if [ "${PA_VNC:-0}" = "1" ]; then
   echo "Sign-in display: http://<host>:6080/vnc.html"
 fi
 
+# Seed the volume's data dir from the image: data/ ships content (the shades
+# atlas, matrix/menus) that the symlink would otherwise hide. No-clobber, so the
+# operator's own files always win and this is safe on every boot.
+if [ -d /app/data ]; then
+  cp -an /app/data/. /data/data/ 2>/dev/null || true
+fi
+
 # Point the app's mutable directories at the one persistent volume.
 for d in jobs data workspace media; do
   rm -rf "/app/$d"
@@ -189,6 +196,14 @@ for i in $(seq 1 60); do
   fi
   sleep 1
 done
+
+# ---- WhatsApp bridge ------------------------------------------------------
+# Started independently of the dashboard: a linked device must keep receiving
+# with no page open. Only when the operator has WhatsApp enabled in settings.
+if python3 -c "import json,sys;d=json.load(open('/data/ollamamon.settings.json'));sys.exit(0 if d.get('whatsapp') else 1)" 2>/dev/null; then
+  pwsh -NoProfile -File /app/start-whatsapp.ps1 -Quiet \
+    >> /data/logs/whatsapp-autostart.log 2>&1 &
+fi
 
 # ---- PowerAgent -----------------------------------------------------------
 args=(-NoProfile -File /app/poweragent.ps1

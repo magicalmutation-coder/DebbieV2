@@ -19,6 +19,11 @@ $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 $bridgeRoot = Join-Path $root 'bridges\whatsapp'
 $python = Join-Path $bridgeRoot '.venv\Scripts\python.exe'
+if (-not (Test-Path -LiteralPath $python)) {
+    # V2 (Linux): a POSIX venv puts the interpreter under bin/.
+    $alt = Join-Path $bridgeRoot '.venv/bin/python'
+    if (Test-Path -LiteralPath $alt) { $python = $alt }
+}
 $scriptPath = Join-Path $bridgeRoot 'app.py'
 $jobs = Join-Path $root 'jobs'
 $log = Join-Path $jobs 'whatsapp-bridge.log'

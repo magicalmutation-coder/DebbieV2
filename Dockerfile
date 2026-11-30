@@ -68,6 +68,13 @@ COPY --from=ollama-trim /usr/lib/ollama /usr/lib/ollama
 # bridge is the copy under app/bridges/copilot (the current, refresh-capable one).
 COPY app/ /app/
 
+# WhatsApp bridge: neonize speaks the phone's own protocol (no Node, no browser).
+# faster-whisper (voice-note transcription) is optional and ~600 MB, so it is left
+# out; the bridge still links, reads and sends, it just does not transcribe.
+RUN /usr/bin/python3 -m venv /app/bridges/whatsapp/.venv \
+ && /app/bridges/whatsapp/.venv/bin/pip install --no-cache-dir \
+      'fastapi>=0.110' 'uvicorn>=0.29' 'segno>=1.6' 'pillow>=10.0' 'neonize>=0.12'
+
 # Linux compatibility + startup.
 COPY linux-compat.psm1 /app/linux-compat.psm1
 COPY scripts/apply-env.py /usr/local/bin/apply-env.py
