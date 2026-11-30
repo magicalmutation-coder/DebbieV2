@@ -1,5 +1,28 @@
 # Deploying DebbieV2
 
+## First run
+
+```sh
+cp .env.example .env          # edit it
+#   PA_TLS_DOMAIN=<machine>.<tailnet>.ts.net   (for public game invites)
+docker compose up -d --build
+```
+
+`PA_TLS_DOMAIN` is the only host-specific value. It is used for two things:
+
+- the public games vhost (Caddy on `8443`, fronted by Tailscale Funnel), and
+- `games.guestUrl`, which is derived as `https://<PA_TLS_DOMAIN>` unless
+  `PA_GUEST_URL` overrides it.
+
+Enable Funnel once on the host if you want guests without a tailnet:
+
+```sh
+sudo tailscale funnel --bg 8443
+```
+
+Leave `PA_TLS_DOMAIN` empty for a fully private install — the dashboard then
+runs on `http://<host>:7795` and nothing is public.
+
 The image is self-contained — app, Copilot bridge, browser and Ollama all run
 inside it. Only one thing is host-specific: the `debbiev2-state` Docker volume,
 which holds runs, settings, models and the bridge session.

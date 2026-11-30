@@ -238,6 +238,14 @@ if [ -n "${PA_TLS_DOMAIN:-}" ]; then
 	}
 
 	handle {
+		# Static, no JavaScript, no cookies: lock it down hard.
+		header {
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+			Referrer-Policy no-referrer
+			X-Robots-Tag noindex
+			Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+		}
 		try_files {path} /index.html
 		file_server
 	}

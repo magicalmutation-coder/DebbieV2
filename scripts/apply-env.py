@@ -34,6 +34,9 @@ for provider in settings.get("providers", []):
         provider["baseUrl"] = f"http://127.0.0.1:{port}/v1"
 
 guest = os.environ.get("PA_GUEST_URL")
+if not guest and os.environ.get("PA_TLS_DOMAIN"):
+    # One variable for a new setup: the public name is the guest address too.
+    guest = "https://" + os.environ["PA_TLS_DOMAIN"]
 if guest:
     settings["games.guestUrl"] = guest
 
