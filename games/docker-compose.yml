@@ -1,0 +1,128 @@
+# The four game stacks, kept separate from the agent container.
+#
+#   cd games && docker compose up -d
+#
+# Every service publishes only its own game port. Nothing here may bind host
+# 80/443: Tailscale owns 443 on this box.
+#
+# Volumes are declared external so the existing saves are reused instead of
+# being recreated under a new project name.
+
+name: games
+
+services:
+  # --- StarLanes (space trading) -------------------------------------------
+  starlanes:
+    image: starlanes:latest
+    container_name: starlanes
+    restart: unless-stopped
+    ports:
+      - "3100:3100"
+    environment:
+      PORT: "3100"
+      STARLANES_DB: /data/starlanes.db
+      STARLANES_ADMIN_PASS: ${STARLANES_ADMIN_PASS:-admin}
+    volumes:
+      - starlanes-data:/data
+
+  # --- D-World -------------------------------------------------------------
+  dworld:
+    image: dworld:latest
+    container_name: dworld
+    restart: unless-stopped
+    ports:
+      # 8080 on the host is the Ollama WebUI snap; D-World sits on 8088.
+      - "8088:8080"
+
+  # --- SpaceBattle ---------------------------------------------------------
+  # p1 and p2 are the two players' engines; the viewer watches port 3019.
+  sb-p1:
+    image: spacebattle-p1
+    container_name: sb-p1
+    restart: unless-stopped
+    ports:
+      - "9091:9090"
+    networks:
+      - spacebattle
+
+  sb-p2:
+    image: spacebattle-p2
+    container_name: sb-p2
+    restart: unless-stopped
+    ports:
+      - "9092:9090"
+    networks:
+      - spacebattle
+
+  sb-viewer:
+    image: spacebattle-viewer
+    container_name: sb-viewer
+    restart: unless-stopped
+    depends_on:
+      - sb-p1
+      - sb-p2
+    ports:
+      - "3019:3019"
+    networks:
+      - spacebattle
+
+  # --- Tap-Tap Adventure ---------------------------------------------------
+  # The repository stays at its own path; its data and public/ are mounted so
+  # admin edits and sprite uploads persist.
+  wtf-mysql:
+    image: mysql:8.0
+    container_name: wtf-mysql
+    restart: unless-stopped
+    command: --default-authentication-plugin=mysql_native_password
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_DATABASE: wtfadventure
+      MYSQL_USER: wtfuser
+      MYSQL_PASSWORD: wtfpass
+    volumes:
+      - wtf-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  wtf-server:
+    image: tap-tap-adventure-wtf-server:latest
+    container_name: wtf-server
+    restart: unless-stopped
+    depends_on:
+      wtf-mysql:
+        condition: service_healthy
+    volumes:
+      - /home/user/magical-mutation-adventure/server/config.docker.json:/usr/src/app/config.json
+      - /home/user/magical-mutation-adventure/server/data:/usr/src/app/data
+      - /home/user/magical-mutation-adventure/public:/usr/src/app/public
+    environment:
+      TTA_AGENT_API_KEY: ${TTA_AGENT_API_KEY:-}
+    ports:
+      - "8081:8081"
+
+  wtf-client:
+    image: tap-tap-adventure-wtf-client:latest
+    container_name: wtf-client
+    restart: unless-stopped
+    depends_on:
+      - wtf-server
+    volumes:
+      - /home/user/magical-mutation-adventure/public:/usr/src/app/public
+    ports:
+      - "3001:3000"
+
+volumes:
+  starlanes-data:
+    external: true
+    name: starlanes-data
+  wtf-mysql-data:
+    external: true
+    name: wtf-mysql-data
+
+networks:
+  spacebattle:
+    external: true
+    name: spacebattle-net

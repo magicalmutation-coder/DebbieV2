@@ -42,8 +42,10 @@ Games and their ports (verified locally):
 Notes:
 - StarLanes' own compose publishes host 80/443 for its bundled Caddy; run it
   with **3100 only** or it fights Tailscale.
-- The games are currently started by hand. Add a compose file for them (with
-  `restart: unless-stopped` where wanted) so a reboot brings them back.
+- **Games are in `games/docker-compose.yml`** (done): StarLanes 3100, D-World
+  8088 (8080 is the Ollama WebUI snap), SpaceBattle viewer 3019, Tap-Tap client
+  3001 / server 8081. All `restart: unless-stopped`. The subdomain routing in
+  step 4 still has to point at these ports.
 
 ## 2. Home / garage notifications
 
