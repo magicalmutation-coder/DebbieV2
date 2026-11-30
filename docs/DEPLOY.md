@@ -41,6 +41,26 @@ To reuse an engine you already run rather than the bundled one, set
 Back up the `debbiev2-state` volume; it contains every run, the settings file and
 the Copilot bridge session.
 
+## Public game invites (guests without Tailscale)
+
+The owner reaches the dashboard over the tailnet (`http://your-host:7795` —
+WireGuard already encrypts that). Guests cannot join a tailnet, so game invites
+use **Tailscale Funnel**, which terminates TLS on the host at 443 and proxies
+to the container's `8443`.
+
+1. In the tailnet admin, allow Funnel for this node.
+2. On the host: `sudo tailscale funnel --bg 8443`
+3. Set `PA_TLS_DOMAIN=<machine>.<tailnet>.ts.net` (see `.env`) and restart. The
+   entrypoint starts Caddy on 8443 with an allowlist:
+   - `/api/modules/games*`, `/assets/*`, `/favicon.ico` → forwarded
+   - everything else → 404
+4. Set `games.guestUrl` to `https://<machine>.<tailnet>.ts.net`; invite links are
+   built from it.
+
+Do **not** publish 443/80 from the container: Tailscale owns 443 on the host.
+The allowlist is what keeps the dashboard, settings and agent private while the
+game board is public. A seat link is a bearer token — hand it only to the guest.
+
 ## Moving between hosts
 
 ```sh

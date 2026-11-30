@@ -15,6 +15,9 @@ app/backups/
 **/session/
 **/profile/Default/Network/Cookies
 
+# Local deployment values (host name, etc). Never committed.
+.env
+
 # Secrets — PowerAgent's own export rules refuse these. Never commit them.
 creds.env
 mcp.json

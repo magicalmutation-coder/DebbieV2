@@ -8,6 +8,9 @@ services:
 
     ports:
       - "7795:7795"
+      # Games-only vhost for Tailscale Funnel. Funnel owns host 443 and
+      # terminates TLS there, so the container must NOT publish 443/80.
+      - "8443:8443"
       # noVNC: only needed for the one-time Copilot sign-in window.
       - "6080:6080"
 
@@ -30,6 +33,9 @@ services:
       PA_UI_PORT: "7795"
       PA_BIND_ADDRESS: "0.0.0.0"
       PA_COPILOT_PORT: "8100"
+      # HTTPS host name. Leave empty for plain HTTP; set it (plus cert.pem and
+      # key.pem in /data/caddy) to run Caddy in front of the dashboard.
+      PA_TLS_DOMAIN: ${PA_TLS_DOMAIN:-}
       # 1 requires an authenticator code for remote sign-in. Leave 0 until you
       # have set one up in Settings > Security.
       PA_REQUIRE_TOTP: ${PA_REQUIRE_TOTP:-0}

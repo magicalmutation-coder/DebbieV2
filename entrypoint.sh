@@ -205,6 +205,34 @@ if python3 -c "import json,sys;d=json.load(open('/data/ollamamon.settings.json')
     >> /data/logs/whatsapp-autostart.log 2>&1 &
 fi
 
+# ---- HTTPS (optional) -----------------------------------------------------
+# Caddy fronts the dashboard when PA_TLS_DOMAIN is set AND a certificate is in
+# /data/caddy (e.g. from `tailscale cert`). Without both, HTTP on PA_UI_PORT is
+# still served and nothing changes.
+if [ -n "${PA_TLS_DOMAIN:-}" ]; then
+  cat > /data/caddy/Caddyfile <<EOF
+{
+	admin off
+}
+
+# Guests (game invites) cannot join a tailnet. Tailscale Funnel terminates TLS
+# on the host at 443 and proxies here, so this vhost exposes the game module and
+# its assets and nothing else - the dashboard, settings and agent stay private.
+:8443 {
+	@games path /api/modules/games* /assets/* /favicon.ico
+	handle @games {
+		reverse_proxy 127.0.0.1:${PA_UI_PORT}
+	}
+	handle {
+		respond "not found" 404
+	}
+}
+EOF
+  caddy run --config /data/caddy/Caddyfile --adapter caddyfile \
+    > /data/logs/caddy.log 2>&1 &
+  echo "Public games (Funnel): https://${PA_TLS_DOMAIN}"
+fi
+
 # ---- PowerAgent -----------------------------------------------------------
 args=(-NoProfile -File /app/poweragent.ps1
       -Port "$PA_UI_PORT"
