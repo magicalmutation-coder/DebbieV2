@@ -21,6 +21,8 @@ services:
       # an external engine (e.g. http://host.docker.internal:11434) to reuse one.
       PA_OLLAMA_IN_CONTAINER: "1"
       PA_OLLAMA_HOST: ${PA_OLLAMA_HOST:-http://127.0.0.1:11434}
+      # Monitor reads the bundled engine's log; blank lets the app guess.
+      OLLAMA_LOG: ${OLLAMA_LOG:-/data/logs/ollama.log}
       # Optional: comma-separated models to pull on first boot.
       PA_OLLAMA_PULL: ${PA_OLLAMA_PULL:-}
       PA_UI_PORT: "7795"

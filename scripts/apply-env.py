@@ -19,6 +19,8 @@ hosts["ollama"] = ollama_host
 # The engine address is a separate setting from the monitor's host list.
 config = settings.setdefault("config", {})
 config["engine.ollamaHost"] = ollama_host
+if os.environ.get("OLLAMA_LOG"):
+    config["engine.ollamaLog"] = os.environ["OLLAMA_LOG"]
 # Upstream defaults to true; a fresh container has no authenticator yet, so
 # password-only remote sign-in is the V2 default until one is set up.
 config["auth.requireTotp"] = os.environ.get("PA_REQUIRE_TOTP", "0") == "1"

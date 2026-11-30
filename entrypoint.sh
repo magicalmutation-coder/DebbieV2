@@ -104,6 +104,10 @@ if [ "$PA_OLLAMA_IN_CONTAINER" = "1" ]; then
     sleep 1
   done
   PA_OLLAMA_HOST="${PA_OLLAMA_HOST:-http://127.0.0.1:11434}"
+  # Where PowerAgent's monitor should read Ollama's traffic from. The bundled
+  # engine logs to /data/logs/ollama.log; without this the dashboard looks in
+  # ~/ollama/server.log and reports the log MISSING.
+  export OLLAMA_LOG="${OLLAMA_LOG:-/data/logs/ollama.log}"
 
   # Optional first-boot model pulls, in the background so startup is not blocked.
   if [ -n "${PA_OLLAMA_PULL:-}" ]; then
