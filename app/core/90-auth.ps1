@@ -402,6 +402,14 @@ function Invoke-HttpRequest {
             Send-StaticFile $Ctx (Join-Path (Join-Path (Join-Path $script:AppRoot 'modules') 'games') 'games.html') 'text/html; charset=utf-8'
             return
         }
+        # The player sign-in page. Public by design: it is how someone without a
+        # dashboard session reaches the games. It only talks to the three public
+        # gameusers routes; everything else still needs a session.
+        if ($method -eq 'GET' -and $path -eq '/games/login') {
+            Send-StaticFile $Ctx (Join-Path (Join-Path (Join-Path $script:AppRoot 'modules') 'gameusers') 'login.html') 'text/html; charset=utf-8'
+            return
+        }
+
         if ($method -eq 'GET' -and $path -like '/play/*') {
             $rel = $path.Substring('/play/'.Length)
             $playTypes = @{
@@ -435,7 +443,13 @@ function Invoke-HttpRequest {
         # create a table without a dashboard session; a stranger still gets 403 from
         # the module.
         $guestApi = ($path -like '/api/modules/games*')
-        if (-not $guestApi -and -not (Test-RequestAuth $Ctx $S)) {
+        # Player sign-in is public by design - it is how someone without a
+        # dashboard account gets one. Only these three paths: the management
+        # routes under /api/modules/gameusers stay behind the session gate.
+        $publicPlayer = ($path -eq '/api/modules/gameusers/login' -or
+                         $path -eq '/api/modules/gameusers/me' -or
+                         $path -eq '/api/modules/gameusers/logout')
+        if (-not $guestApi -and -not $publicPlayer -and -not (Test-RequestAuth $Ctx $S)) {
             if ($path -like '/api/*' -or $path -eq '/events') {
                 Send-JsonResponse $Ctx ([pscustomobject]@{ error = 'unauthorised - sign in at /login' }) 401
             } else {

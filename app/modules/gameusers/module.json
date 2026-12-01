@@ -1,0 +1,37 @@
+{
+  "name": "gameusers",
+  "label": "Game users",
+  "description": "The people who can sign in to the games: one identity per person, separate from the operator account, with contact fields, notes, block and password reset, and a signed session. Games are told who is playing; they never see the password. Player management lives in Settings > Game users.",
+  "version": "1.0",
+  "enabledByDefault": true,
+  "category": "Games",
+  "symbol": "agent",
+  "routes": true,
+  "settings": true,
+  "settingsLabel": "Game users",
+  "settingsSection": "Games",
+  "help": {
+    "steps": [
+      [
+        "Add a player",
+        "Settings > Game users. The login name is what they type; the display name is what other players see. A password of 10+ characters is required. Email, phone and country are optional and only used for contact and recovery."
+      ],
+      [
+        "Block, reset, remove",
+        "Each row has its own actions: block stops a sign-in without deleting the record, reset sets a new password (an authenticator already set up is kept), remove deletes the player. Notes are for the operator and never reach the player."
+      ],
+      [
+        "Separate from the agent",
+        "A player is not an operator: this directory has no access to the dashboard, settings, jobs or the shell. The operator account in Settings > Security is a different store."
+      ]
+    ],
+    "fixes": [
+      [
+        "A player cannot sign in",
+        "Check the status (blocked?), the password (reset it here) and whether an authenticator is on - if it is, the six-digit code is required. Five wrong passwords lock the player for five minutes; the lock clears itself or resets."
+      ]
+    ],
+    "shortcuts": [],
+    "slash": []
+  }
+}

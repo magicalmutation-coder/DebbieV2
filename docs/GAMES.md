@@ -182,6 +182,21 @@ telemetry variables above.
 5. **Do not** put the game inside the agent container. The split is the point:
    game restarts cannot touch jobs, M365 sessions or models.
 
+## Player accounts
+
+Players are **not** operator accounts. They live in the `people` table of
+`jobs/games.db` and are managed in **Settings > Game users**: add, edit contact
+fields and notes, block/unblock, reset a password, remove. Passwords are
+PBKDF2-SHA256; five wrong attempts lock a player for five minutes.
+
+They sign in at **`/games/login`** (public page, separate from the dashboard
+login). A successful sign-in sets `pa_person`, a signed, HttpOnly cookie valid
+for seven days; `GET /api/modules/gameusers/me` says who it is. Games do not see
+the password.
+
+Today the games still use their own login; reading this session (proxy identity)
+is the next phase, described in `IDENTITY.md`.
+
 ## Public access
 
 Today the private dashboard and the games are reachable over the tailnet. Making

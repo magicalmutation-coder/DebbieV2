@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game users - PowerAgent</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<script src="/assets/embed.js"></script>
+<style>
+  :root{--panel:#0c121b;--good:#34d399;--bad:#f87171;--warn:#fbbf24}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font:13px/1.5 var(--sans)}
+  body{padding:16px 18px 28px}
+  h1{font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 2px}
+  .sub{color:var(--dim2);font-size:12px;margin:0 0 14px}
+  .card{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px 14px;margin-bottom:14px}
+  .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .grid .wide{grid-column:span 2}
+  label{display:block;font-size:11px;color:var(--dim);letter-spacing:.05em;margin:0 0 3px}
+  input,textarea{width:100%;background:#040e18;border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px 9px;font:13px var(--sans)}
+  textarea{min-height:54px;resize:vertical}
+  button{font:600 12px var(--sans);padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#131a2e;color:var(--txt);cursor:pointer}
+  button:hover{border-color:var(--accent,#22d3ee);color:var(--accent,#22d3ee)}
+  button.primary{border-color:rgba(34,211,238,.55);color:#a5f3fc}
+  button.warn{border-color:rgba(248,113,113,.5);color:#fecaca}
+  .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding:9px 0}
+  .row:first-of-type{border-top:0}
+  .who{min-width:180px}
+  .who b{display:block}
+  .who span{color:var(--dim2);font-size:11.5px}
+  .meta{color:var(--dim2);font-size:11.5px;flex:1;min-width:180px}
+  .pill{border:1px solid var(--line);border-radius:99px;padding:1px 8px;font-size:11px}
+  .pill.blocked{color:#fecaca;border-color:rgba(248,113,113,.45)}
+  .pill.ok{color:#bbf7d0;border-color:rgba(52,211,153,.4)}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+  .note{margin-left:8px;color:var(--dim2);font-size:11.5px}
+  details.edit{margin:6px 0 0 0}
+  details.edit summary{cursor:pointer;color:var(--dim);font-size:11.5px}
+  details.edit .grid{margin-top:8px}
+  .empty{color:var(--dim2);padding:10px 0}
+  .err{color:#fecaca}
+</style>
+</head>
+<body>
+  <h1>Game users</h1>
+  <p class="sub">One identity per player, separate from the operator account. Players sign in at <a href="/games/login" target="_blank" rel="noopener">/games/login</a>; games never see the password.</p>
+
+  <div class="card">
+    <div class="grid">
+      <div><label>Login name</label><input id="aName" placeholder="alex" autocomplete="off"></div>
+      <div><label>Display name</label><input id="aDisplay" placeholder="Alex" autocomplete="off"></div>
+      <div><label>Email</label><input id="aEmail" placeholder="alex@example.com" autocomplete="off"></div>
+      <div><label>Phone</label><input id="aPhone" placeholder="+44..." autocomplete="off"></div>
+      <div><label>Country</label><input id="aCountry" placeholder="GB" autocomplete="off"></div>
+      <div><label>Password (10+)</label><input id="aPass" type="password" autocomplete="new-password"></div>
+      <div class="wide"><label>Notes (operator only)</label><input id="aNotes" placeholder="invited by ..." autocomplete="off"></div>
+      <div style="display:flex;align-items:flex-end"><button class="primary" id="addBtn" type="button">add player</button></div>
+    </div>
+    <div class="note" id="addNote"></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+      <b style="font-size:12px;letter-spacing:.08em;color:var(--dim)">PLAYERS</b>
+      <span class="meta" id="count"></span>
+      <button id="refresh" type="button" style="margin-left:auto">refresh</button>
+    </div>
+    <div id="list" class="empty">loading…</div>
+  </div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let PEOPLE = [];
+
+async function api(path, body) {
+  const r = await fetch('/api/modules/gameusers/' + path, body === undefined ? { cache: 'no-store' } : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+  return j;
+}
+
+function when(t) {
+  if (!t) return 'never';
+  const d = new Date(t);
+  return isNaN(d) ? String(t) : d.toLocaleString();
+}
+
+function render() {
+  $('count').textContent = PEOPLE.length ? (PEOPLE.length + ' player' + (PEOPLE.length === 1 ? '' : 's')) : '';
+  if (!PEOPLE.length) { $('list').className = 'empty'; $('list').textContent = 'no players yet - add one above'; return; }
+  $('list').className = '';
+  $('list').innerHTML = PEOPLE.map(p => {
+    const blocked = p.status === 'blocked';
+    const contact = [p.email, p.phone, p.country].filter(Boolean).join(' · ');
+    return '<div class="row" data-id="' + p.id + '">' +
+      '<div class="who"><b>' + esc(p.display || p.name) + '</b><span>' + esc(p.name) + (p.totp_on ? ' · 2FA' : '') + '</span></div>' +
+      '<div class="meta">' + esc(contact || 'no contact') + '<br>last seen ' + esc(when(p.seen)) +
+        (p.notes ? '<br><i>' + esc(p.notes) + '</i>' : '') + '</div>' +
+      '<span class="pill ' + (blocked ? 'blocked' : 'ok') + '">' + (blocked ? 'blocked' : 'active') + '</span>' +
+      '<div class="acts">' +
+        '<button type="button" data-act="edit">edit</button>' +
+        '<button type="button" data-act="reset">reset</button>' +
+        '<button type="button" data-act="block">' + (blocked ? 'unblock' : 'block') + '</button>' +
+        '<button type="button" class="warn" data-act="remove">remove</button>' +
+      '</div></div>' +
+      '<details class="edit" data-edit="' + p.id + '"><summary>edit details</summary>' +
+        '<div class="grid">' +
+          '<div><label>Display</label><input data-f="display" value="' + esc(p.display || '') + '"></div>' +
+          '<div><label>Email</label><input data-f="email" value="' + esc(p.email || '') + '"></div>' +
+          '<div><label>Phone</label><input data-f="phone" value="' + esc(p.phone || '') + '"></div>' +
+          '<div><label>Country</label><input data-f="country" value="' + esc(p.country || '') + '"></div>' +
+          '<div class="wide"><label>Notes</label><input data-f="notes" value="' + esc(p.notes || '') + '"></div>' +
+          '<div style="display:flex;align-items:flex-end"><button type="button" data-act="save">save</button></div>' +
+        '</div></details>';
+  }).join('');
+}
+
+async function load() {
+  try {
+    const j = await api('list');
+    PEOPLE = j.people || [];
+    render();
+  } catch (e) {
+    $('list').className = 'empty err';
+    $('list').textContent = 'could not read the players: ' + e.message;
+  }
+}
+
+async function add() {
+  const body = {
+    name: $('aName').value.trim(),
+    display: $('aDisplay').value.trim(),
+    email: $('aEmail').value.trim(),
+    phone: $('aPhone').value.trim(),
+    country: $('aCountry').value.trim(),
+    password: $('aPass').value,
+    notes: $('aNotes').value.trim()
+  };
+  $('addNote').textContent = '';
+  if (!body.name || !body.password) { $('addNote').className = 'note err'; $('addNote').textContent = 'a login name and a password are required'; return; }
+  try {
+    const j = await api('add', body);
+    PEOPLE = j.people || PEOPLE;
+    ['aName','aDisplay','aEmail','aPhone','aCountry','aPass','aNotes'].forEach(k => { $(k).value = ''; });
+    $('addNote').className = 'note';
+    $('addNote').textContent = 'added ' + body.name;
+    render();
+  } catch (e) {
+    $('addNote').className = 'note err';
+    $('addNote').textContent = 'could not add: ' + e.message;
+  }
+}
+
+$('list').addEventListener('click', async ev => {
+  const btn = ev.target.closest('button[data-act]');
+  if (!btn) return;
+  const row = btn.closest('.row');
+  const id = Number(row.dataset.id);
+  const p = PEOPLE.find(x => x.id === id);
+  const act = btn.dataset.act;
+  try {
+    if (act === 'edit') {
+      const d = row.nextElementSibling;
+      if (d) d.open = !d.open;
+      return;
+    }
+    if (act === 'save') {
+      const d = btn.closest('details');
+      const body = { id: id };
+      d.querySelectorAll('[data-f]').forEach(i => { body[i.dataset.f] = i.value.trim(); });
+      const j = await api('update', body);
+      PEOPLE = j.people || PEOPLE; render(); return;
+    }
+    if (act === 'reset') {
+      const pw = prompt('New password for ' + (p ? p.name : id) + ' (at least 10 characters):');
+      if (!pw) return;
+      if (pw.length < 10) { alert('At least 10 characters.'); return; }
+      const j = await api('reset', { id: id, password: pw });
+      PEOPLE = j.people || PEOPLE; render(); return;
+    }
+    if (act === 'block') {
+      const j = await api('block', { id: id, blocked: !(p && p.status === 'blocked') });
+      PEOPLE = j.people || PEOPLE; render(); return;
+    }
+    if (act === 'remove') {
+      if (!confirm('Remove ' + (p ? p.name : id) + '? This deletes the player record.')) return;
+      const j = await api('remove', { id: id });
+      PEOPLE = j.people || PEOPLE; render(); return;
+    }
+  } catch (e) {
+    alert(e.message || 'that did not work');
+  }
+});
+
+$('addBtn').addEventListener('click', add);
+$('refresh').addEventListener('click', load);
+load();
+</script>
+</body>
+</html>
