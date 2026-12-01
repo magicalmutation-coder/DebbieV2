@@ -17,6 +17,20 @@ per-game profile. Phases:
 
 ## Recently done
 
+- **Coding loop**: `code_search` (ripgrep), `repo_map` (symbols), `apply_patch`
+  (validated unified diff, all-or-nothing), `run_tests` (detected runner,
+  failures summarised) and `git_status/diff/log/commit/branch`. 257 tools.
+  `docs/CODER.md` has the remaining phases.
+- **Sandboxes**: a host `pa-sandbox` systemd service gives `vm_run`,
+  `vm_session`, `vm_exec`, `vm_list`, `vm_stop` without mounting the Docker
+  socket. Allowlisted images, no host files, no network by default, capped.
+  `docs/SANDBOX.md`.
+- **Player identity**: `people` in `jobs/games.db`, Settings > Game users,
+  `/games/login` with TOTP, and a signed hand-off to StarLanes. `IDENTITY.md`.
+- **Named Caddy sites**: Settings > Caddy sites edits `/data/caddy/sites.json`,
+  regenerates the Caddyfile and reloads. lanes./ttg. on 443 (internal CA), port
+  80 redirects. `GAMES.md`.
+
 - **Repo audit and history scrub (2026-12-01)**: no tracked `.env` and no token
   in any history, but the operator's name, personal email/domain, home paths and
   a tracked settings file were spread through all three repos (`pas` is public).

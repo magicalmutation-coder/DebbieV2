@@ -23,8 +23,8 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done.
 - [x] **git tools** — `git_status`, `git_diff`, `git_log`, `git_commit`,
       `git_branch`. `git_pr`/worktrees are not included: `gh` is not in the
       image, and worktrees need a decision about where they live.
-- [ ] **plan gate** — `todo_write` + a visible plan that must be approved
-      before the first edit in a session.
+- [~] **plan gate** — the `plan` tool and the plan box already exist; what is
+      missing is an approval step before the first edit in a session.
 
 ## P1 — context and safety
 
