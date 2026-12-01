@@ -1,0 +1,39 @@
+{
+  "name": "vm",
+  "label": "Sandboxes and VMs",
+  "description": "Spin up isolated environments to run code and tests: throwaway containers (alpine, python, node, debian, dotnet, go, rust, ...) and long-lived sessions, all unprivileged, no host filesystem and no network unless asked. The agent can try a build or a test suite without touching the machine.",
+  "version": "1.0",
+  "enabledByDefault": true,
+  "category": "Tools",
+  "symbol": "apps",
+  "toolsFunction": "Get-VmTools",
+  "routes": false,
+  "help": {
+    "steps": [
+      [
+        "Run something once",
+        "vm_run takes an image (from vm_images), a shell command and optional files. It creates an unprivileged container, copies the files into /work, runs sh -lc, returns stdout/stderr and the exit code, and removes the container."
+      ],
+      [
+        "Keep an environment",
+        "vm_session starts a container that stays up; vm_exec runs commands in it and can copy more files in; vm_list shows sessions and vm_stop removes one. Use it for a build that needs several steps or a language server."
+      ],
+      [
+        "What is isolated",
+        "All capabilities are dropped, no-new-privileges is set, pids are limited, memory and CPU are capped, /work is the only writable place, and the network is off unless network=true. The agent container itself never gets the Docker socket; it calls the host service on loopback."
+      ]
+    ],
+    "fixes": [
+      [
+        "vm_run says the Docker engine is not answering",
+        "The sandbox service runs on the host and needs Docker there: check systemctl status pa-sandbox and docker version on the host. The agent container has no Docker of its own by design."
+      ],
+      [
+        "An image is refused",
+        "Only the allowlisted runtimes are accepted. vm_images lists them; add more by editing ALLOWED_IMAGES in scripts/sandbox-service.py and restarting the service."
+      ]
+    ],
+    "shortcuts": [],
+    "slash": []
+  }
+}

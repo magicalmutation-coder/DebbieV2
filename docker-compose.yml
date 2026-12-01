@@ -78,6 +78,10 @@ services:
       PA_GAMES_DOMAIN: ${PA_GAMES_DOMAIN:-}
       PA_STARLANES_HOST: ${PA_STARLANES_HOST:-}
       PA_TAPTAP_HOST: ${PA_TAPTAP_HOST:-}
+      # Host sandbox service: isolated containers for vm_run/vm_session. The
+      # agent container never gets the Docker socket.
+      PA_SANDBOX_URL: ${PA_SANDBOX_URL:-http://host.docker.internal:7799}
+      PA_SANDBOX_TOKEN: ${PA_SANDBOX_TOKEN:-}
 
     volumes:
       # Single persistent volume: all mutable state is symlinked into /data.

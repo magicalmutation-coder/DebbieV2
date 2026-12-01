@@ -14,6 +14,8 @@ something and cannot find it here, that is a documentation bug — add the entry
 | `SECRETS.md` | what must never be committed, where secrets live, how to audit |
 | `M365.md` | Microsoft 365 / Graph setup for a new install |
 | `PORTING.md` | Windows-only call sites and their Linux replacements |
+| `CODER.md` | the coding loop: search, repo map, apply-patch, tests, plan gate |
+| `SANDBOX.md` | the host sandbox service: throwaway containers and sessions |
 | `TODO.md` | open work, written so it can be picked up cold |
 
 `app/docs/` is the original PowerAgent documentation (the dashboard's own

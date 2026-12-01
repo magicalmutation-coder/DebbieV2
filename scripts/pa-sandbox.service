@@ -1,0 +1,16 @@
+[Unit]
+Description=PowerAgent sandbox service (isolated containers for the agent)
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+User=operator
+EnvironmentFile=/home/operator/.config/pa-sandbox.env
+ExecStart=/usr/bin/python3 /home/operator/pa-sandbox/sandbox-service.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

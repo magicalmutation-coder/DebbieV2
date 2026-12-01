@@ -1,0 +1,35 @@
+{
+  "name": "coder",
+  "label": "Coder",
+  "description": "The coding loop: search a tree, map its symbols without reading every file, and apply a real unified diff with the context validated first. Read-only search and map are allow; a patch is ask, returns what changed, and never leaves a file half-written.",
+  "version": "1.0",
+  "enabledByDefault": true,
+  "category": "Tools",
+  "symbol": "code",
+  "toolsFunction": "Get-CoderTools",
+  "routes": false,
+  "help": {
+    "steps": [
+      [
+        "Find things",
+        "code_search takes a pattern, an optional path and glob. It uses ripgrep when installed and falls back to grep, so it works on a NAS image too. Results are file:line:text, bounded by max."
+      ],
+      [
+        "Understand before reading",
+        "repo_map lists the functions, classes, routes and tables per file with a token budget. Use it to decide what to open instead of reading a whole tree."
+      ],
+      [
+        "Change code safely",
+        "apply_patch takes a standard unified diff. Every hunk's context is checked against the file (with a nearby-line search), and nothing is written unless every file in the patch succeeds. dryRun returns the result without touching disk."
+      ]
+    ],
+    "fixes": [
+      [
+        "A patch is refused",
+        "The error names the file and hunk and the first context line it expected. That means the file changed since the diff was made: re-read the region and regenerate the patch. Nothing was written."
+      ]
+    ],
+    "shortcuts": [],
+    "slash": []
+  }
+}

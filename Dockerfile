@@ -19,7 +19,7 @@ ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       wget ca-certificates apt-transport-https \
-      sqlite3 jq curl git procps iproute2 netcat-openbsd \
+      sqlite3 jq curl git procps iproute2 netcat-openbsd ripgrep \
       xvfb x11vnc novnc websockify python3-venv \
       nmap ffmpeg poppler-utils dnsutils whois traceroute rsync \
       tcpdump iputils-ping net-tools unzip sqlmap \
@@ -90,10 +90,12 @@ COPY public/ /opt/public/
 COPY linux-compat.psm1 /app/linux-compat.psm1
 COPY scripts/apply-env.py /usr/local/bin/apply-env.py
 COPY scripts/caddy-config.py /usr/local/bin/caddy-config.py
+COPY scripts/code-tools.py /usr/local/bin/code-tools.py
 COPY scripts/vnc-up.sh scripts/vnc-watch.sh scripts/vnc-down.sh /usr/local/bin/
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/*.sh /usr/local/bin/entrypoint.sh \
  && chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/apply-env.py \
+             /usr/local/bin/caddy-config.py /usr/local/bin/code-tools.py \
              /usr/local/bin/vnc-up.sh /usr/local/bin/vnc-watch.sh /usr/local/bin/vnc-down.sh
 
 ENV COPILOT_BROWSER_CHANNEL=bundled \

@@ -33,6 +33,7 @@ docs/GAMES.md   the game containers and their launcher app
 docs/MENUS.md   the tab bar, custom menus and the app-actions menu
 docs/STORE.md   packaging, hashing and publishing an app
 docs/SECRETS.md what must never be committed, and how to audit the repos
+docs/CODER.md   the coding loop (search, repo map, apply-patch) and its roadmap
 games/          the game stacks (separate from the agent container)
 ```
 
