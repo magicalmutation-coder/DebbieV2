@@ -17,10 +17,12 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done.
       token budget, so a plan can be made without reading everything. `allow`.
 - [x] **sandbox environments** — `vm_run` / `vm_session` / `vm_exec` /
       `vm_list` / `vm_stop` on the host service; see `SANDBOX.md`.
-- [ ] **`run_tests`** — detect the runner (package.json, pytest, dotnet, go),
-      run it, parse failures into a short list, return the failing tests.
-- [ ] **git tools** — `git_status`, `git_diff`, `git_commit`, `git_branch`,
-      `git_pr` (gh), worktree list/create/remove.
+- [x] **`run_tests`** — detects pytest, npm/node, go, cargo, make, dotnet (or
+      takes an exact command), runs it bounded, returns the exit code, the
+      failing lines and a short tail.
+- [x] **git tools** — `git_status`, `git_diff`, `git_log`, `git_commit`,
+      `git_branch`. `git_pr`/worktrees are not included: `gh` is not in the
+      image, and worktrees need a decision about where they live.
 - [ ] **plan gate** — `todo_write` + a visible plan that must be approved
       before the first edit in a session.
 

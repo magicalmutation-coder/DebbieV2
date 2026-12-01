@@ -116,6 +116,135 @@ function Invoke-ApplyPatchTool {
     }
 }
 
+function Get-TestCommand {
+    # What to run when the caller does not say. First match wins; the tool says
+    # which one it chose so the model can correct it.
+    param([string]$Path)
+    $p = $Path
+    if (Test-Path -LiteralPath (Join-Path $p 'pyproject.toml')) { return 'python3 -m pytest -q' }
+    if (Test-Path -LiteralPath (Join-Path $p 'pytest.ini')) { return 'python3 -m pytest -q' }
+    if (Test-Path -LiteralPath (Join-Path $p 'tox.ini')) { return 'python3 -m pytest -q' }
+    if (Test-Path -LiteralPath (Join-Path $p 'tests')) { return 'python3 -m pytest -q' }
+    if (Test-Path -LiteralPath (Join-Path $p 'package.json')) {
+        if (Get-Command 'npm' -ErrorAction SilentlyContinue) { return 'npm test --silent' }
+        return 'node --test'
+    }
+    if (Test-Path -LiteralPath (Join-Path $p 'go.mod')) { return 'go test ./...' }
+    if (Test-Path -LiteralPath (Join-Path $p 'Cargo.toml')) { return 'cargo test' }
+    if (Test-Path -LiteralPath (Join-Path $p 'Makefile')) { return 'make test' }
+    if (@(Get-ChildItem -LiteralPath $p -Filter '*.sln' -ErrorAction SilentlyContinue).Count) { return 'dotnet test' }
+    if (@(Get-ChildItem -LiteralPath $p -Filter '*.csproj' -ErrorAction SilentlyContinue).Count) { return 'dotnet test' }
+    return ''
+}
+
+function Invoke-RunTestsTool {
+    param($A, $Job, $ArgsObj)
+
+    $path = [string]$ArgsObj.path
+    if (-not $path) { $path = '.' }
+    $cmd = [string]$ArgsObj.command
+    if (-not $cmd) {
+        $cmd = Get-TestCommand $path
+        if (-not $cmd) { return 'run_tests could not detect a test runner here; pass command (e.g. "python3 -m pytest -q").' }
+    }
+    $timeout = 0
+    if ($ArgsObj.timeout) { $timeout = [int]$ArgsObj.timeout }
+    if ($timeout -le 0) { $timeout = 300 }
+
+    $argv = @('run', '--cmd', $cmd, '--cwd', $path, '--timeout', $timeout)
+    $raw = Invoke-CodeHelper $argv
+    try { $j = $raw | ConvertFrom-Json } catch { return ('run_tests returned no JSON: ' + $raw) }
+    if (-not $j.ok) { return ('run_tests failed: ' + [string]$j.error) }
+
+    $out = [string]$j.stdout
+    $err = [string]$j.stderr
+    $combined = ($out + "`n" + $err)
+    $failLines = @($combined -split '\r?\n' | Where-Object {
+        $_ -match '^\s*(FAILED|ERROR|FAIL|not ok|AssertionError|E\s+assert)' -or $_ -match '\bfailed\b'
+    } | Select-Object -First 20)
+
+    $head = 'ran: ' + $cmd + "`nexit " + [int]$j.exit + $(if ($j.timed_out) { ' (timed out)' } else { '' })
+    $tail = ($combined.TrimEnd() -split '\r?\n' | Select-Object -Last 25) -join "`n"
+    $parts = @($head)
+    if ($failLines.Count) { $parts += ("--- failures ---`n" + ($failLines -join "`n")) }
+    if ($tail) { $parts += ("--- output tail ---`n" + $tail) }
+    return ($parts -join "`n")
+}
+
+function Invoke-GitTool {
+    param([string]$Path, [string[]]$GitArgs)
+    if (-not $Path) { $Path = '.' }
+    if (-not (Test-Path -LiteralPath $Path)) { return [pscustomobject]@{ ok = $false; text = ('not a path: ' + $Path) } }
+    try {
+        $out = & git -C $Path @GitArgs 2>&1 | Out-String
+        $ok = ($LASTEXITCODE -eq 0)
+        return [pscustomobject]@{ ok = $ok; text = $out.Trim() }
+    } catch {
+        return [pscustomobject]@{ ok = $false; text = [string]$_.Exception.Message }
+    }
+}
+
+function Invoke-GitStatusTool {
+    param($A, $Job, $ArgsObj)
+    $r = Invoke-GitTool ([string]$ArgsObj.path) @('status', '--short', '--branch')
+    if (-not $r.ok) { return ('git status failed: ' + $r.text) }
+    if (-not $r.text) { return 'clean and up to date (no output from git status).' }
+    return $r.text
+}
+
+function Invoke-GitDiffTool {
+    param($A, $Job, $ArgsObj)
+    $args = @('diff', '--no-color')
+    if ([bool]$ArgsObj.staged) { $args += '--cached' }
+    if ($ArgsObj.file) { $args += @('--', [string]$ArgsObj.file) }
+    $r = Invoke-GitTool ([string]$ArgsObj.path) $args
+    if (-not $r.ok) { return ('git diff failed: ' + $r.text) }
+    if (-not $r.text) { return 'no changes.' }
+    if ($r.text.Length -gt 200000) { return ($r.text.Substring(0, 200000) + "`n… truncated") }
+    return $r.text
+}
+
+function Invoke-GitLogTool {
+    param($A, $Job, $ArgsObj)
+    $n = 15
+    if ($ArgsObj.limit) { $n = [int]$ArgsObj.limit }
+    $r = Invoke-GitTool ([string]$ArgsObj.path) @('log', '--oneline', ('-' + $n))
+    if (-not $r.ok) { return ('git log failed: ' + $r.text) }
+    return $r.text
+}
+
+function Invoke-GitCommitTool {
+    param($A, $Job, $ArgsObj)
+    $message = [string]$ArgsObj.message
+    if (-not $message.Trim()) { return 'git_commit needs a message.' }
+    $path = [string]$ArgsObj.path
+    if ([bool]$ArgsObj.add) {
+        $a = Invoke-GitTool $path @('add', '-A')
+        if (-not $a.ok) { return ('git add failed: ' + $a.text) }
+    }
+    $r = Invoke-GitTool $path @('commit', '-m', $message)
+    if (-not $r.ok) { return ('git commit failed: ' + $r.text) }
+    return $r.text
+}
+
+function Invoke-GitBranchTool {
+    param($A, $Job, $ArgsObj)
+    $path = [string]$ArgsObj.path
+    $name = [string]$ArgsObj.name
+    if (-not $name) {
+        $r = Invoke-GitTool $path @('branch', '-a')
+        if (-not $r.ok) { return ('git branch failed: ' + $r.text) }
+        return $r.text
+    }
+    if ([bool]$ArgsObj.create) {
+        $r = Invoke-GitTool $path @('checkout', '-b', $name)
+    } else {
+        $r = Invoke-GitTool $path @('checkout', $name)
+    }
+    if (-not $r.ok) { return ('git branch failed: ' + $r.text) }
+    return $r.text
+}
+
 function Get-CoderTools {
     @(
         [pscustomobject]@{
@@ -162,10 +291,97 @@ function Get-CoderTools {
                 required   = @('patch')
             }
             handler     = 'Invoke-ApplyPatchTool'
+        },
+        [pscustomobject]@{
+            name        = 'run_tests'
+            policy      = 'ask'
+            description = 'Run the project''s tests and return the failures. Detects pytest, npm/node, go, cargo, make and dotnet; pass command to override. Bounded by a timeout, output is summarised to failing lines plus a tail.'
+            parameters  = @{
+                type       = 'object'
+                properties = @{
+                    path    = @{ type = 'string'; description = 'Project directory (default .)' }
+                    command = @{ type = 'string'; description = 'Exact test command; omit to detect' }
+                    timeout = @{ type = 'integer'; description = 'Seconds (default 300, max 600)' }
+                }
+                required   = @()
+            }
+            handler     = 'Invoke-RunTestsTool'
+        },
+        [pscustomobject]@{
+            name        = 'git_status'
+            policy      = 'allow'
+            description = 'Show the working tree status (short, with branch) for a repository. Read-only.'
+            parameters  = @{
+                type       = 'object'
+                properties = @{ path = @{ type = 'string'; description = 'Repository directory (default .)' } }
+                required   = @()
+            }
+            handler     = 'Invoke-GitStatusTool'
+        },
+        [pscustomobject]@{
+            name        = 'git_diff'
+            policy      = 'allow'
+            description = 'Show the unstaged (or staged) diff, optionally for one file. Read-only and bounded.'
+            parameters  = @{
+                type       = 'object'
+                properties = @{
+                    path   = @{ type = 'string'; description = 'Repository directory (default .)' }
+                    staged = @{ type = 'boolean'; description = 'Show the staged diff instead' }
+                    file   = @{ type = 'string'; description = 'Limit to one path' }
+                }
+                required   = @()
+            }
+            handler     = 'Invoke-GitDiffTool'
+        },
+        [pscustomobject]@{
+            name        = 'git_log'
+            policy      = 'allow'
+            description = 'Show recent commits (one line each). Read-only.'
+            parameters  = @{
+                type       = 'object'
+                properties = @{
+                    path  = @{ type = 'string'; description = 'Repository directory (default .)' }
+                    limit = @{ type = 'integer'; description = 'How many commits (default 15)' }
+                }
+                required   = @()
+            }
+            handler     = 'Invoke-GitLogTool'
+        },
+        [pscustomobject]@{
+            name        = 'git_commit'
+            policy      = 'ask'
+            description = 'Commit the working tree with a message. add=true stages everything first (-A). Returns git''s output.'
+            parameters  = @{
+                type       = 'object'
+                properties = @{
+                    path    = @{ type = 'string'; description = 'Repository directory (default .)' }
+                    message = @{ type = 'string'; description = 'Commit message' }
+                    add     = @{ type = 'boolean'; description = 'Stage all changes first (default false)' }
+                }
+                required   = @('message')
+            }
+            handler     = 'Invoke-GitCommitTool'
+        },
+        [pscustomobject]@{
+            name        = 'git_branch'
+            policy      = 'ask'
+            description = 'List branches, or check out a branch, or create and check one out. Returns git''s output.'
+            parameters  = @{
+                type       = 'object'
+                properties = @{
+                    path   = @{ type = 'string'; description = 'Repository directory (default .)' }
+                    name   = @{ type = 'string'; description = 'Branch to check out; omit to list' }
+                    create = @{ type = 'boolean'; description = 'Create the branch (-b)' }
+                }
+                required   = @()
+            }
+            handler     = 'Invoke-GitBranchTool'
         }
     )
 }
 
 Export-ModuleMember -Function @(
-    'Get-CoderTools', 'Invoke-CodeSearchTool', 'Invoke-RepoMapTool', 'Invoke-ApplyPatchTool'
+    'Get-CoderTools', 'Invoke-CodeSearchTool', 'Invoke-RepoMapTool', 'Invoke-ApplyPatchTool',
+    'Invoke-RunTestsTool', 'Invoke-GitStatusTool', 'Invoke-GitDiffTool', 'Invoke-GitLogTool',
+    'Invoke-GitCommitTool', 'Invoke-GitBranchTool'
 )

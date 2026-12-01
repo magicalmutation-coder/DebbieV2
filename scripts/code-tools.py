@@ -39,6 +39,7 @@ SUBPROCESS_TIMEOUT = 10
 MAX_SYMBOLS = 500
 MAX_TEXT_CHARS = 2000
 MAX_PATCH_BYTES = 8 * 1024 * 1024
+MAX_TIMEOUT = 600
 MAX_DRIFT = 50
 BOM = b"\xef\xbb\xbf"
 
@@ -597,6 +598,30 @@ def _decode_patch(raw: bytes) -> str:
     return _decode(raw)
 
 
+def cmd_run(args):
+    """Run a command in a directory, bounded, and return its output."""
+    cwd = os.path.abspath(args.cwd or ".")
+    if not os.path.isdir(cwd):
+        raise ToolError(f"not a directory: {args.cwd}")
+    timeout = max(1, min(MAX_TIMEOUT, int(args.timeout)))
+    try:
+        proc = subprocess.run(
+            ["sh", "-lc", args.command], cwd=cwd, stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout,
+        )
+        code = proc.returncode
+        out = proc.stdout.decode("utf-8", "replace")
+        err = proc.stderr.decode("utf-8", "replace")
+        timed_out = False
+    except subprocess.TimeoutExpired as exc:
+        code = 124
+        out = (exc.stdout or b"").decode("utf-8", "replace")
+        err = (exc.stderr or b"").decode("utf-8", "replace") + "\ntimed out"
+        timed_out = True
+    return {"ok": True, "exit": code, "stdout": out[-200000:], "stderr": err[-100000:],
+            "timed_out": timed_out}
+
+
 def cmd_apply(args):
     try:
         with open(args.patch, "rb") as fh:
@@ -818,6 +843,13 @@ def build_parser() -> argparse.ArgumentParser:
     apply_cmd.add_argument("--patch", required=True)
     apply_cmd.add_argument("--dry-run", action="store_true", dest="dry_run")
 
+    run_cmd = sub.add_parser("run")
+    # dest="command": the subparser's own dest is `cmd`, so a `--cmd` option
+    # would overwrite the dispatch field and every run would be "unknown".
+    run_cmd.add_argument("--cmd", required=True, dest="command")
+    run_cmd.add_argument("--cwd", default=".")
+    run_cmd.add_argument("--timeout", type=int, default=120)
+
     sub.add_parser("selftest")
     return parser
 
@@ -834,6 +866,8 @@ def _run(argv) -> int:
             payload = cmd_map(args)
         elif args.cmd == "apply":
             payload = cmd_apply(args)
+        elif args.cmd == "run":
+            payload = cmd_run(args)
         else:
             raise ToolError(f"unknown command: {args.cmd}")
     except ToolError as exc:
