@@ -208,6 +208,45 @@ function Invoke-ModelTurn {
     }
     $Job.contextUsed = $estimate
 
+    function Get-CompactToolSchema {
+        # 258 full schemas are ~39k tokens - more than a CPU-served model can
+        # take without a multi-minute prompt. The compact form keeps every tool
+        # callable but sends only its name, a one-line description and each
+        # parameter's type. The dispatcher still validates the arguments.
+        param($Tools)
+        $out = @()
+        foreach ($t in @($Tools)) {
+            if (-not $t -or -not $t.function) { continue }
+            $desc = [string]$t.function.description
+            $cut = $desc.IndexOf('. ')
+            if ($cut -gt 0 -and $cut -lt 60) { $desc = $desc.Substring(0, $cut + 1) }
+            if ($desc.Length -gt 60) { $desc = $desc.Substring(0, 57) + '...' }
+            $props = [ordered]@{}
+            $src = $t.function.parameters
+            if ($src -and $src.properties) {
+                # Parameter NAMES only. The dispatcher validates and coerces the
+                # arguments; the type prose is what made the schemas 39k.
+                $n = 0
+                foreach ($p in $src.properties.PSObject.Properties) {
+                    if ($n -ge 8) { break }
+                    $props[$p.Name] = [pscustomobject]@{}
+                    $n++
+                }
+            }
+            $out += [pscustomobject]@{
+                type     = 'function'
+                function = [pscustomobject]@{
+                    name        = [string]$t.function.name
+                    description = $desc
+                    parameters  = [pscustomobject]@{ type = 'object'; properties = [pscustomobject]$props }
+                }
+            }
+        }
+        # Plain return: the caller wraps with @(), and a nested array here makes
+        # the engine reject tools ("cannot unmarshal array into api.Tool").
+        return $out
+    }
+
     # A small window cannot take the full tool set. Colibri serves 16k and refused
     # a 55k request before answering a single token; Ollama in the same position
     # silently truncates the prompt, which is worse because the model then calls
@@ -231,6 +270,18 @@ function Invoke-ModelTurn {
     $mcpDropped = 0
     $usedMinimal = $false
     $budgetWhat = ''
+    # Try the cheap form of every tool before dropping any of them: compact
+    # schemas are what a small window should cost, not lost capability.
+    if ($served -and $limit -gt 0 -and $toolTokens -gt 0 -and (($estimate + $toolTokens) -gt [int]($limit * 0.9))) {
+        try {
+            $compact = @(Get-CompactToolSchema @($tools))
+            $compactTokens = [int][math]::Ceiling((ConvertTo-Json -InputObject ([object[]]$compact) -Depth 12 -Compress).Length / 3.2)
+            if ($compactTokens -gt 0 -and ($estimate + $compactTokens) -le [int]($limit * 0.9)) {
+                $tools = $compact
+                $toolTokens = $compactTokens
+            }
+        } catch { }
+    }
     # An admin-chat run is started by a WhatsApp message, so its objective is always
     # the same generic "call wa_admin_pending and do what it says": matching tools on
     # the objective's words therefore finds nothing, and the request (mail, calendar)

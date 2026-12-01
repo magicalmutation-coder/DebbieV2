@@ -1151,7 +1151,10 @@ function Invoke-AgentApi {
     }
 
     if ($path -match '^/api/agent/jobs/([^/]+)(?:/(cancel|approve|continue|say|retry))?$') {
-        $id = $Matches[1]
+        # The client encodes the id; a routine job's id is 'routine-<key>' and a
+        # key may contain a space, so look up the decoded name (a raw lookup made
+        # every poll of such a job a 404).
+        $id = [uri]::UnescapeDataString($Matches[1])
         $action = $Matches[2]
         $job = Get-AgentJob $S.Agent $id
         if (-not $job) {

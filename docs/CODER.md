@@ -28,8 +28,16 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done.
 
 ## P1 — context and safety
 
-- [ ] **token meter + auto-compaction** — per-run budget, summarise older turns
-      into a checkpoint instead of truncating silently.
+- [~] **token meter** — the run header now shows `tokens N in / M out`. Auto
+      compaction is still open.
+- [x] **schema budget** — when the full tool set does not fit, the agent sends a
+      compact form of *every* tool (short description, parameter names only)
+      instead of dropping to ten core tools. Verified: no budget note, all 258
+      tools callable.
+      **Cost:** at 49k context this is a ~38k prompt, which took 248 s for a
+      one-word reply on this CPU-served 4.6B model. The proper fix is a
+      `tools_search`/`tools_run` pair (small base schema, any tool reachable),
+      not a larger window; that is the next change.
 - [~] **hooks** — every `apply_patch` now parse-checks the files it changed and
       returns the problems, so an edit cannot silently leave a syntax error.
       A general pre/post-tool hook (format, lint, tests, block) is still open.

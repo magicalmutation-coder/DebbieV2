@@ -3719,6 +3719,10 @@ function renderRunHead(job) {
   if (job.persona) bits.push(job.persona);
   bits.push(job.secondModel ? ("2nd " + job.secondModel) : "no 2nd model");
   if (job.offload) bits.push("offload");
+  // Token meter: the run view is the place to notice a chat getting expensive.
+  const tin = Number(job.tokensIn || 0);
+  const tout = Number(job.tokensOut || 0);
+  if (tin || tout) bits.push("tokens " + compact(tin) + " in / " + compact(tout) + " out");
   bits.push(job.status || "");
   $("agRunMeta").textContent = bits.filter(Boolean).join(" \u00b7 ");
   // 0 is a real value here ("no cap"), so it must not fall back to the default.
