@@ -98,7 +98,22 @@ answers 401 and the tool says so.
 | `starlanes_status` tool | up/down, HTTP status, latency, page title |
 
 The snapshot is the game's own galaxy tick, which costs ~1 s, so the module
-caches it for 10 seconds. A move made in the game appears within that window;
+caches it for 10 seconds.
+
+If the launcher reports **"the game rejected the login"** while the password in
+both `.env` files is the same, the game's user row has drifted from its
+environment (seen once on this box). Restart the game — its boot sync rewrites
+the row and now prints `verifies: true|false`, so the log says whether the
+password actually took:
+
+```sh
+cd games && docker compose restart starlanes
+docker logs starlanes --tail 3
+```
+
+The launcher itself is deliberately conservative: it never retries a rejected
+login more than once a minute, because the game counts failed logins and would
+lock the owner out. A move made in the game appears within that window;
 `refresh` on the page re-reads it after the cache expires.
 
 ## Where it lives on the bar
