@@ -269,6 +269,7 @@ function Invoke-ModelTurn {
     $fullToolTokens = $toolTokens
     $mcpDropped = 0
     $usedMinimal = $false
+    $quietBudget = $false
     $budgetWhat = ''
     # Try the cheap form of every tool before dropping any of them: compact
     # schemas are what a small window should cost, not lost capability.
@@ -380,12 +381,15 @@ function Invoke-ModelTurn {
             if ($smallTokens -gt 0 -and $smallTokens -lt $toolTokens) {
                 $usedMinimal = $true
                 $tools = $small
+                # The minimal set carries tools_search/tools_run, so nothing is
+                # unreachable and the budget note would be noise, not a warning.
+                if (@($small | Where-Object { [string]$_.function.name -eq 'tools_search' }).Count) { $quietBudget = $true }
             }
         }
         # One note, once per run: a fact about the model, not something that
         # happened at each step. It says what was left out and what would fix it,
         # so a transcript is not mostly budget chatter.
-        if (-not $Job.budgetNoted -and ($usedMinimal -or $mcpDropped -gt 0)) {
+        if (-not $Job.budgetNoted -and -not $quietBudget -and ($usedMinimal -or $mcpDropped -gt 0)) {
             $Job.budgetNoted = $true
             $what = $(if ($budgetWhat) {
                     [string]$budgetWhat

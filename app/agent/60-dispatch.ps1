@@ -140,6 +140,8 @@ function Invoke-AgentTool {
             'fs_patch'     { $result = Invoke-FsPatch     $A $Job $ArgsObj }
             'fs_mkdir'     { $result = Invoke-FsMkdir     $A $ArgsObj $Job }
             'repo_map'     { $result = Invoke-RepoMap     $A $ArgsObj $Job }
+            'tools_search' { $result = Invoke-ToolsSearch $A $ArgsObj }
+            'tools_run'    { $result = Invoke-ToolsRun    $A $Job $ArgsObj }
             'verify'       { $result = Invoke-VerifyTool  $A $ArgsObj }
             'second_opinion' { $result = Invoke-SecondOpinion $A $Job $ArgsObj }
             'ask_copilot'  { $result = Invoke-DelegateText  $A $Job $ArgsObj }

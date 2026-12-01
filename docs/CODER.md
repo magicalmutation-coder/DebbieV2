@@ -30,14 +30,17 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done.
 
 - [~] **token meter** — the run header now shows `tokens N in / M out`. Auto
       compaction is still open.
-- [x] **schema budget** — when the full tool set does not fit, the agent sends a
-      compact form of *every* tool (short description, parameter names only)
-      instead of dropping to ten core tools. Verified: no budget note, all 258
-      tools callable.
-      **Cost:** at 49k context this is a ~38k prompt, which took 248 s for a
-      one-word reply on this CPU-served 4.6B model. The proper fix is a
-      `tools_search`/`tools_run` pair (small base schema, any tool reachable),
-      not a larger window; that is the next change.
+- [x] **tool discovery** — `tools_search` finds any tool by words and
+      `tools_run` invokes an allow-policy one by name. Both are in the minimal
+      profile, so a small window no longer loses capability and the budget note
+      is suppressed. Verified live: a run called `tools_search {"query":
+      "starlanes"}` and then `tools_run {"name":"starlanes_status"}`.
+      Cold first turn ~139 s (model load), ~120 s per turn after that on the
+      CPU-served 4.6B model at 16k; a GPU would change that number, not the
+      design.
+- [x] **schema budget** — when the full set does not fit, a compact form of
+      every tool can be sent (short description, parameter names only); with
+      discovery it is a fallback rather than the only way to reach a tool.
 - [~] **hooks** — every `apply_patch` now parse-checks the files it changed and
       returns the problems, so an edit cannot silently leave a syntax error.
       A general pre/post-tool hook (format, lint, tests, block) is still open.

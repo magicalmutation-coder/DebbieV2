@@ -111,7 +111,11 @@ function Get-AgentTools {
     # needs no more than files plus the scaffold.
     param($A, [string]$Profile = 'full')
 
-    $minimal = @('fs_list', 'fs_read', 'fs_write', 'fs_patch', 'shell', 'sysinfo', 'time', 'run_skill', 'app_list', 'app_create')
+    # The discovery pair is in the minimal set on purpose: with tools_search +
+    # tools_run every other tool is still reachable, so a small window no longer
+    # means lost capability (and no budget warning is needed).
+    $minimal = @('fs_list', 'fs_read', 'fs_write', 'fs_patch', 'shell', 'sysinfo', 'time',
+        'run_skill', 'app_list', 'app_create', 'tools_search', 'tools_run')
     $all = @(
         [pscustomobject]@{
             name    = 'fs_list'
@@ -937,6 +941,32 @@ function Get-AgentTools {
                     urgent  = @{ type = 'boolean'; description = 'An emergency: bypasses quiet hours by speaking aloud, and the toast does not auto-dismiss. Do not use it for ordinary progress.' }
                 }
                 required = @('title')
+            }
+        }
+        [pscustomobject]@{
+            name    = 'tools_search'
+            policy  = 'allow'
+            description = 'Find a tool by plain words when the one you need is not in the current set. Returns matching tool names, their policy and a one-line description; then call tools_run with that name.'
+            parameters = @{
+                type = 'object'
+                properties = @{
+                    query = @{ type = 'string'; description = 'Words to match, e.g. "mail calendar" or "github issue"' }
+                    limit = @{ type = 'integer'; description = 'Maximum results (default 20)' }
+                }
+                required = @('query')
+            }
+        }
+        [pscustomobject]@{
+            name    = 'tools_run'
+            policy  = 'allow'
+            description = 'Run a tool found with tools_search, by name, with its arguments. Only tools whose policy is allow can be run this way; if the answer says it needs the operator, put that in your reply instead of retrying.'
+            parameters = @{
+                type = 'object'
+                properties = @{
+                    name = @{ type = 'string'; description = 'Exact tool name from tools_search' }
+                    args = @{ type = 'object'; description = 'Arguments for that tool' }
+                }
+                required = @('name')
             }
         }
     )
