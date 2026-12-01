@@ -43,6 +43,12 @@ function Get-CaddySitesView {
             upstream = [string]$s.upstream
             tls      = $(if ($s.tls) { [string]$s.tls } else { 'internal' })
             auth     = [bool]$(if ($null -ne $s.auth) { $s.auth } else { $true })
+            # Optional second upstream. Tap-Tap is a web page on one port and a
+            # socket.io game server on another, so its site splits /socket.io/
+            # and /api/ away from the page. Carried in the view so a save does
+            # not silently drop it.
+            api      = [string]$s.api
+            apiPaths = [string[]]@($s.api_paths)
         }
     }
     return ,$out
@@ -78,6 +84,10 @@ function Invoke-CaddyApply {
 function Set-CaddySites {
     param($Sites)
     $clean = @()
+    $existing = @{}
+    try {
+        foreach ($old in (Read-CaddySites)) { $existing[[string]$old.host] = $old }
+    } catch { }
     foreach ($s in @($Sites)) {
         $hostName = ([string]$s.host).Trim().ToLowerInvariant()
         $upstream = ([string]$s.upstream).Trim()
@@ -86,11 +96,22 @@ function Set-CaddySites {
         if ($hostName -notmatch '^[a-z0-9]([a-z0-9.-]{1,251})$') { throw ('not a host name: ' + $hostName) }
         if ($upstream -notmatch '^[A-Za-z0-9_.:\[\]-]+$') { throw ('not an upstream: ' + $upstream) }
         if ($mode -notin @('internal', 'auto', 'off')) { throw ('tls must be internal, auto or off (got ' + $mode + ')') }
+        # The second upstream is optional and the Sites page does not edit it.
+        # Keep whatever is on disk for this host unless the caller sent one, so a
+        # save from the UI cannot quietly unhook Tap-Tap's socket server.
+        $api = ([string]$s.api).Trim()
+        if (-not $api -and $existing.ContainsKey($hostName)) { $api = [string]$existing[$hostName].api }
+        if ($api -and $api -notmatch '^[A-Za-z0-9_.:\[\]-]+$') { throw ('not an api upstream: ' + $api) }
+        $paths = @($s.apiPaths)
+        if (-not $paths.Count -and $existing.ContainsKey($hostName)) { $paths = @($existing[$hostName].api_paths) }
+        $paths = @($paths | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ })
         $clean += [pscustomobject]@{
             host     = $hostName
             upstream = $upstream
             tls      = $mode
             auth     = [bool]$(if ($null -ne $s.auth) { $s.auth } else { $true })
+            api      = $api
+            apiPaths = [string[]]$paths
         }
     }
     Save-CaddySites $clean

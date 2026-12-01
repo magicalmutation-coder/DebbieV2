@@ -23,8 +23,7 @@ paid for deliberately:
   (`Sync-GamesSetup` in `modules\games\games.psm1`): the timer calls the
   `games_tick` tool directly, with no model and no job. Do not turn it back into
   a scheduled run - as a run it was 288 model calls a day just to invoke one
-  tool.
-- **Bot turns are local.** `games.model` names the model for a bot seat
+  tool.- **Bot turns are local.** `games.model` names the model for a bot seat
   (Games > Bot turns, blank falls back to Tool work). Set it to a local model:
   a move is one short decision, nobody is waiting on it, and the alternative is
   a cloud call per seat per tick. `games.followLastModel` is an explicit switch,
@@ -258,3 +257,42 @@ and still work without an account.
 
 Today the private dashboard and the games are reachable over the tailnet. Making
 the games public needs subdomains; see `TODO.md` item 1.
+
+## A game can be two processes (Tap-Tap is)
+
+StarLanes is one HTTP server on one port. **Tap-Tap Adventure is two**: a Next.js
+web page on `3001` and the socket.io game server on `8081`. Its client connects
+to `wss://<page host>` when the page is served over https
+(`client/network/socket.js`), so the proxy has to split them:
+
+```json
+{"host": "ttg.example.co.uk",
+ "upstream": "host.docker.internal:3001",
+ "api": "host.docker.internal:8081",
+ "api_paths": ["/socket.io/*", "/api/*"],
+ "tls": "internal", "auth": true}
+```
+
+`api`/`api_paths` are optional; without them every path goes to `upstream`. With
+them, `caddy-config.py` emits a `@gameapi` matcher ahead of the page proxy.
+
+**The symptom when this is missing is not an error page**: the client loads, the
+login screen appears, and it never connects - the socket is requested from the
+page's own origin and there is nothing there. Check it with
+
+```
+curl -sk --resolve ttg.<domain>:443:<box-ip> \
+  "https://ttg.<domain>/socket.io/?EIO=4&transport=polling"
+```
+
+which must answer `0{"sid":...}`, and with a WebSocket upgrade forced to
+HTTP/1.1 (`--http1.1`) which must answer `101`. Over HTTP/2 a bare upgrade
+attempt returns `400`; browsers use HTTP/1.1 for `ws`, so that is not a fault.
+
+`Settings > Caddy sites` does not edit these two fields, so `Set-CaddySites`
+keeps whatever is on disk for a host when the page saves without them - a save
+must not quietly unhook Tap-Tap's socket server.
+
+Tap-Tap has **no player hand-off yet**: `/auth/bridge` is StarLanes-only
+(`Get-BridgePort`), so guests register in the game itself. Wiring it means
+teaching that function the Tap-Tap port and giving the game a bridge route.

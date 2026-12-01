@@ -113,6 +113,34 @@ def auth_block(enabled):
     )
 
 
+def api_block(site):
+    # A game can be two processes: a web page and a game server behind it. Tap-Tap
+    # is exactly that - Next.js on 3001 for the page, the socket.io server on 8081
+    # for everything that moves - and its client connects to `wss://<page host>`
+    # when the page is https (client/network/socket.js), so the proxy has to split
+    # them or the game loads and then cannot connect at all.
+    #
+    # Set on the site as:
+    #   "api": "host.docker.internal:8081",
+    #   "api_paths": ["/socket.io/*", "/api/*"]        (the default)
+    api = str(site.get("api", "")).strip()
+    if not api:
+        return "", []
+    paths = site.get("api_paths")
+    if not isinstance(paths, list) or not paths:
+        paths = ["/socket.io/*", "/api/*"]
+    paths = [str(p).strip() for p in paths if str(p).strip()]
+    if not paths:
+        return "", []
+    block = (
+        "\t\t@gameapi path " + " ".join(paths) + "\n"
+        "\t\thandle @gameapi {\n"
+        "\t\t\treverse_proxy " + api + "\n"
+        "\t\t}\n"
+    )
+    return block, paths
+
+
 def site_blocks(sites):
     out = []
     for site in sites:
@@ -122,19 +150,20 @@ def site_blocks(sites):
             continue
         mode = str(site.get("tls", "internal")).strip().lower()
         auth = auth_block(bool(site.get("auth", True)))
+        api, _paths = api_block(site)
 
         if mode == "off":
             out.append(
-                "\nhttp://%s:8080 {\n\troute {\n%s\t\treverse_proxy %s\n\t}\n}\n"
-                % (host, auth, upstream)
+                "\nhttp://%s:8080 {\n\troute {\n%s%s\t\treverse_proxy %s\n\t}\n}\n"
+                % (host, auth, api, upstream)
             )
             continue
 
         tls_line = "\ttls internal\n" if mode == "internal" else ""
         out.append(
             "\nhttp://%s:8080 {\n\tredir https://%s{uri} permanent\n}\n"
-            "\nhttps://%s:8444 {\n%s\troute {\n%s\t\treverse_proxy %s\n\t}\n}\n"
-            % (host, host, host, tls_line, auth, upstream)
+            "\nhttps://%s:8444 {\n%s\troute {\n%s%s\t\treverse_proxy %s\n\t}\n}\n"
+            % (host, host, host, tls_line, auth, api, upstream)
         )
     return "".join(out)
 
