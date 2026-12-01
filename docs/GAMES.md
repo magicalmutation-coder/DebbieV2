@@ -42,6 +42,14 @@ docker compose -f games/starlanes.compose.yml up -d
 
 Nothing binds host 80/443: Tailscale owns 443 on this box.
 
+**Tap-Tap's database is reachable as `mysql`, not only `wtf-mysql`.** The game's
+own `server/config.docker.json` asks for host `mysql` (its compose calls the
+service that). This compose file names the service `wtf-mysql`, so it carries a
+network alias `mysql`; without it the server cannot resolve its database, the
+connect failure is fatal, and the container restarts forever (`execDuration` 12s,
+thousands of restarts). If you rename a service here, check what the app's config
+asks for.
+
 ## The LLM for StarLanes
 
 StarLanes asks an Ollama server for its AI captains' behaviour:

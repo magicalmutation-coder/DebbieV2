@@ -45,6 +45,15 @@ services:
     image: mysql:8.0
     container_name: wtf-mysql
     restart: unless-stopped
+    # The app's config.docker.json asks for MySQL at host `mysql`, which is the
+    # name this service has in the game's own compose file. Renaming the service
+    # here (for tidiness) removed that name from the network, so every boot died
+    # with EAI_AGAIN on `mysql` and the container restarted 3,000+ times. The
+    # alias keeps both names resolvable, so the shared config works either way.
+    networks:
+      default:
+        aliases:
+          - mysql
     command: --default-authentication-plugin=mysql_native_password
     environment:
       MYSQL_ROOT_PASSWORD: rootpass
