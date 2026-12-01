@@ -119,7 +119,7 @@ is not a git checkout and re-clone it (or move it to trash) instead of erroring.
 
 - Copilot sign-in works through the on-demand noVNC display; the bridge renews
   over plain HTTP. Keep VNC off (`PA_VNC=0`) except when re-auth is needed.
-- M365: `me` = magicalmutation, `agent` = agent, both public client, no secret.
+- M365: two profiles (`me` and `agent`), both on a public client with no secret.
   If either expires, use the device-code button on `/graph`, or
   `scripts/migrate-graph-token.ps1`.
 - Agent voice assignments reference voices not installed (jenny, northern
