@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caddy sites - PowerAgent</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<script src="/assets/embed.js"></script>
+<style>
+  :root{--panel:#0c121b;--good:#34d399;--bad:#f87171}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--txt);font:13px/1.5 var(--sans)}
+  body{padding:16px 18px 28px}
+  h1{font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 2px}
+  .sub{color:var(--dim2);font-size:12px;margin:0 0 14px}
+  .card{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px 14px;margin-bottom:14px}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:7px 6px;border-top:1px solid var(--line);font-size:12.5px}
+  th{color:var(--dim);font-weight:600;font-size:11px;letter-spacing:.06em;border-top:0}
+  input,select{width:100%;background:#040e18;border:1px solid var(--line);border-radius:7px;color:var(--txt);padding:6px 8px;font:12.5px var(--sans)}
+  button{font:600 12px var(--sans);padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:#131a2e;color:var(--txt);cursor:pointer}
+  button:hover{border-color:var(--accent,#22d3ee);color:var(--accent,#22d3ee)}
+  button.primary{border-color:rgba(34,211,238,.55);color:#a5f3fc}
+  button.warn{border-color:rgba(248,113,113,.5);color:#fecaca}
+  .row{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}
+  .row > div{flex:1;min-width:150px}
+  label{display:block;font-size:11px;color:var(--dim);margin-bottom:3px}
+  .chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dim2);margin-top:18px}
+  .chk input{width:auto}
+  .note{color:var(--dim2);font-size:11.5px;margin-top:8px}
+  .err{color:#fecaca}.ok{color:#bbf7d0}
+  code{font-family:var(--mono);font-size:11.5px}
+</style>
+</head>
+<body>
+  <h1>Caddy sites</h1>
+  <p class="sub">One row per host name. Apply writes <code>/data/caddy/sites.json</code>, regenerates the Caddyfile and reloads Caddy.</p>
+
+  <div class="card">
+    <table>
+      <thead><tr><th>Host name</th><th>Upstream</th><th>TLS</th><th>Sign-in</th><th></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="5" class="note">loading…</td></tr></tbody>
+    </table>
+    <div class="row">
+      <div><label>New host</label><input id="nHost" placeholder="lanes.example.co.uk"></div>
+      <div><label>Upstream</label><input id="nUp" placeholder="host.docker.internal:3100"></div>
+      <div><label>TLS</label>
+        <select id="nTls"><option value="internal">internal (Caddy CA)</option><option value="auto">auto (Let's Encrypt)</option><option value="off">off (HTTP)</option></select>
+      </div>
+      <div class="chk"><input id="nAuth" type="checkbox" checked><span>player sign-in</span></div>
+      <div style="flex:0"><button id="add" type="button">add</button></div>
+    </div>
+    <div class="note" id="note"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="align-items:center">
+      <button class="primary" id="apply" type="button">apply and reload</button>
+      <button id="reload" type="button">reload only</button>
+      <span class="note" id="out" style="margin:0"></span>
+    </div>
+    <div class="note">TLS <b>internal</b> uses Caddy's own CA — trust <code>/data/caddy/storage/pki/authorities/local/root.crt</code> on devices to remove the warning. <b>auto</b> needs the name reachable from the internet on port 80.</div>
+  </div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let SITES = [];
+
+async function api(path, body) {
+  const r = await fetch('/api/modules/caddy/' + path, body === undefined ? { cache: 'no-store' } : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!j.ok) throw new Error(j.error || j.output || ('HTTP ' + r.status));
+  return j;
+}
+
+function render() {
+  if (!SITES.length) {
+    $('rows').innerHTML = '<tr><td colspan="5" class="note">no named sites yet — add one below</td></tr>';
+    return;
+  }
+  $('rows').innerHTML = SITES.map((s, i) =>
+    '<tr>' +
+      '<td><input data-f="host" data-i="' + i + '" value="' + esc(s.host) + '"></td>' +
+      '<td><input data-f="upstream" data-i="' + i + '" value="' + esc(s.upstream) + '"></td>' +
+      '<td><select data-f="tls" data-i="' + i + '">' +
+        ['internal','auto','off'].map(m => '<option value="' + m + '"' + (s.tls === m ? ' selected' : '') + '>' + m + '</option>').join('') +
+      '</select></td>' +
+      '<td><input data-f="auth" data-i="' + i + '" type="checkbox"' + (s.auth ? ' checked' : '') + '></td>' +
+      '<td><button class="warn" type="button" data-del="' + i + '">remove</button></td>' +
+    '</tr>'
+  ).join('');
+}
+
+async function load() {
+  try {
+    const j = await api('sites');
+    SITES = j.sites || [];
+    render();
+  } catch (e) { msg('could not read the sites: ' + e.message, true); }
+}
+
+function collect() {
+  document.querySelectorAll('#rows [data-f]').forEach(el => {
+    const i = Number(el.dataset.i);
+    if (!SITES[i]) return;
+    SITES[i][el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value;
+  });
+  return SITES;
+}
+
+function msg(text, bad) {
+  $('out').textContent = text;
+  $('out').className = 'note ' + (bad ? 'err' : 'ok');
+}
+
+async function apply() {
+  try {
+    const j = await api('save', { sites: collect() });
+    SITES = j.sites || [];
+    render();
+    msg(j.output || 'applied', false);
+  } catch (e) { msg(e.message, true); }
+  load();
+}
+
+$('rows').addEventListener('click', ev => {
+  const b = ev.target.closest('[data-del]');
+  if (!b) return;
+  collect();
+  SITES.splice(Number(b.dataset.del), 1);
+  render();
+});
+
+$('add').addEventListener('click', () => {
+  collect();
+  const host = $('nHost').value.trim();
+  const up = $('nUp').value.trim();
+  if (!host || !up) { msg('a host name and an upstream are required', true); return; }
+  SITES.push({ host: host, upstream: up, tls: $('nTls').value, auth: $('nAuth').checked });
+  $('nHost').value = ''; $('nUp').value = '';
+  render();
+  msg('added locally — press apply to write it and reload', false);
+});
+
+$('apply').addEventListener('click', apply);
+$('reload').addEventListener('click', async () => {
+  try {
+    const j = await api('apply', {});
+    SITES = j.sites || SITES; render();
+    msg(j.output || 'reloaded', false);
+  } catch (e) { msg(e.message, true); }
+});
+
+load();
+</script>
+</body>
+</html>

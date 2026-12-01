@@ -89,6 +89,7 @@ COPY public/ /opt/public/
 # Linux compatibility + startup.
 COPY linux-compat.psm1 /app/linux-compat.psm1
 COPY scripts/apply-env.py /usr/local/bin/apply-env.py
+COPY scripts/caddy-config.py /usr/local/bin/caddy-config.py
 COPY scripts/vnc-up.sh scripts/vnc-watch.sh scripts/vnc-down.sh /usr/local/bin/
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/*.sh /usr/local/bin/entrypoint.sh \

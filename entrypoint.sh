@@ -215,50 +215,11 @@ if [ -n "${PA_TLS_DOMAIN:-}" ]; then
   if [ ! -f /data/public/index.html ]; then
     cp /opt/public/index.html /data/public/index.html 2>/dev/null || true
   fi
-  cat > /data/caddy/Caddyfile <<EOF
-{
-	admin off
-}
+  # One front door: generated from the environment and the editable site
+  # list (/data/caddy/sites.json). Settings > Caddy edits that list and
+  # reloads; nothing about a host name is baked into this script.
+  python3 /usr/local/bin/caddy-config.py || echo "caddy-config failed; keeping the previous Caddyfile"
 
-# Guests (game invites) cannot join a tailnet. Tailscale Funnel terminates TLS
-# on the host at 443 and proxies here, so this vhost exposes the game module,
-# its assets, and a static landing page - and nothing else. The dashboard,
-# settings and agent stay private.
-:8443 {
-	root * /data/public
-
-	@games path /api/modules/games* /assets/*
-	handle @games {
-		reverse_proxy 127.0.0.1:${PA_UI_PORT}
-	}
-
-	# Player sign-in. This is the one account page a guest is allowed to see:
-	# the page and the four routes it needs (login, me, logout, game hand-off).
-	# Everything else about the dashboard stays private.
-	@player path /games/login /api/modules/gameusers/login /api/modules/gameusers/me /api/modules/gameusers/logout /api/modules/gameusers/bridge
-	handle @player {
-		reverse_proxy 127.0.0.1:${PA_UI_PORT}
-	}
-
-	@api path /api/*
-	handle @api {
-		respond "not found" 404
-	}
-
-	handle {
-		# Static, no JavaScript, no cookies: lock it down hard.
-		header {
-			X-Content-Type-Options nosniff
-			X-Frame-Options DENY
-			Referrer-Policy no-referrer
-			X-Robots-Tag noindex
-			Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
-		}
-		try_files {path} /index.html
-		file_server
-	}
-}
-EOF
   caddy run --config /data/caddy/Caddyfile --adapter caddyfile \
     > /data/logs/caddy.log 2>&1 &
   echo "Public games (Funnel): https://${PA_TLS_DOMAIN}"

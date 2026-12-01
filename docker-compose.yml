@@ -11,6 +11,11 @@ services:
       # Games-only vhost for Tailscale Funnel. Funnel owns host 443 and
       # terminates TLS there, so the container must NOT publish 443/80.
       - "8443:8443"
+      # LAN names (lanes./ttg.) bind the LAN address only: Tailscale owns 443
+      # on the tailnet address, so publishing 0.0.0.0:443 would collide. Port 80
+      # redirects to https; 443 is Caddy's internal-CA TLS vhost (container 8444).
+      - "${PA_LAN_IP:-127.0.0.1}:80:8080"
+      - "${PA_LAN_IP:-127.0.0.1}:443:8444"
       # noVNC: only needed for the one-time Copilot sign-in window.
       - "6080:6080"
 
@@ -68,6 +73,11 @@ services:
       # Service token for the game's internal endpoint: lets Settings > Games
       # change the owner password without knowing the current one.
       PA_STARLANES_AGENT_TOKEN: ${PA_STARLANES_AGENT_TOKEN:-}
+      # LAN names. Set PA_GAMES_DOMAIN (e.g. example.co.uk) and Caddy serves
+      # lanes.<domain> / ttg.<domain> on port 80. Blank disables the block.
+      PA_GAMES_DOMAIN: ${PA_GAMES_DOMAIN:-}
+      PA_STARLANES_HOST: ${PA_STARLANES_HOST:-}
+      PA_TAPTAP_HOST: ${PA_TAPTAP_HOST:-}
 
     volumes:
       # Single persistent volume: all mutable state is symlinked into /data.

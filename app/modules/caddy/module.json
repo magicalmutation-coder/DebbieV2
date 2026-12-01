@@ -1,0 +1,41 @@
+{
+  "name": "caddy",
+  "label": "Caddy sites",
+  "description": "The front door's named sites: one row per host name (lanes.example.co.uk, ttg.example.co.uk, anything you add), each with an upstream, a TLS mode and whether the player sign-in is served on that name. Apply writes the site list and reloads Caddy; nothing is baked into the image.",
+  "version": "1.0",
+  "enabledByDefault": true,
+  "category": "Security",
+  "symbol": "apps",
+  "routes": true,
+  "settings": true,
+  "settingsLabel": "Caddy sites",
+  "settingsSection": "Security",
+  "help": {
+    "steps": [
+      [
+        "Add a name",
+        "Settings > Caddy sites. Each row is a host name, the upstream it forwards to (host.docker.internal:3100 for StarLanes, :3001 for Tap-Tap, or any address), a TLS mode, and whether the player sign-in page is served on that name. Apply writes /data/caddy/sites.json, regenerates the Caddyfile and reloads Caddy - no rebuild."
+      ],
+      [
+        "TLS modes",
+        "internal uses Caddy's own CA (encrypted, self-signed: trust /data/caddy/storage/pki/authorities/local/root.crt to remove the warning). auto asks Let's Encrypt, which needs the name reachable from the internet on port 80. off serves plain HTTP on port 80 only."
+      ],
+      [
+        "Where the names point",
+        "The A records must point at this machine's LAN address (or the public address, for auto TLS). Tailscale owns 443 on the tailnet address, so the LAN names bind the LAN address on port 443; port 80 redirects to https."
+      ]
+    ],
+    "fixes": [
+      [
+        "Apply says Caddy did not reload",
+        "The first generation after a change to the global block needs a container restart (the running Caddy may have been started without the admin endpoint). After that, Apply reloads live. The error text is Caddy's own."
+      ],
+      [
+        "A name does not answer",
+        "Check the A record, then the ports: 80 and 443 must be published on the LAN address, and Caddy's log is /data/logs/caddy.log."
+      ]
+    ],
+    "shortcuts": [],
+    "slash": []
+  }
+}

@@ -213,9 +213,18 @@ account cannot be the game's admin.
 Verified on the LAN: player `bob` → bridge → StarLanes `whoami` says `bob`,
 non-admin, `/home` 200.
 
-On the **public** host the sign-in page works, but the hand-off redirects to
-`http://<host>:3100`, which is not published through Funnel. Public play needs
-the game reachable on the public vhost — the subdomain work in `TODO.md`.
+On a **named site** the hand-off stays on the same origin
+(`https://lanes.<domain>/auth/bridge`), so the player's cookie and the game's
+links agree. Settings > **Caddy sites** lists those names (host, upstream, TLS
+mode, sign-in on/off), and Apply rewrites `/data/caddy/sites.json`, regenerates
+the Caddyfile and reloads Caddy. The names are therefore editable, not baked
+into the image. `tls internal` means Caddy's own CA; trust
+`/data/caddy/storage/pki/authorities/local/root.crt` to remove the browser
+warning, or use `auto` once a name is reachable from the internet on port 80.
+
+The **public** Funnel host still cannot reach the game: it has no name for it.
+That needs the DNS records pointing at a public address (not the LAN one) and
+port forwarding, or a tunnel — the subdomain work in `TODO.md`.
 
 The Game House's invite links (`/play/`, `/api/modules/games/*`) are unchanged
 and still work without an account.
