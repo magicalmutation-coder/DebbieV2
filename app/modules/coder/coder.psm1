@@ -87,6 +87,77 @@ function Invoke-RepoMapTool {
     return $out
 }
 
+function Get-CodeDiagnostics {
+    # Parse-level checks with what the image actually has (no language servers):
+    # python compile, node --check, JSON parse, PowerShell parser, sh -n. Returns
+    # one line per problem; empty means clean. Bounded to 200 files.
+    param([string]$Root = '.', [string[]]$Only = @())
+
+    if (-not $Root) { $Root = '.' }
+    $files = @()
+    if ($Only -and $Only.Count) {
+        foreach ($rel in $Only) {
+            $full = $(if ([System.IO.Path]::IsPathRooted($rel)) { $rel } else { Join-Path $Root $rel })
+            if (Test-Path -LiteralPath $full -PathType Leaf) { $files += Get-Item -LiteralPath $full }
+        }
+    } else {
+        $files = @(Get-ChildItem -LiteralPath $Root -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notmatch '[\\/](node_modules|\.git|__pycache__|\.venv)[\\/]' -and $_.Length -lt 512000 } |
+            Select-Object -First 200)
+    }
+
+    $problems = @()
+    foreach ($file in $files) {
+        $ext = $file.Extension.ToLowerInvariant()
+        switch ($ext) {
+            '.py' {
+                $o = & python3 -c "import sys; compile(open(sys.argv[1], encoding='utf-8', errors='replace').read(), sys.argv[1], 'exec')" $file.FullName 2>&1
+                if ($LASTEXITCODE -ne 0) { $problems += ($file.FullName + ': ' + (($o | Out-String).Trim())) }
+            }
+            { $_ -in @('.js', '.mjs', '.cjs') } {
+                $o = & node --check $file.FullName 2>&1
+                if ($LASTEXITCODE -ne 0) { $problems += ($file.FullName + ': ' + (($o | Out-String).Trim())) }
+            }
+            '.json' {
+                try { [void](Get-Content -LiteralPath $file.FullName -Raw -ErrorAction Stop | ConvertFrom-Json) }
+                catch { $problems += ($file.FullName + ': ' + $_.Exception.Message) }
+            }
+            { $_ -in @('.ps1', '.psm1') } {
+                $errs = $null
+                $tokens = $null
+                [void][System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errs)
+                if ($errs -and $errs.Count -gt 0) {
+                    foreach ($e in $errs) {
+                        $problems += ('{0}:{1}: {2}' -f $file.FullName, $e.Extent.StartLineNumber, $e.Message)
+                    }
+                }
+            }
+            '.sh' {
+                $o = & sh -n $file.FullName 2>&1
+                if ($LASTEXITCODE -ne 0) { $problems += ($file.FullName + ': ' + (($o | Out-String).Trim())) }
+            }
+            default { }
+        }
+    }
+    return $problems
+}
+
+function Invoke-DiagnosticsTool {
+    param($A, $Job, $ArgsObj)
+
+    $path = [string]$ArgsObj.path
+    if (-not $path) { $path = '.' }
+    $only = @()
+    if ($ArgsObj.files) { $only = @($ArgsObj.files | ForEach-Object { [string]$_ }) }
+    if (-not (Test-Path -LiteralPath $path)) { return ('diagnostics: not a path: ' + $path) }
+
+    $problems = @(Get-CodeDiagnostics $path $only)
+    if (-not $problems.Count) {
+        return ('diagnostics: clean' + $(if ($only.Count) { ' (' + $only.Count + ' file(s))' } else { '' }))
+    }
+    return ($problems -join "`n")
+}
+
 function Invoke-ApplyPatchTool {
     param($A, $Job, $ArgsObj)
 
@@ -94,10 +165,12 @@ function Invoke-ApplyPatchTool {
     if (-not $patch) { return 'apply_patch needs a unified diff in patch.' }
     if ($patch.Length -gt 2MB) { return 'apply_patch refused: the patch is larger than 2 MB.' }
 
+    $path = [string]$ArgsObj.path
+    if (-not $path) { $path = '.' }
     $tmp = [System.IO.Path]::GetTempFileName()
     try {
         [System.IO.File]::WriteAllText($tmp, $patch, (New-Object System.Text.UTF8Encoding($false)))
-        $argv = @('apply', '--patch', $tmp)
+        $argv = @('apply', '--patch', $tmp, '--cwd', $path)
         if ([bool]$ArgsObj.dryRun) { $argv += '--dry-run' }
         $raw = Invoke-CodeHelper $argv
         try { $j = $raw | ConvertFrom-Json } catch { return ('apply_patch returned no JSON: ' + $raw) }
@@ -110,7 +183,19 @@ function Invoke-ApplyPatchTool {
                 $(if ($_.created) { ' (created)' } else { '' })
         }
         $head = $(if ($j.dry_run) { 'Dry run — nothing written.' } else { 'Applied.' })
-        return ($head + "`n" + ($lines -join "`n"))
+        $out = $head + "`n" + ($lines -join "`n")
+        if (-not $j.dry_run) {
+            # Free check after every write: a patch that parses is not the same as
+            # one that compiles. Only the files in this patch are checked.
+            $changed = @($j.files | ForEach-Object { [string]$_.path })
+            $problems = @(Get-CodeDiagnostics $path $changed)
+            if ($problems.Count) {
+                $out += "`n--- diagnostics ---`n" + ($problems -join "`n")
+            } else {
+                $out += "`n--- diagnostics: clean ---"
+            }
+        }
+        return $out
     } finally {
         try { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } catch { }
     }
@@ -286,11 +371,26 @@ function Get-CoderTools {
                 type       = 'object'
                 properties = @{
                     patch  = @{ type = 'string'; description = 'The unified diff (---/+++/@@ hunks)' }
+                    path   = @{ type = 'string'; description = 'Tree the diff applies to (default .)' }
                     dryRun = @{ type = 'boolean'; description = 'Check and report without writing' }
                 }
                 required   = @('patch')
             }
             handler     = 'Invoke-ApplyPatchTool'
+        },
+        [pscustomobject]@{
+            name        = 'diagnostics'
+            policy      = 'allow'
+            description = 'Parse-check code without running it: Python compile, node --check, JSON parse, PowerShell parser, sh -n. Pass a path (up to 200 files) or explicit files. Returns one line per problem; clean means no parse errors. Read-only.'
+            parameters  = @{
+                type       = 'object'
+                properties = @{
+                    path  = @{ type = 'string'; description = 'Directory to check (default .)' }
+                    files = @{ type = 'array'; items = @{ type = 'string' }; description = 'Only these relative paths' }
+                }
+                required   = @()
+            }
+            handler     = 'Invoke-DiagnosticsTool'
         },
         [pscustomobject]@{
             name        = 'run_tests'
@@ -382,6 +482,7 @@ function Get-CoderTools {
 
 Export-ModuleMember -Function @(
     'Get-CoderTools', 'Invoke-CodeSearchTool', 'Invoke-RepoMapTool', 'Invoke-ApplyPatchTool',
+    'Invoke-DiagnosticsTool', 'Get-CodeDiagnostics',
     'Invoke-RunTestsTool', 'Invoke-GitStatusTool', 'Invoke-GitDiffTool', 'Invoke-GitLogTool',
     'Invoke-GitCommitTool', 'Invoke-GitBranchTool'
 )

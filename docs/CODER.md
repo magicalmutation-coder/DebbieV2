@@ -30,11 +30,15 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done.
 
 - [ ] **token meter + auto-compaction** — per-run budget, summarise older turns
       into a checkpoint instead of truncating silently.
-- [ ] **hooks** — after-edit format/lint, pre-commit tests; a hook can block.
-- [ ] **LSP bridge** — diagnostics, definitions, references; Editor shows a
-      Problems list.
+- [~] **hooks** — every `apply_patch` now parse-checks the files it changed and
+      returns the problems, so an edit cannot silently leave a syntax error.
+      A general pre/post-tool hook (format, lint, tests, block) is still open.
+- [~] **diagnostics** (the LSP substitute) — `diagnostics` parse-checks Python,
+      JS/TS, JSON, PowerShell and shell without running them; also run
+      automatically after a patch. A real LSP needs language servers, which are
+      not in the image and are a deliberate install decision.
 - [ ] **diff viewer + selective rewind** — per-turn file diffs, restore one file
-      or one hunk (the history already exists).
+      or one hunk (the history already exists). This is UI work in the Editor.
 
 ## P2 — orchestration
 
@@ -42,6 +46,20 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done.
       context and a strict result contract.
 - [ ] **session resume/fork/export** by id; background task panel.
 - [ ] **repo index** — symbols + docs into the RAG, so "where is X" is instant.
+
+## Status
+
+P0 is complete. P1 has diagnostics and the patch hook; auto-compaction, a
+generic hooks layer, a diff viewer and a real LSP remain. P2 remains.
+
+Two are blocked on the machine, not on code:
+
+- **LSP** — no language servers are installed (`pyright`, `tsc`, `eslint`,
+  `shellcheck` all absent). `diagnostics` covers parse errors; a real LSP is an
+  install decision (image size).
+- **QEMU/KVM** — `/dev/kvm` exists on the host, but `qemu-system-x86_64` is not
+  installed and a cloud image + cloud-init + SSH wait is a separate project.
+  The sandbox service is the place to add it; the `vm_*` names would not change.
 
 ## Environments
 

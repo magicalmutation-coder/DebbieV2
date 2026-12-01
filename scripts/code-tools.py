@@ -623,6 +623,10 @@ def cmd_run(args):
 
 
 def cmd_apply(args):
+    cwd = os.path.abspath(args.cwd or ".")
+    if not os.path.isdir(cwd):
+        raise ToolError(f"not a directory: {args.cwd}")
+    os.chdir(cwd)
     try:
         with open(args.patch, "rb") as fh:
             raw = fh.read(MAX_PATCH_BYTES + 1)
@@ -842,6 +846,7 @@ def build_parser() -> argparse.ArgumentParser:
     apply_cmd = sub.add_parser("apply")
     apply_cmd.add_argument("--patch", required=True)
     apply_cmd.add_argument("--dry-run", action="store_true", dest="dry_run")
+    apply_cmd.add_argument("--cwd", default=".")
 
     run_cmd = sub.add_parser("run")
     # dest="command": the subparser's own dest is `cmd`, so a `--cmd` option
