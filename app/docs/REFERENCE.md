@@ -994,7 +994,7 @@ crew can have voices at all.
 |---|---|---|
 | `.venv-piper\` | a venv with `piper-tts` 1.8.0 (GPL-3.0) + `onnxruntime` | ~120 MB |
 | `media\piper-voices\` | `<voice>.onnx` + `<voice>.onnx.json` | 60-115 MB each |
-| `media\tts\` | the WAVs Piper writes, served by `/api/voice/audio/<name>.wav` | transient |
+| `media\tts\` | the WAVs Piper writes, served once by `/api/voice/audio/<name>.wav` then deleted (orphans swept after an hour); a tmpfs in the container | transient |
 | `voice-agents.json` | the name → voice map | tiny, local taste |
 
 Six voices ship with it: `en_GB-alan-medium`, `en_GB-cori-high`,
@@ -1568,7 +1568,11 @@ dotted key. `Get-CrewMember` / `Save-Crew` are the roster itself.
 
 **When it speaks** - three settings, two icons, all off by default because a
 dashboard that talks at 3am is a bug:
-- `voice.speakAnswers` - read a run's final answer when it finishes;
+- `voice.speakAnswers` - read a run's final answer when it finishes. **Only for
+  runs the operator started**: a run carrying a `schedule` (a routine), a
+  `parent`/`depth` (a child job, which is what a game's bot turn is) or a `crew`
+  member never speaks, whatever this setting says. A five-minute tick that reads
+  its own answer aloud is not a preference, it is noise.
 - `voice.speakChat` - read chat answers;
 - `voice.speakWhatsApp` - read each new incoming message, in
   `modules\whatsapp\whatsapp.html`. Groups (`@g.us`) are skipped: a busy group

@@ -91,5 +91,15 @@ services:
       # Remove this line when running on a NAS/cloud without a local Docker socket.
       # - /var/run/docker.sock:/var/run/docker.sock:ro
 
+    tmpfs:
+      # Speech clips live in RAM, not on the SSD: Piper writes a WAV per sentence
+      # and the browser plays it once. This must be /data/media/tts, not
+      # /app/media/tts: the entrypoint replaces /app/media with a symlink to
+      # /data/media, so a mount on the symlink's target path makes that rm fail
+      # and the container restart-loops ("Device or resource busy").
+      # Clear-PiperWavs (config.psm1) sweeps orphans after an hour, and the audio
+      # route deletes a clip as soon as it has been read.
+      - /data/media/tts:size=2g,mode=1777
+
 volumes:
   debbiev2-state:

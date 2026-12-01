@@ -948,6 +948,35 @@ function Test-PiperRuntime {
     }
 }
 
+function Clear-PiperWavs {
+    # Clips are transient: the browser fetches one and it is dead, the server plays
+    # one for a second. Left alone they accumulate for ever - in the writable layer
+    # or, with the tmpfs mount, in RAM until a restart.
+    #
+    # Only files this function created are swept (`piper-<time>-<id>.wav`). A
+    # training dataset or a recorded voice sample dropped into the same folder is
+    # not a clip and must survive: those are the files a voice is trained from,
+    # and deleting them silently would waste someone's recording session.
+    param([int]$KeepMinutes = 60, [int]$KeepNewest = 200)
+
+    $p = Get-PiperPaths
+    if (-not (Test-Path -LiteralPath $p.OutDir)) { return 0 }
+    $removed = 0
+    try {
+        $files = @(Get-ChildItem -LiteralPath $p.OutDir -Filter 'piper-*.wav' -File -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending)
+        $cutoff = (Get-Date).AddMinutes(-$KeepMinutes)
+        $i = 0
+        foreach ($f in $files) {
+            $i++
+            if ($f.LastWriteTime -lt $cutoff -or $i -gt $KeepNewest) {
+                try { Remove-Item -LiteralPath $f.FullName -Force -ErrorAction Stop; $removed++ } catch { }
+            }
+        }
+    } catch { }
+    return $removed
+}
+
 function New-PiperWav {
     # Synthesise text to a WAV file. Returns an object rather than throwing,
     # because speech must never fail a run. $LengthScale > 1 is slower speech.
@@ -966,12 +995,7 @@ function New-PiperWav {
     if (-not (Test-Path -LiteralPath $p.OutDir)) { New-Item -ItemType Directory -Path $p.OutDir -Force | Out-Null }
     # Clips are transient: the browser fetches one and it is dead. Without a sweep
     # a chatty crew leaves a WAV every sentence for ever.
-    try {
-        $cutoff = (Get-Date).AddHours(-6)
-        Get-ChildItem -LiteralPath $p.OutDir -Filter '*.wav' -File -ErrorAction SilentlyContinue |
-            Where-Object { $_.LastWriteTime -lt $cutoff } |
-            Remove-Item -Force -ErrorAction SilentlyContinue
-    } catch { }
+    try { [void](Clear-PiperWavs) } catch { }
     $wav = Join-Path $p.OutDir ('piper-' + (Get-Date).ToString('HHmmss') + '-' + [guid]::NewGuid().ToString('N').Substring(0, 6) + '.wav')
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo
@@ -1046,6 +1070,9 @@ function Invoke-PiperSpeech {
     if (-not $r.ok) { return ('speech failed: ' + $r.error) }
     if (-not $NoPlay) {
         if (-not (Play-WavFile $r.path)) { return ('synthesised with ' + $r.voice + ' but no audio device would play it: ' + $r.path) }
+        # Played to the end: the clip has done its job, so drop it now rather than
+        # leaving it for the sweep.
+        try { Remove-Item -LiteralPath $r.path -Force -ErrorAction SilentlyContinue } catch { }
     }
     return ('spoken (' + $Text.Length + ' chars) with ' + $r.voice + ' via piper in ' + $r.seconds + 's')
 }
@@ -1511,6 +1538,7 @@ Export-ModuleMember -Function @(
     'Get-PersonalityPacks', 'Get-BuiltInPersonalities', 'Reset-PersonalityPackCache', 'Update-PersonalityPacks',
     'Get-PiperPaths', 'Get-PiperPython', 'Get-PiperVoices', 'Get-PiperCatalog',
     'Test-PiperReady', 'Test-PiperRuntime', 'New-PiperWav', 'Play-WavFile',
+    'Clear-PiperWavs',
     'Invoke-PiperSpeech', 'Install-PiperVoice', 'Remove-PiperVoice',
     'Get-AgentVoice', 'Get-AgentVoiceMap', 'Set-AgentVoiceMap',
     'Test-PiperDataset', 'Get-PiperTrainCommand', 'New-PiperVoiceNote',

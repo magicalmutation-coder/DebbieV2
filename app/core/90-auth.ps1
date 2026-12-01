@@ -1858,6 +1858,14 @@ function Invoke-HttpRequest {
                 $Ctx.Response.AddHeader('Cache-Control', 'no-store')
                 $Ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
                 $Ctx.Response.OutputStream.Close()
+                # Delivered once, so it is done: the clip exists for exactly one
+                # read. A replay re-synthesises, which is cheaper than keeping a
+                # WAV of every sentence the app has ever spoken - and with the
+                # tmpfs mount, cheaper in RAM. Only synthesised clips are removed;
+                # a training sample in the same folder is not ours to delete.
+                if ($name -like 'piper-*') {
+                    try { Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue } catch { }
+                }
             } catch { }
             return
         }

@@ -1262,9 +1262,15 @@ function Invoke-AgentLoop {
     # is exactly the kind of surprise a setting exists to prevent. Settings > Voice >
     # Mute the crew (the Team page's "mute bots") silences every crew member while the
     # main agent keeps speaking.
+    #
+    # Unattended work never speaks at all: a routine (schedule), a game's bot turn
+    # (crew, or a child of the tick) or any sub-job finishes on a timer with nobody
+    # in the room. Reading each one aloud is the noise the setting exists to stop,
+    # and "speak finished runs" stays for the runs the operator started.
     $muteCrew = $false
     try { if ($A.Settings) { $muteCrew = [bool](Get-ConfigValue $A.Settings 'voice.muteCrew') } } catch { }
-    if ($A.Speak -and $A.Speak.SpeakAnswers -and -not ($muteCrew -and $Job.crew)) {
+    $unattended = [bool]($Job.schedule -or $Job.parent -or ([int]$Job.depth -gt 0) -or $Job.crew)
+    if (-not $unattended -and $A.Speak -and $A.Speak.SpeakAnswers -and -not ($muteCrew -and $Job.crew)) {
         $final = ''
         foreach ($s in (To-Array $Job.steps)) { if ($s.kind -eq 'assistant' -and $s.text) { $final = [string]$s.text } }
         if ($final) { [void](Invoke-SpeakTool $A ([pscustomobject]@{ text = $final })) }
