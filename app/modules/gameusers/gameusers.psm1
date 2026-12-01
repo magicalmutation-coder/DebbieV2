@@ -464,7 +464,16 @@ function Invoke-ModuleRoute {
             if (-not $port) { Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = ('no bridge for ' + $game) }) 404; return $true }
             $token = New-BridgeToken ([int]$p.id) ([string]$p.name) $game
             $hostName = [string]$Ctx.Request.Url.Host
-            $target = 'http://' + $hostName + ':' + $port + '/auth/bridge?token=' + [uri]::EscapeDataString($token)
+            $domain = [string]$env:PA_GAMES_DOMAIN
+            if ($domain -and $hostName.EndsWith($domain, [StringComparison]::OrdinalIgnoreCase)) {
+                # A named game vhost: the game is proxied on the same origin, so
+                # keep the host and let Caddy route /auth/bridge to it. This also
+                # keeps the player's cookie on the same host.
+                # The named vhosts are HTTPS on 443; the game is proxied there.
+                $target = 'https://' + $hostName + '/auth/bridge?token=' + [uri]::EscapeDataString($token)
+            } else {
+                $target = 'http://' + $hostName + ':' + $port + '/auth/bridge?token=' + [uri]::EscapeDataString($token)
+            }
             Write-PeopleLog $Ctx ([string]$p.name) ('bridge-' + $game) ''
             $Ctx.Response.StatusCode = 302
             $Ctx.Response.Headers.Add('Location', $target)
