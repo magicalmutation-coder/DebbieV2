@@ -73,7 +73,7 @@ find the operator's name and personal values spread through the trees:
 
 The fix was a history rewrite, not just a new commit:
 
-1. `git bundle` of every repo saved to `/home/user/backups/git-rewrite-20261201/`
+1. `git bundle` of every repo saved to `$HOME/backups/git-rewrite-20261201/`
    (restore with `git clone <bundle>`).
 2. `git filter-repo --replace-text` rewrote **every commit**: name → `owner` /
    `Owner`, personal email → `you@example.com`, domain → `agent.example.com`,
