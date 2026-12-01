@@ -2,6 +2,19 @@
 
 Open items, with enough detail that they can be picked up cold.
 
+## Games identity (planned)
+
+`docs/IDENTITY.md` is the design: **operator accounts** (the agent's owner,
+`users.json`, MFA) are separate from **player accounts** (`people`, for anyone
+who plays), linked when they are the same human. Games get identity from the
+proxy (`forward_auth` → `X-Person-*`), never a second password, and keep only a
+per-game profile. Phases:
+
+0. Game owner credentials in **Settings > Games**, not `.env` (bootstrap only).
+1. `people` + `/games/login` + invite/sign-up, reusing the dashboard's TOTP.
+2. Proxy identity for StarLanes and Tap-Tap; close direct ports; per-game profiles.
+3. Games hub with one-click start (narrow host helper, not the Docker socket).
+
 ## Recently done
 
 - **Repo audit and history scrub (2026-12-01)**: no tracked `.env` and no token

@@ -8,6 +8,7 @@ something and cannot find it here, that is a documentation bug — add the entry
 | `../README.md` | what DebbieV2 is, how to run it, what is in the image |
 | `DEPLOY.md` | first run, host-specific values, Funnel, NAS |
 | `GAMES.md` | the game stacks, StarLanes, its owner account and telemetry |
+| `IDENTITY.md` | operator vs player accounts, one login for the games, MFA, PII |
 | `MENUS.md` | the tab bar, custom menus, and the app-actions menu |
 | `STORE.md` | how an app is packaged, hashed, published and installed |
 | `SECRETS.md` | what must never be committed, where secrets live, how to audit |
