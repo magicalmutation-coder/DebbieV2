@@ -65,6 +65,9 @@ services:
       PA_STARLANES_URL: ${PA_STARLANES_URL:-http://host.docker.internal:3100}
       PA_STARLANES_USER: ${PA_STARLANES_USER:-owner}
       PA_STARLANES_PASS: ${PA_STARLANES_PASS:-}
+      # Service token for the game's internal endpoint: lets Settings > Games
+      # change the owner password without knowing the current one.
+      PA_STARLANES_AGENT_TOKEN: ${PA_STARLANES_AGENT_TOKEN:-}
 
     volumes:
       # Single persistent volume: all mutable state is symlinked into /data.

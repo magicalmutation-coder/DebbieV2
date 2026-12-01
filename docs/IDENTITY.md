@@ -117,7 +117,7 @@ identity work.
 
 | Phase | What | Done when |
 |---|---|---|
-| **0** | Game owner in Settings, not `.env` | changing the password there works without editing files |
+| **0** | Game owner in Settings, not `.env` — **done** | changing the password there works without editing files (verified: new password accepted, old rejected, settings restored) |
 | **1** | `people`, `/games/login`, invite + sign-up, TOTP reuse | a second person can sign in and play StarLanes without an agent account |
 | **2** | Proxy identity for all games, per-game profiles, contact fields | StarLanes and Tap-Tap take identity from the proxy; no direct ports |
 | **3** | Games hub + one-click start, store packaging | a new install adds a game from the store and starts it |

@@ -37,7 +37,9 @@ no name, no email, no home path, no account. Anything install-specific is a
 | `PA_AGENT_EMAIL` | `agentcomms.address` | the agent's own mailbox |
 | `PA_PLEX_URL` | `plex.url` | media server |
 | `PA_UNIFI_URL` | `unifi.url` | network controller |
-| `PA_STARLANES_USER` / `_PASS` | — | launcher's game login |
+| `PA_STARLANES_USER` / `_PASS` | — | launcher's game login (Settings > Games overrides once set) |
+| `PA_STARLANES_AGENT_TOKEN` | — | service token: Settings can set the game owner password |
+| `STARLANES_AGENT_TOKEN` (games/.env) | — | the same token, game side |
 | `STARLANES_ADMIN_USER` / `_PASS` (games/.env) | — | the game's owner account |
 | `TTA_WTF_DIR` (games/.env) | — | where the Tap-Tap checkout lives |
 

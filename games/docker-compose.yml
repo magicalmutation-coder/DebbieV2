@@ -28,6 +28,10 @@ services:
       STARLANES_ADMIN_USER: ${STARLANES_ADMIN_USER:-owner}
       STARLANES_ADMIN_PASS: ${STARLANES_ADMIN_PASS:-admin}
       STARLANES_ADMIN_SYNC: ${STARLANES_ADMIN_SYNC:-1}
+      # Shared secret for POST /api/internal/owner: the dashboard's Settings page
+      # can set the owner password without knowing the current one. Keep it equal
+      # to PA_STARLANES_AGENT_TOKEN in the dashboard's .env.
+      STARLANES_AGENT_TOKEN: ${STARLANES_AGENT_TOKEN:-}
       # The AI captains need an LLM. Use the Ollama already running on the
       # host (it has the models); the game's own sidecar is optional.
       STARLANES_PROVIDER: ${STARLANES_PROVIDER:-ollama}

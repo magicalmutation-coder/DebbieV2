@@ -66,22 +66,40 @@ Ollama must be listening on all interfaces (`0.0.0.0:11434`, the snap is).
 ## The game's owner is the dashboard's owner
 
 StarLanes seeds one admin account. That account is **the same person who owns
-the dashboard**, not a separate captain: the game reads `STARLANES_ADMIN_USER`
-(default `owner`) instead of having the name baked in.
+the dashboard**, not a separate captain.
+
+**Change it in Settings > Games**, not in a file:
+
+| Setting | Meaning |
+|---|---|
+| `games.starlanesUser` | the game's admin username |
+| `games.starlanesPass` | its password |
+
+The launcher signs in on the next telemetry read (within 5 minutes of opening
+Apps > StarLanes, or on the next agent call). If the game's current password no
+longer matches, it asks the game's internal endpoint to set it — authenticated by
+a service token, so no old password is needed. Verified end to end: changing the
+password in Settings makes the game accept the new one and reject the old one.
+
+`games/.env` is **bootstrap only** (a fresh game database needs its first
+account):
 
 ```ini
 # games/.env   (gitignored)
 STARLANES_ADMIN_USER=owner
-STARLANES_ADMIN_PASS=<same value as in the dashboard .env>
-STARLANES_ADMIN_SYNC=1
+STARLANES_ADMIN_PASS=<first password>
+STARLANES_ADMIN_SYNC=0        # 0 once Settings owns it, so a restart cannot undo a change
+STARLANES_AGENT_TOKEN=<same as PA_STARLANES_AGENT_TOKEN in the dashboard .env>
 ```
 
 - `STARLANES_ADMIN_SYNC=1` applies the password on boot. It UPDATEs the password
   columns only — an authenticator already set up on that account keeps working
   (the game's own `upsertUser` is `INSERT OR REPLACE`, which would wipe 2FA).
 - The game's account and the dashboard's account are still **separate stores**
-  with separate sessions: changing one does not change the other. Keeping the
-  passwords equal is a choice made in the two `.env` files, not a shared login.
+  with separate sessions: changing one does not change the other.
+- The internal endpoint (`POST /api/internal/owner`) only exists when the token
+  is configured, compares it in constant time, and manages the admin account
+  only. It is the primitive the player-identity work will also use.
 
 ## Telemetry: the agent can see the game
 
