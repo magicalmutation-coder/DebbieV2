@@ -449,7 +449,10 @@ function Invoke-HttpRequest {
         $publicPlayer = ($path -eq '/api/modules/gameusers/login' -or
                          $path -eq '/api/modules/gameusers/me' -or
                          $path -eq '/api/modules/gameusers/logout' -or
-                         $path -eq '/api/modules/gameusers/bridge')
+                         $path -eq '/api/modules/gameusers/bridge' -or
+                         $path -eq '/api/modules/gameusers/totp/start' -or
+                         $path -eq '/api/modules/gameusers/totp/confirm' -or
+                         $path -eq '/api/modules/gameusers/totp/off')
         if (-not $guestApi -and -not $publicPlayer -and -not (Test-RequestAuth $Ctx $S)) {
             if ($path -like '/api/*' -or $path -eq '/events') {
                 Send-JsonResponse $Ctx ([pscustomobject]@{ error = 'unauthorised - sign in at /login' }) 401

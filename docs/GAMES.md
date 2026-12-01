@@ -194,6 +194,12 @@ login). A successful sign-in sets `pa_person`, a signed, HttpOnly cookie valid
 for seven days; `GET /api/modules/gameusers/me` says who it is. Games do not see
 the password.
 
+A player can switch on an authenticator from the same page after signing in:
+it shows a QR and the secret, and the account only turns "2FA on" once a code
+is entered. From then on, sign-in requires the six digits (verified: password
+alone returns 401, password + code returns 200). Turning it off also needs a
+current code.
+
 ### Signing a player into a game
 
 `/games/login` is served publicly (the Caddy vhost allows that page and the four

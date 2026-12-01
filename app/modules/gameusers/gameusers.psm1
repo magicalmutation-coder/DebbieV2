@@ -154,9 +154,34 @@ function Get-PersonTotp {
     for ($i = 7; $i -ge 0; $i--) { $msg[$i] = [byte]($n -band 0xff); $n = $n -shr 8 }
     $hmac = [System.Security.Cryptography.HMACSHA1]::new([byte[]]$key)
     try { $h = $hmac.ComputeHash($msg) } finally { $hmac.Dispose() }
-    $off = $h[19] -band 0x0f
-    $bin = (($h[$off] -band 0x7f) -shl 24) -bor ($h[$off + 1] -shl 16) -bor ($h[$off + 2] -shl 8) -bor $h[$off + 3]
+    # Explicit terms, each fully parenthesised: the one-line form parsed so the
+    # middle bytes were dropped, which produced plausible-looking wrong codes.
+    $off = [int]($h[19] -band 0x0f)
+    $b0 = [int]($h[$off] -band 0x7f)
+    $b1 = [int]($h[$off + 1] -band 0xff)
+    $b2 = [int]($h[$off + 2] -band 0xff)
+    $b3 = [int]($h[$off + 3] -band 0xff)
+    $bin = (($b0 -shl 24) -bor ($b1 -shl 16) -bor ($b2 -shl 8) -bor $b3)
     return ('{0:D6}' -f ($bin % 1000000))
+}
+
+function ConvertTo-PersonBase32 {
+    param([byte[]]$Bytes)
+    $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+    $bits = ''
+    foreach ($b in $Bytes) { $bits += [Convert]::ToString($b, 2).PadLeft(8, '0') }
+    while (($bits.Length % 5) -ne 0) { $bits += '0' }
+    $out = ''
+    for ($i = 0; $i -lt $bits.Length; $i += 5) {
+        $out += $alphabet[[Convert]::ToInt32($bits.Substring($i, 5), 2)]
+    }
+    return $out
+}
+
+function New-PersonTotpSecret {
+    $bytes = New-Object byte[] 20
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    return (ConvertTo-PersonBase32 $bytes)
 }
 
 function Test-PersonTotp {
@@ -419,7 +444,7 @@ function Invoke-ModuleRoute {
         if ($Method -eq 'GET' -and $action -eq 'me') {
             $p = Get-PersonFromRequest $Ctx
             if (-not $p) { Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = 'not signed in' }) 401; return $true }
-            Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $true; person = [pscustomobject]@{ id = [int]$p.id; name = [string]$p.name; display = [string]$p.display; email = [string]$p.email } })
+            Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $true; person = [pscustomobject]@{ id = [int]$p.id; name = [string]$p.name; display = [string]$p.display; email = [string]$p.email; totp_on = [int]$p.totp_on } })
             return $true
         }
         if ($Method -eq 'GET' -and $action -eq 'bridge') {
@@ -444,6 +469,47 @@ function Invoke-ModuleRoute {
             $Ctx.Response.StatusCode = 302
             $Ctx.Response.Headers.Add('Location', $target)
             $Ctx.Response.Close()
+            return $true
+        }
+        # -- two-factor for the signed-in player (public, cookie-checked) ------
+        if ($Method -eq 'POST' -and $action -eq 'totp/start') {
+            $p = Get-PersonFromRequest $Ctx
+            if (-not $p) { Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = 'not signed in' }) 401; return $true }
+            if ([int]$p.totp_on -eq 1 -and -not [bool]$Body.reset) {
+                Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = 'two-factor is already on; pass reset to replace it' }) 400
+                return $true
+            }
+            $secret = New-PersonTotpSecret
+            # Stored but not enforced until a code proves the app has it.
+            [void](Invoke-PeopleExec ("UPDATE people SET totp=" + (ConvertTo-PeopleSql $secret) + ', totp_on=0 WHERE id=' + [int]$p.id))
+            $issuer = 'Games'
+            $label = [uri]::EscapeDataString($issuer + ':' + [string]$p.name)
+            $uri = 'otpauth://totp/' + $label + '?secret=' + $secret + '&issuer=' + $issuer + '&digits=6&period=30'
+            Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $true; secret = $secret; uri = $uri })
+            return $true
+        }
+        if ($Method -eq 'POST' -and $action -eq 'totp/confirm') {
+            $p = Get-PersonFromRequest $Ctx
+            if (-not $p) { Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = 'not signed in' }) 401; return $true }
+            if (-not (Test-PersonTotp ([string]$p.totp) ([string]$Body.code))) {
+                Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = 'that code was not accepted' }) 400
+                return $true
+            }
+            [void](Invoke-PeopleExec ('UPDATE people SET totp_on=1 WHERE id=' + [int]$p.id))
+            Write-PeopleLog $Ctx ([string]$p.name) 'totp-on' ''
+            Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $true; totp_on = 1 })
+            return $true
+        }
+        if ($Method -eq 'POST' -and $action -eq 'totp/off') {
+            $p = Get-PersonFromRequest $Ctx
+            if (-not $p) { Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = 'not signed in' }) 401; return $true }
+            if ([int]$p.totp_on -eq 1 -and -not (Test-PersonTotp ([string]$p.totp) ([string]$Body.code))) {
+                Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = 'enter a current code to turn two-factor off' }) 400
+                return $true
+            }
+            [void](Invoke-PeopleExec ("UPDATE people SET totp_on=0, totp='' WHERE id=" + [int]$p.id))
+            Write-PeopleLog $Ctx ([string]$p.name) 'totp-off' ''
+            Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $true; totp_on = 0 })
             return $true
         }
         if ($Method -eq 'POST' -and $action -eq 'logout') {

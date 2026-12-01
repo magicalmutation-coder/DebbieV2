@@ -50,12 +50,31 @@
     Signed in as <b id="who"></b>. <a href="#" id="out">sign out</a>
     <a class="btn" href="/api/modules/gameusers/bridge?game=starlanes">Play StarLanes</a>
   </div>
+  <div id="sec" style="display:none;margin-top:14px;border-top:1px solid var(--line2);padding-top:12px;font-size:12px;color:var(--muted2)">
+    Two-factor: <b id="tfState">off</b>
+    <button id="tfBtn" type="button" style="width:auto;margin-top:8px;padding:6px 10px">set up</button>
+    <div id="tfSetup" style="display:none">
+      <div id="tfQr" style="margin:10px 0"></div>
+      <div class="sub" id="tfSecret" style="margin:6px 0"></div>
+      <label for="tfCode">Code from the app</label>
+      <input id="tfCode" inputmode="numeric" maxlength="7" autocomplete="one-time-code">
+      <button id="tfConfirm" type="button" style="width:auto;padding:6px 10px">confirm</button>
+    </div>
+  </div>
+
   <div class="alt" id="help" style="display:none">
     No account yet? Ask the person who runs this machine to add you in <b>Settings &gt; Game users</b>.
   </div>
 </div>
+<script src="/assets/qrcode.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+async function post(path, body) {
+  const r = await fetch('/api/modules/gameusers/' + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {})
+  });
+  return r.json().catch(() => ({ ok: false, error: 'bad answer from the server' }));
+}
 function msg(t, c) { $('msg').textContent = t; $('msg').className = c || ''; }
 
 function nextUrl() {
@@ -74,13 +93,56 @@ async function whoami() {
       $('f').style.display = 'none';
       $('signedIn').style.display = 'block';
       $('who').textContent = j.person.display || j.person.name;
+      $('sec').style.display = 'block';
+      $('tfState').textContent = j.person.totp_on ? 'on' : 'off';
+      $('tfBtn').textContent = j.person.totp_on ? 'turn off' : 'set up';
       return true;
     }
   } catch (e) {}
   $('f').style.display = '';
   $('help').style.display = 'block';
+  $('sec').style.display = 'none';
   return false;
 }
+
+$('tfBtn').addEventListener('click', async () => {
+  if ($('tfState').textContent === 'on') {
+    const code = prompt('Enter a current code to turn two-factor off:');
+    if (!code) return;
+    const j = await post('totp/off', { code: code });
+    if (j.ok) { $('tfState').textContent = 'off'; $('tfBtn').textContent = 'set up'; $('tfSetup').style.display = 'none'; msg('two-factor is off', 'ok'); }
+    else msg(j.error || 'could not turn it off', 'err');
+    return;
+  }
+  const j = await post('totp/start', {});
+  if (!j.ok) { msg(j.error || 'could not start the setup', 'err'); return; }
+  $('tfSetup').style.display = 'block';
+  $('tfSecret').textContent = 'Secret (if you cannot scan): ' + j.secret;
+  try {
+    if (typeof qrcode === 'function') {
+      const qr = qrcode(0, 'M');
+      qr.addData(j.uri);
+      qr.make();
+      $('tfQr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 4, scalable: true });
+      const svg = $('tfQr').querySelector('svg');
+      if (svg) { svg.setAttribute('width', '180'); svg.setAttribute('height', '180'); }
+    }
+  } catch (e) {}
+  msg('scan it, then enter the six-digit code', 'ok');
+});
+
+$('tfConfirm').addEventListener('click', async () => {
+  const j = await post('totp/confirm', { code: $('tfCode').value.trim() });
+  if (j.ok) {
+    $('tfState').textContent = 'on';
+    $('tfBtn').textContent = 'turn off';
+    $('tfSetup').style.display = 'none';
+    $('tfCode').value = '';
+    msg('two-factor is on', 'ok');
+  } else {
+    msg(j.error || 'that code was not accepted', 'err');
+  }
+});
 
 $('f').addEventListener('submit', async ev => {
   ev.preventDefault();
