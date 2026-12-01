@@ -6,10 +6,13 @@ small app that shows it and offers a link.
 
 ```
 games/docker-compose.yml          the game stacks (StarLanes, Tap-Tap Adventure)
-games/.env(.example)              the game owner account + LLM wiring
+games/.env(.example)              the game owner account, LLM wiring, host paths
 app/modules/starlanes/            the launcher app: page, status/telemetry routes, tools
 pas/starlanes/                    the same app, published to the App Store
 ```
+
+The **apps** are documented in `MENUS.md` (where they sit on the bar) and
+`STORE.md` (how the package is published). This file is about the containers.
 
 ## Why the split
 
@@ -136,6 +139,22 @@ After install, open **Apps → StarLanes**. It shows the game's status, embeds i
 and gives the agent `starlanes_status` and `starlanes_captain` tools. The store
 package carries the same module (version 1.1); its README repeats the owner and
 telemetry variables above.
+
+## Adding another game
+
+1. **Add a service** to `games/docker-compose.yml`: its own port, its own named
+   volume, `restart: unless-stopped`. Nothing may bind host 80/443 — Tailscale
+   owns 443 on this host.
+2. **Give it a home on the bar.** A game with a real UI is best as a launcher
+   module (copy `app/modules/starlanes/`): page, status route, one or two tools,
+   `"requires": ["docker"]`, `"tabGroup": "custom:games"`.
+3. **If it needs an LLM**, follow the StarLanes pattern: an env var for the base
+   URL and model, `extra_hosts: host.docker.internal:host-gateway`, and point it
+   at the host's Ollama. Do not start a second Ollama inside a game container.
+4. **Document it here**: a row in the table above, its port, and what the launcher
+   needs. A game nobody can find is a game that does not exist.
+5. **Do not** put the game inside the agent container. The split is the point:
+   game restarts cannot touch jobs, M365 sessions or models.
 
 ## Public access
 

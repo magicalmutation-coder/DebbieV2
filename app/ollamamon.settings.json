@@ -1,0 +1,11 @@
+{
+  "backend": "ollama",
+  "yolo": false,
+  "profile": "full",
+  "review": true,
+  "lastEngine": "ollama",
+  "lastModel": "",
+  "config": {},
+  "providers": [],
+  "hosts": {}
+}

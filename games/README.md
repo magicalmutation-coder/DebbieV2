@@ -21,9 +21,9 @@ Notes:
 - `starlanes-data` and `wtf-mysql-data` are **external** volumes, so the
   existing saves are reused. A fresh install creates them first:
   `docker volume create starlanes-data && docker volume create wtf-mysql-data`.
-- Tap-Tap's data and `public/` are mounted from
-  `/home/user/magical-mutation-adventure`, so admin edits persist — same as its
-  own compose file.
+- Tap-Tap's data and `public/` are mounted from the host checkout named by
+  `TTA_WTF_DIR` in `games/.env` (default `/srv/magical-mutation-adventure`), so
+  admin edits persist — same as its own compose file.
 - StarLanes' own compose also maps host 80/443 for its bundled Caddy. That is
   intentionally not used here; the image's `CMD` is the Node server on 3100.
 - **StarLanes' AI captains need an LLM.** It is pointed at the host's Ollama

@@ -67,9 +67,12 @@ services:
       wtf-mysql:
         condition: service_healthy
     volumes:
-      - /home/user/magical-mutation-adventure/server/config.docker.json:/usr/src/app/config.json
-      - /home/user/magical-mutation-adventure/server/data:/usr/src/app/data
-      - /home/user/magical-mutation-adventure/public:/usr/src/app/public
+      # The Tap-Tap checkout lives on the host. Its path is a local fact, not a
+      # repository fact, so it comes from games/.env (TTA_WTF_DIR); the default
+      # is a neutral path that does not carry the operator's account name.
+      - ${TTA_WTF_DIR:-/srv/magical-mutation-adventure}/server/config.docker.json:/usr/src/app/config.json
+      - ${TTA_WTF_DIR:-/srv/magical-mutation-adventure}/server/data:/usr/src/app/data
+      - ${TTA_WTF_DIR:-/srv/magical-mutation-adventure}/public:/usr/src/app/public
     environment:
       TTA_AGENT_API_KEY: ${TTA_AGENT_API_KEY:-}
     ports:
@@ -82,7 +85,7 @@ services:
     depends_on:
       - wtf-server
     volumes:
-      - /home/user/magical-mutation-adventure/public:/usr/src/app/public
+      - ${TTA_WTF_DIR:-/srv/magical-mutation-adventure}/public:/usr/src/app/public
     ports:
       - "3001:3000"
 

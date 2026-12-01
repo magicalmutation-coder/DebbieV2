@@ -26,9 +26,13 @@ bridge-src/     Linux Copilot bridge extracted from the working image
 linux-compat.psm1   Windows cmdlet shims
 entrypoint.sh   state wiring, env application, bridge startup, app handoff
 scripts/        env-to-settings helper
+docs/README.md  the documentation index and "change this → edit that" map
 docs/PORTING.md Windows-specific call sites and their status
 docs/M365.md    Microsoft 365 / Graph setup for a new install
 docs/GAMES.md   the game containers and their launcher app
+docs/MENUS.md   the tab bar, custom menus and the app-actions menu
+docs/STORE.md   packaging, hashing and publishing an app
+docs/SECRETS.md what must never be committed, and how to audit the repos
 games/          the game stacks (separate from the agent container)
 ```
 

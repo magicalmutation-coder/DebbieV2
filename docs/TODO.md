@@ -4,6 +4,15 @@ Open items, with enough detail that they can be picked up cold.
 
 ## Recently done
 
+- **Repo audit and history scrub (2026-12-01)**: no tracked `.env` and no token
+  in any history, but the operator's name, personal email/domain, home paths and
+  a tracked settings file were spread through all three repos (`pas` is public).
+  History rewritten with `git filter-repo`; settings file purged and replaced by
+  a neutral seed; host paths moved to `games/.env` (`TTA_WTF_DIR`). Verified zero
+  matches in every commit. Details and the audit commands: `SECRETS.md`.
+- **Docs set**: `docs/README.md` (index + change map), `MENUS.md`, `STORE.md`,
+  `SECRETS.md`; `GAMES.md` gained "adding another game".
+
 - **Any bar menu is a home for any app**: the app-actions menu builds its
   "Under ..." list from the bar (`appMenuTargets`), so a menu made yesterday is
   offered today; `tabGroup: "custom:<id>"` files an app under it, the menu lists
