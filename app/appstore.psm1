@@ -257,8 +257,27 @@ function Set-FeatureAppMenu {
     }
     $group = $Group.Trim().ToLowerInvariant()
     if (-not $Pane) { $group = '' }
-    if ($group -and $group -notin @('chat', 'llm', 'apps', 'links', 'comms')) {
-        throw ("no menu called '{0}' - use chat, llm, apps, links, comms, or an empty group for its own tab" -f $group)
+    # A page can be filed under a built-in menu or under any menu the operator
+    # made on the tab bar (data\menus.json), as "custom:<id>". The menus are read
+    # here rather than hard-coded so a new menu is a home the moment it exists,
+    # and a deleted one is refused instead of orphaning the app.
+    $builtinGroups = @('chat', 'llm', 'apps', 'links', 'comms')
+    if ($group -and $group -notin $builtinGroups) {
+        $menuId = ''
+        if ($group -like 'custom:*') { $menuId = ($group.Substring(7)).Trim() }
+        $known = @()
+        $menusPath = Join-Path (Join-Path $Root 'data') 'menus.json'
+        if (Test-Path -LiteralPath $menusPath -PathType Leaf) {
+            try {
+                $docs = @(Get-Content -LiteralPath $menusPath -Raw -ErrorAction Stop | ConvertFrom-Json)
+                $known = @($docs | ForEach-Object { [string]$_.id } | Where-Object { $_ })
+            } catch { }
+        }
+        if (-not $menuId -or $known -notcontains $menuId) {
+            $names = if ($known.Count) { ($known -join ', ') } else { 'none yet' }
+            throw ("no menu called '{0}' - use {1}, a menu on the bar (custom:<id>: {2}), or an empty group for its own tab" -f $group, ($builtinGroups -join ', '), $names)
+        }
+        $group = 'custom:' + $menuId
     }
 
     $folder = Join-Path (Join-Path $Root 'modules') $name

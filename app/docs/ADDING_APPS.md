@@ -156,14 +156,18 @@ Comms offers Mail plus its modules, Apps is a panel with **every** app grouped
 (Panes, Modules, Bridges, Other), so a page is one click away without opening
 All apps. Both menus open on hover or click, and the button lights while one of
 its modules is showing. The value is passed through `Get-FeatureManifests` →
-`Get-FeatureView` → `/api/apps` as `group`, so a third menu is a
-`tabGroupItems("<name>")` branch and a `.tabdrop` element in `ui.html`. A grouped
-page still shows up in Ctrl+K, from `APPS`.
+`Get-FeatureView` → `/api/apps` as `group`, so a built-in menu is a
+`tabGroupItems("<name>")` branch and a `.tabdrop` element in `ui.html`. A menu
+the operator makes (Games, say) needs neither: its id comes from
+`data\menus.json`, it is addressed as `custom:<id>`, and `tabGroupItems` merges
+its stored items with every app filed under it. A grouped page still shows up in
+Ctrl+K, from `APPS`.
 
 **You do not have to edit the file by hand.** Right-click the app's tile, its own
 tab, or its row in the Apps panel and choose **Add to the menu bar**, **Remove
-from the menu bar**, **Under the Apps menu**, **Under the Comms menu** or **Give it
-its own tab**. That is `POST /api/apps/menu {name, pane, group}`, which calls
+from the menu bar**, **Give it its own tab**, or **Under ...** for any menu on the
+bar (Apps, Comms, Links, Chat, LLM, and every menu you made). That is
+`POST /api/apps/menu {name, pane, group}`, which calls
 `Set-FeatureAppMenu` in `appstore.psm1`; it rewrites just those two fields in
 `module.json` (UTF-8, atomic replace) and the next `/api/apps` read sees it, so
 there is no restart. The same menu has **Edit this app in the chat**, **Disable**,
@@ -471,10 +475,14 @@ first. Neither ever edits `ui.html`.
   working**, right-click → **Remove from the menu bar** (that sets `"pane": false`
   and leaves the page and tile); to disable it entirely, use **Disable the app**,
   which is the Settings > Features toggle.
-  The same right-click menu moves a page between the five core tabs:
-  **Chat** and **LLM** as a sub-tab (`"tabGroup": "chat"` / `"llm"`), or
-  **Apps**, **Links** and **Comms** as a drop-down entry. `"tabGroup": ""` gives
-  it a tab of its own.
+  The same right-click menu moves a page under **any menu on the bar**:
+  **Chat** and **LLM** as a sub-tab (`"tabGroup": "chat"` / `"llm"`),
+  **Apps**, **Links** and **Comms** as a drop-down entry, and any menu the
+  operator made as `"tabGroup": "custom:<id>"` (`id` from `data\menus.json`).
+  The choices are read from the bar at right-click time (`appMenuTargets`), so a
+  new menu is a target as soon as it exists; `tabGroupItems("custom:<id>")` lists
+  that menu's stored items **and** the apps filed under it.
+  `"tabGroup": ""` gives it a tab of its own.
 - **A tool:** delete the module or plugin folder.
 - **An MCP server:** `mcp_remove`, or the dashboard, or delete its entry from
   `mcp.json`.
@@ -490,7 +498,8 @@ After adding anything:
 1. `GET /api/apps` - the app is listed with the fields you expect
    (`pane`, `tab`, `url`, `status`, `folder`, `canRemove`).
    `POST /api/apps/menu {name, pane, group}` then changes `pane`/`group` on the
-   next read, without a restart.
+   next read, without a restart. `group` may be a built-in menu or
+   `custom:<id>` for a menu on the bar; an unknown menu is refused with 400.
 2. `GET /<name>` - the page is served (and `/<name>.html` is not).
 3. Settings > Features - the toggle is there, and turning it off removes the
    tile/tab and 404s the page.

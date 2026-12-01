@@ -2195,12 +2195,14 @@ function Invoke-HttpRequest {
 
             # What the panel shows: where this checkout is, and the tail of the log
             # so "did it update?" never depends on watching a console.
+            # A container built from an image has no .git, and a command that
+            # prints nothing casts to $null - not ''. Calling .Trim() on that
+            # threw and made GET /api/update answer 500 on every container
+            # install. Join first, then trim, so "no git here" is an empty string.
             $commit = ''
             $branch = ''
-            try {
-                $commit = [string](& git -C $script:AppRoot rev-parse --short HEAD 2>$null)
-                $branch = [string](& git -C $script:AppRoot rev-parse --abbrev-ref HEAD 2>$null)
-            } catch { }
+            try { $commit = ((@(& git -C $script:AppRoot rev-parse --short HEAD 2>$null) -join '')).Trim() } catch { $commit = '' }
+            try { $branch = ((@(& git -C $script:AppRoot rev-parse --abbrev-ref HEAD 2>$null) -join '')).Trim() } catch { $branch = '' }
 
             # The same build, mirrored into a store checkout, is how a machine that
             # was installed from a zip (no .git) gets a newer version: it fetches the
@@ -2238,8 +2240,8 @@ function Invoke-HttpRequest {
                     mode    = $(if ($method -eq 'POST') { 'update' } else { 'check' })
                     output  = $out
                     pending = (Test-Path -LiteralPath $pending)
-                    commit  = $commit.Trim()
-                    branch  = $branch.Trim()
+                    commit  = $commit
+                    branch  = $branch
                     store   = $storeRel
                     log     = $logTail
                 })

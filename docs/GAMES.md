@@ -101,6 +101,16 @@ The snapshot is the game's own galaxy tick, which costs ~1 s, so the module
 caches it for 10 seconds. A move made in the game appears within that window;
 `refresh` on the page re-reads it after the cache expires.
 
+## Where it lives on the bar
+
+StarLanes is filed under the **Games** menu (`"tabGroup": "custom:games"`), not
+under Apps, so it sits beside Game House. Any app can be moved to any menu on
+the bar: right-click its tile (or left-click the **⋯** button on it) and pick
+**Under the Games menu** — the list is read from the bar, so a menu you make is
+offered immediately, and a tick shows the current home. If a menu is deleted,
+its apps move back under Apps; if a manifest names a menu that does not exist,
+the app gets its own tab instead of disappearing.
+
 ## Installing the app from the store
 
 Apps → App Store → pull `pas` → **StarLanes**. The card is marked **needs

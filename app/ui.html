@@ -1453,6 +1453,20 @@ section.card.agent.drop{outline:2px dashed rgba(167,139,250,.6);outline-offset:3
 .apptile:hover .atName{color:#e8fbff}
 .apptile:active{transform:translateY(-1px) scale(.99);transition-duration:.06s}
 .apptile:focus-visible{outline:none;border-color:#22d3ee;box-shadow:0 0 0 3px rgba(34,211,238,.22)}
+/* The app-actions menu on left click. Right-click already opens it, but a
+   touchpad or a laptop with one button should not have to know that: every
+   tile and every Apps-panel row carries a small button that opens the same
+   menu, listing every menu on the bar. */
+.appmore{
+  position:absolute;top:6px;right:6px;z-index:3;display:grid;place-items:center;
+  width:22px;height:22px;border-radius:7px;border:1px solid transparent;
+  color:var(--dim);font:600 15px/1 var(--sans);cursor:pointer;
+  opacity:0;transition:opacity .15s,border-color .15s,color .15s,background .15s;
+}
+.apptile:hover .appmore,.apptile:focus-within .appmore,
+.megaapp:hover .appmore,.megaapp:focus-within .appmore{opacity:1}
+.appmore:hover,.appmore:focus-visible{background:rgba(34,211,238,.14);border-color:rgba(34,211,238,.45);color:#a5f3fc;outline:none}
+.megaapp{position:relative}
 .apptile .atIco{
   font-size:28px;line-height:1;filter:drop-shadow(0 3px 7px rgba(0,0,0,.55));
   transition:transform .22s cubic-bezier(.2,.9,.3,1.5);
@@ -6324,7 +6338,28 @@ function tabGroupItems(group) {
   // What a menu offers. Each group has its own built-in destination first, then
   // every module page that asks for a home in it with "tabGroup": "<group>". A
   // module switched off simply disappears from APPS, so the item goes with it.
-  if (String(group).indexOf("custom:") === 0) return customMenuItems(group);
+  //
+  // A menu the operator made is a group too ("custom:<id>"): its stored items
+  // come first, then any app filed under it with tabGroup "custom:<id>". That is
+  // what makes "Under the Games menu" on a right-click actually put the app in
+  // Games instead of only adding a second copy of it.
+  if (String(group).indexOf("custom:") === 0) {
+    const out = customMenuItems(group);
+    const filed = [];
+    for (const a of (typeof APPS !== "undefined" && APPS ? APPS : [])) {
+      if (a.kind !== "module" || !a.enabled || !a.pane || a.group !== group) continue;
+      const id = modPaneId(a);
+      if (out.some(x => x.id === id)) continue;
+      filed.push({ id: id, label: a.label || id, symbol: a.symbol || a.icon || "apps" });
+    }
+    // Before the first submenu, so a filed app sits beside the menu's own
+    // entries instead of under the last submenu's heading.
+    if (filed.length) {
+      const at = out.findIndex(x => x.sub);
+      if (at < 0) out.push(...filed); else out.splice(at, 0, ...filed);
+    }
+    return out;
+  }
   const out = [];
   if (group === "comms") out.push({ id: "mail", label: "Mail", symbol: "mail" });
   if (group === "apps") out.push({ id: "apps", label: "All apps", symbol: "apps" });
@@ -6347,6 +6382,9 @@ function tabGroupItems(group) {
    Right-click: the bar for "Add a menu", a menu for rename/submenu/delete, a tab
    for "Add to ...", and an item inside a menu to remove it. */
 let CUSTOM_MENUS = [];
+// False until a menu read has succeeded. A failed read must not be mistaken for
+// "the Games menu was deleted", which would move every app filed under it.
+let CUSTOM_MENUS_READY = false;
 const MENUCTX = { group: "", tabId: "", tabLabel: "" };
 const BUILTIN_SYMBOL = {
   agent: "agent", library: "library", editor: "editor", team: "team",
@@ -6385,6 +6423,7 @@ async function loadCustomMenus() {
   try {
     const r = await fetch("/api/menus", { cache: "no-store" }).then(x => x.json());
     CUSTOM_MENUS = (r && r.menus) || [];
+    CUSTOM_MENUS_READY = true;
   } catch (e) { CUSTOM_MENUS = []; }
 }
 
@@ -6663,8 +6702,27 @@ $("menuCtx").addEventListener("click", async ev => {
         ok: "delete"
       });
       if (!sure) return;
+      const goneGroup = "custom:" + menu.id;
       CUSTOM_MENUS = CUSTOM_MENUS.filter(m => m.id !== menu.id);
-      if (await saveCustomMenus()) toast("menu deleted", menu.label, "ok");
+      if (await saveCustomMenus()) {
+        // An app filed under this menu would have no home once the menu is gone
+        // (no top-level tab, and no menu to list it), so move those apps under
+        // Apps rather than letting them vanish from the bar.
+        const orphans = (typeof APPS !== "undefined" && APPS ? APPS : []).filter(a => a.group === goneGroup);
+        for (const a of orphans) {
+          try {
+            await fetch("/api/apps/menu", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ name: String(a.name || "").replace(/^module:/, ""), pane: true, group: "apps" })
+            });
+          } catch (e) { }
+        }
+        if (orphans.length) {
+          try { await loadApps(); } catch (e) { }
+          try { await buildModuleTabs(); } catch (e) { }
+        }
+        toast("menu deleted", menu.label + (orphans.length ? " - " + orphans.length + " app(s) moved under Apps" : ""), "ok");
+      }
       return;
     }
     if (act === "item-remove") {
@@ -6741,6 +6799,8 @@ function appMegaBodyHtml(term) {
           ' data-appopen="' + esc(a.name) + '" data-appctx="' + esc(a.name) + '"' +
           (on ? "" : ' disabled') +
           ' title="' + esc((a.description || a.label) + (on ? "" : " - switched off in Settings")) + '">' +
+          '<span class="appmore" role="button" tabindex="0" data-appmore="' + esc(a.name) + '"' +
+            ' title="App actions - move it under any menu on the bar">\u22EF</span>' +
           '<span class="mico">' + appIcon(a) + '</span>' +
           '<span class="mlab">' + esc(a.label) + '<i>' + esc(hint) + '</i></span></button>';
       }).join("") + '</div></div>';
@@ -7520,7 +7580,15 @@ $("tabs").addEventListener("click", ev => {
   closeTabGroups();
   showTab(b.dataset.tab);
 });
-$("appMega").addEventListener("click", ev => {
+$("appMega").addEventListener("click", async ev => {
+  const more = ev.target.closest("[data-appmore]");
+  if (more) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const a = appByKey(more.dataset.appmore);
+    if (a) await openAppMenu(a, 0, 0, more);
+    return;
+  }
   const all = ev.target.closest("[data-groupitem]");
   if (all) { openTabGroup("apps", false); showTab(all.dataset.groupitem); return; }
   const b = ev.target.closest("[data-appopen]");
@@ -7530,6 +7598,11 @@ $("appMega").addEventListener("click", ev => {
 });
 $("appMega").addEventListener("keydown", ev => {
   if (ev.key === "Escape") openTabGroup("apps", false);
+  if (ev.key !== "Enter" && ev.key !== " ") return;
+  const more = ev.target.closest("[data-appmore]");
+  if (!more) return;
+  ev.preventDefault();
+  more.click();
 });
 $("appMega").addEventListener("input", ev => {
   if (!ev.target || ev.target.id !== "megaFind") return;
@@ -10758,6 +10831,16 @@ function modPaneId(a) {
   return (a && a.tab) ? a.tab : "module-" + String((a && a.name) || "").replace(/^module:/, "");
 }
 
+function effectiveGroup(a) {
+  // A module filed under one of the operator's menus. If that menu is gone, the
+  // app has no home at all, so give it its own tab instead of hiding it. Only
+  // decides once the menu list has actually been read: an unread list is not
+  // "the menu was deleted".
+  const g = String((a && a.group) || "");
+  if (g.indexOf("custom:") !== 0 || !CUSTOM_MENUS_READY) return g;
+  return CUSTOM_MENUS.some(m => "custom:" + m.id === g) ? g : "";
+}
+
 async function buildModuleTabs() {
   let r = null;
   // ?light=1: the tab bar needs names, tabs and groups, not the bridge probe or
@@ -10778,7 +10861,7 @@ async function buildModuleTabs() {
   // top-level button but keeps the pane the menu points at.
   for (const b of [...document.querySelectorAll("#tabs button[data-dynmod]")]) {
     const a = wanted.find(x => modPaneId(x) === b.dataset.tab);
-    if (!a || a.group) b.remove();
+    if (!a || effectiveGroup(a)) b.remove();
   }
   for (const p of [...document.querySelectorAll(".tabpane[data-dynmod]")]) {
     if (!keep[p.dataset.pane]) p.remove();
@@ -10796,7 +10879,7 @@ async function buildModuleTabs() {
     // A button exists only for a module with its own tab; a grouped module is
     // listed by the menu and owns just a pane. The old guard was the button, so
     // a grouped module added another pane on every call.
-    if (!a.group && !tabs.querySelector('button[data-tab="' + id + '"]')) {
+    if (!effectiveGroup(a) && !tabs.querySelector('button[data-tab="' + id + '"]')) {
       // "symbol" reuses one of the dashboard's wizard glyphs for the tab; an
       // "icon" that happens to name one counts too. Otherwise the generic apps
       // mark, so a new app never gets a blank tab.
@@ -10965,6 +11048,8 @@ function renderApps() {
           (a.pane ? ' data-pane="1"' : "") +
           (a.kind === "tab" ? "" : ' data-enabled="' + (on ? "1" : "0") + '"') +
           ' title="' + esc((a.description || a.label) + (on ? "" : " — " + (a.status || "off")) + " (" + action + ")") + '">' +
+          '<span class="appmore" role="button" tabindex="0" data-appmore="' + esc(a.name) + '"' +
+            ' title="App actions - move it under any menu on the bar">\u22EF</span>' +
           '<span class="atTag">' + esc(a.kind === "tab" ? "pane" : a.kind === "module" ? (a.url ? "app" : "tools") : a.kind) + "</span>" +
           '<span class="atDot"></span>' +
           '<span class="atIco">' + appIcon(a) + "</span>" +
@@ -11008,6 +11093,16 @@ if ($("appsImport")) $("appsImport").addEventListener("click", async () => {
   } catch (e) { toast("Could not install the app", String(e && e.message || e), "bad"); }
 });
 $("appGrid").addEventListener("click", async ev => {
+  // Left-clicking the app-actions button is the same menu as right-clicking
+  // the tile, including one entry per menu on the bar.
+  const more = ev.target.closest("[data-appmore]");
+  if (more) {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const a = APPS.find(x => x.name === more.dataset.appmore);
+    if (a) await openAppMenu(a, 0, 0, more);
+    return;
+  }
   const hdr = ev.target.closest(".appsec");
   if (hdr) { segToggle("apps", hdr); return; }
   const b = ev.target.closest("[data-app]");
@@ -11015,6 +11110,13 @@ $("appGrid").addEventListener("click", async ev => {
   if (b.classList.contains("off")) { $("appsInfo").textContent = "that app is switched off — Settings > Features"; return; }
   const a = APPS.find(x => x.name === b.dataset.app);
   if (a) await openApp(a);
+});
+$("appGrid").addEventListener("keydown", ev => {
+  if (ev.key !== "Enter" && ev.key !== " ") return;
+  const more = ev.target.closest("[data-appmore]");
+  if (!more) return;
+  ev.preventDefault();
+  more.click();
 });
 
 /* ---------------- app actions (right-click) ----------------
@@ -11024,6 +11126,30 @@ $("appGrid").addEventListener("click", async ev => {
    (to the trash; appcreator itself is refused by appstore.psm1). Core panes are
    the dashboard and only offer "open". */
 const APPCTX = { app: null, confirm: "" };
+
+function appMenuTargets() {
+  // Every menu on the bar a page can be filed under - read from the bar itself,
+  // not a list frozen into this file. The built-in drop-downs and the two
+  // sub-tab strips come first; then every menu the operator made (Games, Brain,
+  // whatever), so a new menu is a target the moment it exists.
+  const out = [
+    { group: "apps", label: "the Apps menu" },
+    { group: "links", label: "the Links menu" },
+    { group: "comms", label: "the Comms menu" },
+    { group: "chat", label: "Chat (a sub-tab)" },
+    { group: "llm", label: "LLM (a sub-tab)" }
+  ];
+  for (const m of (typeof CUSTOM_MENUS !== "undefined" && CUSTOM_MENUS ? CUSTOM_MENUS : [])) {
+    out.push({ group: "custom:" + m.id, label: "the " + m.label + " menu" });
+  }
+  return out;
+}
+
+function appMenuGroupLabel(group) {
+  if (!group) return "its own tab";
+  const t = appMenuTargets().find(x => x.group === group);
+  return t ? t.label : group;
+}
 
 function appMenuItems(a) {
   const items = [];
@@ -11045,21 +11171,19 @@ function appMenuItems(a) {
   if (a.kind === "module" && a.url) {
     push("chat", "Edit this app in the chat", "\u270E");
     items.push({ sep: true });
+    // One entry per menu that is actually on the bar, so a menu the operator
+    // made (Games, Brain, ...) is a home like Apps or Comms, not only a place to
+    // pin a second copy of the tab. The tick shows where the app lives now.
+    const targets = appMenuTargets();
     if (a.pane) {
       push("menu-off", "Remove from the menu bar", "\u2212");
       push("group-none", "Give it its own tab", "\u25A3", { on: !a.group });
-      // The five core tabs a page can live under. Chat and LLM put it in their
-      // own sub-tab strip; Apps, Links and Comms put it in their drop-down.
-      push("group-chat", "Under Chat (a sub-tab)", "\u25BE", { on: a.group === "chat" });
-      push("group-llm", "Under LLM (a sub-tab)", "\u25BE", { on: a.group === "llm" });
-      push("group-apps", "Under the Apps menu", "\u25BE", { on: a.group === "apps" });
-      push("group-links", "Under the Links menu", "\u25BE", { on: a.group === "links" });
-      push("group-comms", "Under the Comms menu", "\u25BE", { on: a.group === "comms" });
+      for (const t of targets) {
+        push("group-" + t.group, "Under " + t.label, "\u25BE", { on: a.group === t.group });
+      }
     } else {
       push("menu-on", "Add to the menu bar", "+");
-      push("menu-on-apps", "Add under the Apps menu", "\u25BE");
-      push("menu-on-links", "Add under the Links menu", "\u25BE");
-      push("menu-on-comms", "Add under the Comms menu", "\u25BE");
+      for (const t of targets) push("menu-on-" + t.group, "Add under " + t.label, "\u25BE");
     }
     items.push({ sep: true });
     if (a.pane) push("reload", "Reload the page", "\u21BB");
@@ -11215,7 +11339,7 @@ async function appMenuAct(act, a) {
       }).then(x => x.json());
       if (!r || !r.ok) throw new Error((r && r.error) || "the server refused it");
       toast("menu updated", a.label + (pane
-        ? (group ? " is under the " + group + " menu" : " has its own tab")
+        ? (group ? " is under " + appMenuGroupLabel(group) : " has its own tab")
         : " is off the menu bar"), "ok");
       await refresh();
       return;
@@ -11471,7 +11595,7 @@ const HELP_FIXES = [
   ["Something is broken and I want it back", "jobs\\audit.log lists every tool call. rewind {step:n} restores files to before a step. trash_restore puts back a single file."],
   ["Logs are big", "Settings > Storage & logs: rotate at N MB, keep M archives. 'archive now' does it immediately."],
   ["I lost the settings file", "It is the only file with secrets. Everything else rebuilds itself; re-enter Settings and it is recreated."],
-  ["An app opens as a tab, or I wanted it in its own window", "Which one it does is one line in modules\\<name>\\module.json: \"pane\": true embeds the module's own page (the one at /<name>) as a tab inside the dashboard. Remove the line and the same page opens in its own window instead. Nothing about it is written into ui.html, so adding or deleting the folder is the whole change - and turning the module off in Settings removes its tab immediately. The pane's own header has reload and pop out; a pane declared with no page shows 'error: pane declared but no <name>.html' in Apps rather than an empty tab. The quick way is right-click: **Add to the menu bar** / **Remove from the menu bar** / **Under the Apps menu** on the app's tile, its tab, or its row in the Apps menu - that is POST /api/apps/menu editing the same line for you."],
+  ["An app opens as a tab, or I wanted it in its own window", "Which one it does is one line in modules\\<name>\\module.json: \"pane\": true embeds the module's own page (the one at /<name>) as a tab inside the dashboard. Remove the line and the same page opens in its own window instead. Nothing about it is written into ui.html, so adding or deleting the folder is the whole change - and turning the module off in Settings removes its tab immediately. The pane's own header has reload and pop out; a pane declared with no page shows 'error: pane declared but no <name>.html' in Apps rather than an empty tab. The quick way is right-click: **Add to the menu bar** / **Remove from the menu bar** / **Under the Apps menu** / **Under the Games menu** - one entry for every menu that is actually on the bar, including menus you made - on the app's tile, its tab, or its row in the Apps menu. That is POST /api/apps/menu editing the same line for you."],
   ["I want to add an app, or an MCP server", "Easiest is the dashboard's own App Creator (Apps > App Creator, the Apps menu in the tab bar): say what the app should do, pick the model, and press create - it writes the page into modules\\<name>\\ and the app appears in Apps. Pick a second model under 'hand off' to have the draft reviewed before it is installed (Copilot is offered when its bridge is up), and leave 'open a chat for this app' ticked to get a run under a project named after the app, in Chat, for tweaking it; the form and the last created link survive a refresh. The same page removes apps, to the trash. Ask the agent instead and it uses app_create / app_remove: 'add an app called garden-log that lists the plants and when they were watered, as a dashboard tab', 'remove the test-app app'. 'add the context7 MCP server with command ...' uses mcp_save; mcp_list says which servers are connected and what failed. docs\\ADDING_APPS.md is the full guide - the five-minute page-only app, the one-line pane, a tools and routes skeleton, the MCP JSON shape, removal, and the checks to run."],
   ["It keeps drafting WhatsApp replies, and I do not want it to", "Drafting is allowed only for chats you marked: tick LLM and set reply to all or @me only. A draft appears on the WhatsApp page; for a chat that also has **auto** ticked, the bridge sends it after 60 seconds unless you cancel it (the strip shows the countdown and a cancel button). Unticked chats never auto-send, groups never auto-send, and there is a cap of 3 per chat per hour. To stop one chat, press stop in its header (clears LLM, reply and auto); to stop everything, stop all above the list, or turn off Settings > WhatsApp > 'Allow auto-send'. Every decision is in jobs\\whatsapp-auto.log and the auto-send activity panel. Drafts already waiting are not deleted."],
   ["Can I use Colibri (or another local server) as an engine?", "Yes if it speaks the OpenAI API. Settings > Engines > remote providers has a preset dropdown - pick Colibri under local (it fills name colibri and base URL http://127.0.0.1:8000/v1 for you), leave the key blank unless it was started with COLI_API_KEY, then add. The same list carries OpenAI, OpenRouter, Ollama Cloud, Groq, DeepSeek and the rest of the cloud providers with their key page linked, so nobody has to remember a base URL. Its model id (coli status prints it, e.g. qwen3.6-colibri) appears in the backend picker and the Model Lab once the poll sees the server. The Copilot bridge's sign-in controls are at the bottom of Settings > Copilot, under the enable/port fields - sign in, switch account, test and refresh are there; the session token refreshes itself on use."],
@@ -11480,7 +11604,7 @@ const HELP_FIXES = [
   ["A bot keeps doing something you told it not to", "Its `never` field in Settings > Crew is the one that is read last and hardest ('What you never do, whatever you are asked'), and `how it works` is what it optimises for. Both are sent with every job, unlike the personality, which is only read once at the top. If it is getting a job it should not be given at all, that is the routing side: check `handles`, then run an objective through `ask the router` at the bottom of the panel."],
   ["Nothing was spoken during the night", "Quiet hours are on in Settings > Voice (`23:00-07:00` style). Two things get through: `notify` with `urgent: true`, and a WhatsApp message from a contact marked emergency (`contact_upsert {emergency: true}`, or ask the agent to mark someone). Both speak with the `[urgent]` flag, which is the one thing the window ignores; the notice also stays on screen until you click it. If speech is switched off entirely, nothing is forced - the toast still appears and the tool result says it could not be spoken."],
   ["A run will not stop, or I want to abort runs I do not need", "Every running, queued or waiting run has a square stop button in its own row in the runs list, and stop all in the chat bar cancels every one at once. Cancel aborts mid-step: the streaming model call is cut on its next chunk, so a run ends in seconds instead of finishing the turn. Steps already done stay in the transcript and the run can be retried; nothing is deleted."],
-  ["An app is in the wrong menu, or I want it off the menu bar", "Right-click the app - its tile in Apps, its own tab, or its row in the Apps menu - and pick **Remove from the menu bar**, **Add to the menu bar**, **Under the Apps menu**, **Under the Comms menu** or **Give it its own tab**. The menu shows a tick beside the current home, so you can see where it is before changing it. This writes pane/tabGroup in modules\\<name>\\module.json (POST /api/apps/menu); no reload, no Settings trip, and the tab strip updates at once. Core panes (Chat, LLM, Notes, Links, Help, Settings) have no menu because they are the dashboard itself; only feature modules can be moved, disabled or deleted."],
+  ["An app is in the wrong menu, or I want it off the menu bar", "Right-click the app - its tile in Apps, its own tab, or its row in the Apps menu - or left-click the small **\u22EF** button on its tile or row. Then pick **Remove from the menu bar**, **Add to the menu bar**, **Give it its own tab**, or **Under ...** for any menu on the bar. The list is read from the bar itself, so the Apps, Comms and Links menus and every menu you made (Games, for example) are all offered, with a tick beside the current home; make a new menu and it is in this list the next time you open it. This writes pane/tabGroup in modules\\<name>\\module.json (POST /api/apps/menu); no reload, no Settings trip, and the tab strip updates at once. Core panes (Chat, LLM, Notes, Links, Help, Settings) have no menu because they are the dashboard itself; only feature modules can be moved, disabled or deleted."],
   ["I want to change an app that already exists", "Apps > App Creator, then click the app's row (or its **edit** button). Chat opens with the composer already filled in: the app's absolute folder, and an instruction to read module.json and its page before changing anything. Add the change you want and press send - for example 'show the crew members as their avatars instead of bubbles, and keep the rotation'. The same **Edit this app in the chat** is in the right-click menu on any app tile, tab or Apps-menu row. Nothing is modified until you send, and the folder path is absolute because the agent's working folder is the workspace, not the app root."],
   ["The crew meeting gives silly answers, or every bot says the same thing", "Two separate things. The mechanism is fine: the main agent (the name in Settings > Identity) convenes it, each bot answers in turn, and the minutes land in Chat > Team. If the answers are all an error line, the model ignored 'answer the question' and tried to convene a meeting itself - the guard now drops that text and forbids tools, and the per-member question addresses the chair by name. If the answers are generic, the model is too small or lacks the workspace context; use a stronger tool model. If it is just very slow, the GPU is shared: a 12B model needs about 10 GB free, and with ~9 GB held by the desktop it runs on CPU."],
   ["A routine trigger never fires", "Check the three parts. The routine must be **enabled**, have a **trigger** with the right kind, and its `from`/`contains` must match what actually arrives. WhatsApp triggers read the bridge's `/chats` (the bridge must be running); mail and calendar triggers call Microsoft 365 through the graph module (signed in, and the token must still be valid). A trigger also holds off for `cooldown_minutes` (5 by default) after each fire, so a burst of messages starts one run, not one per message. The last run and status are shown on each routine in Apps > Routines."],
@@ -13040,7 +13164,12 @@ buildModuleTabs().catch(() => 0).then(function () {
   const on = document.querySelector("#tabs button.on");
   if (bootTab && on && on.dataset.tab !== bootTab && document.querySelector('.tabpane[data-pane="' + bootTab + '"]')) showTab(bootTab);
   return loadCustomMenus();
-}).then(() => rebuildCustomMenus()).catch(() => 0);
+}).then(() => rebuildCustomMenus()).then(function () {
+  // Read the menus before deciding whether a "custom:<id>" group exists: an app
+  // filed under Games must not also get a top-level tab of its own, and one
+  // whose menu was deleted must not disappear.
+  return buildModuleTabs();
+}).catch(() => 0);
 // A hash typed into the address bar, or a link from another window, switches
 // the pane the same way a click does. showTab() uses replaceState, so this does
 // not echo back and forth.

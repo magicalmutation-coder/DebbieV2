@@ -4,6 +4,16 @@ Open items, with enough detail that they can be picked up cold.
 
 ## Recently done
 
+- **Any bar menu is a home for any app**: the app-actions menu builds its
+  "Under ..." list from the bar (`appMenuTargets`), so a menu made yesterday is
+  offered today; `tabGroup: "custom:<id>"` files an app under it, the menu lists
+  it beside its own entries, and deleting the menu moves those apps back under
+  Apps. Reachable by right-click **or** the new **⋯** button on any app tile or
+  Apps-panel row (a one-button trackpad should not need to know about
+  right-click). `POST /api/apps/menu` validates the id against `data\menus.json`.
+- **`GET /api/update` 500 on a container install**: the image has no `.git`, and
+  `[string](& git ...)` on empty output is `$null`, so `.Trim()` threw. Joined
+  first, then trimmed; the panel now says "no git checkout at /app".
 - **Route dispatcher quiet**: `features.psm1` no longer tries to load a Python
   app as a PowerShell module, which had been writing `module notes is enabled but
   not loaded` into `jobs/feature.log` on every route call and burying real errors.
