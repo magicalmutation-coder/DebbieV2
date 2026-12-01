@@ -352,6 +352,27 @@ function Update-AuthUser {
     return $true
 }
 
+function Rename-AuthUser {
+    # Change the *sign-in* name, keeping the password, the authenticator and the
+    # lockout state. The signed cookie carries the old name, so that account has
+    # to sign in again afterwards; the caller is told when it renamed itself.
+    param($S, [string]$Old, [string]$New)
+
+    $oldU = ([string]$Old).Trim()
+    $newU = ([string]$New).Trim()
+    if ($newU -notmatch '^[A-Za-z0-9._-]{2,32}$') { throw 'a user name is 2-32 characters: letters, digits, dot, dash, underscore' }
+    if ($newU -eq $oldU) { return $true }
+
+    $store = Read-AuthStore $S
+    $rec = Get-AuthUser $store $oldU
+    if (-not $rec) { throw 'no such user' }
+    if (Get-AuthUser $store $newU) { throw ('there is already an account called ' + $newU) }
+    if ([string]$rec.name -eq $oldU -or -not $rec.name) { $rec.name = $newU }
+    $rec.user = $newU
+    [void](Save-AuthStore $S $store)
+    return $true
+}
+
 function Unlock-AuthUser {
     param($S, [string]$User)
     $store = Read-AuthStore $S

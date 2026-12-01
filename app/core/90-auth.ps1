@@ -1180,6 +1180,35 @@ function Invoke-HttpRequest {
             return
         }
 
+        if ($path -eq '/api/auth/user/rename' -and $method -eq 'POST') {
+            # The sign-in name, not the display name (that is user/update). The
+            # password and authenticator are untouched; the renamed account has to
+            # sign in again because its cookie carries the old name.
+            $who = ''
+            try { $who = [string](Test-RequestAuth $Ctx $S) } catch { }
+            if (-not $who) { Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = 'sign in first' }) 401; return }
+            $body = Read-JsonBody $Ctx
+            $user = ''
+            $newUser = ''
+            if ($body) {
+                if ($body.user) { $user = [string]$body.user }
+                if ($body.newUser) { $newUser = [string]$body.newUser }
+            }
+            if (-not $user) { $user = $who }
+            try {
+                [void](Rename-AuthUser $S $user $newUser)
+                Write-AuthEvent $S 'user_rename' $newUser ([string]$origin.client) ([bool]$origin.tls) ('from ' + $user + ' by ' + $who)
+                if ($user -eq $who) {
+                    Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $true; user = $newUser; signedOut = $true })
+                } else {
+                    Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $true; state = (Get-AuthState $S $who) })
+                }
+            } catch {
+                Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = $_.Exception.Message })
+            }
+            return
+        }
+
         if ($path -eq '/api/auth/user/unlock' -and $method -eq 'POST') {
             $who = ''
             try { $who = [string](Test-RequestAuth $Ctx $S) } catch { }

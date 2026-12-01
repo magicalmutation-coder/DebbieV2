@@ -8407,7 +8407,8 @@ function securityBlock() {
       ' &middot; last ' + esc(when(u.lastLogin)) + (u.lastClient ? ' from ' + esc(u.lastClient) : '') +
       '</span><span class="vacts" style="flex-wrap:wrap">' +
       '<button class="btn small" type="button" data-authpass="' + esc(u.user) + '">password</button>' +
-      '<button class="btn small" type="button" data-authrename="' + esc(u.user) + '">rename</button>' +
+      '<button class="btn small" type="button" data-authlogin="' + esc(u.user) + '">login name</button>' +
+      '<button class="btn small" type="button" data-authrename="' + esc(u.user) + '">display name</button>' +
       '<button class="btn small" type="button" data-authtotp="' + esc(u.user) + '">' +
         (u.mfa ? 'reset authenticator' : 'set up authenticator') + '</button>' +
       (u.locked ? '<button class="btn small" type="button" data-authunlock="' + esc(u.user) + '">clear lockout</button>' : '') +
@@ -8659,6 +8660,43 @@ async function authPassword(user) {
   });
   if (p1 !== p2) { alert("The passwords do not match."); return; }
   authUpdate(user, { password: p1 });
+}
+
+async function authLoginName(user) {
+  // The name typed at sign-in. Distinct from the display name below: this one
+  // changes the account key, so that account is signed out and must sign in
+  // again with the new name (same password, same authenticator).
+  const next = await askDialog({
+    title: "Login name",
+    text: "The name typed at sign-in for " + user + ". The password and authenticator are kept; the account has to sign in again.",
+    value: user,
+    ok: "set"
+  });
+  if (next === null) return;
+  const name = next.trim();
+  if (!/^[A-Za-z0-9._-]{2,32}$/.test(name)) {
+    alert("A login name is 2-32 characters: letters, digits, dot, dash, underscore.");
+    return;
+  }
+  if (name === user) return;
+  try {
+    const r = await fetch("/api/auth/user/rename", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user: user, newUser: name })
+    }).then(x => x.json());
+    if (r && r.ok) {
+      if (r.signedOut) {
+        toast("login name changed", "Sign in again as " + name + " with the same password.", "ok");
+        setTimeout(() => { location.href = "/login"; }, 1200);
+        return;
+      }
+      if (r.state) AUTH.state = r.state;
+      toast("login name changed", user + " is now " + name, "ok");
+      renderSettings();
+      return;
+    }
+    alert((r && r.error) || "could not change the login name");
+  } catch (e) { alert(e.message || "could not change the login name"); }
 }
 
 async function authRename(user) {
@@ -9217,6 +9255,8 @@ $("setSections").addEventListener("click", ev => {
   if (ev.target.closest("[data-authsignout]")) { authSignoutAll(); return; }
   const ap = ev.target.closest("[data-authpass]");
   if (ap) { authPassword(ap.dataset.authpass); return; }
+  const aln = ev.target.closest("[data-authlogin]");
+  if (aln) { authLoginName(aln.dataset.authlogin); return; }
   const arn = ev.target.closest("[data-authrename]");
   if (arn) { authRename(arn.dataset.authrename); return; }
   const au = ev.target.closest("[data-authunlock]");
@@ -11546,7 +11586,7 @@ const HELP_FIXES = [
   ["dns_lookup returns no records", "That is often the real answer - NXDOMAIN or an empty type. Try another type (TXT, MX, NS) or ask a public resolver with server=1.1.1.1; a filtered or split-horizon network can answer differently from the router."],
   ["tls_cert says EXPIRED or chain INVALID", "The tool accepts the certificate on purpose so it can inspect it, so the dates and SANs it prints are real. EXPIRED means NotAfter is in the past. Chain INVALID with a valid date is usually a missing intermediate or a private CA - read the issuer line. 'hostname DOES NOT MATCH' is the server's configuration, not the tool."],
   ["The tailnet name says 'unauthorised - sign in at /login'", "That is the app doing its job, not Tailscale breaking. A request that arrives through `tailscale serve` counts as **remote**, so it needs a session even though the app is bound to loopback. Add a user in Settings > Security (10+ character password, then **set up authenticator**), and sign in at /login. Settings > Security shows `via <address> over https` when you arrive through the proxy. With no users defined nothing remote can get in - the desktop on loopback still works, which is the way back in."],
-  ["I forgot the password, or Settings > Security shows no users", "Create the first account on the machine that runs poweragent: http://127.0.0.1:7795 > Settings > Security > **add user**. A login attempt never creates one, so a `owner` row saying 'unknown user' is a failed sign-in, not an account. If the account exists but the password is lost, run `pwsh -File .\\reset-password.ps1 -User owner` on that machine - it prompts for a new password and keeps the authenticator. Remote sign-in requires an authenticator; the login page only asks for the 6-digit code and never shows one (the `123 456` is a placeholder)."],
+  ["I forgot the password, or Settings > Security shows no users", "Create the first account on the machine that runs poweragent: http://127.0.0.1:7795 > Settings > Security > **add user**. The login name is whatever you type there - it is not fixed, and it is not the same as the display name. A login attempt never creates an account, so 'unknown user' is a failed sign-in, not a missing row. To change the sign-in name later, Settings > Security > **login name** (the password and authenticator are kept; that account signs in again). **display name** is the friendly name shown in the panel, not the login. If the password is lost, run `pwsh -File .\\reset-password.ps1 -User <name>` on that machine - it prompts for a new password and keeps the authenticator. Remote sign-in requires an authenticator; the login page only asks for the 6-digit code and never shows one (the `123 456` is a placeholder)."],
   ["How do I get https on the tailnet?", "`tailscale serve --bg 7795` - real certificate on https://<machine>.<tailnet>.ts.net/, proxied to loopback, no urlacl and no port opened. It needs HTTPS certificates enabled for the tailnet (admin console > DNS); without that it refuses and prints the link. `tailscale serve --https=443 off` undoes it. Sessions over that path get a `Secure` cookie and HSTS automatically."],
   ["FTP upload fails", "Settings > FTP holds host, user, password and TLS, so a call with just {local, remote} uses them and no password enters the transcript. 530 is a bad login; 550 is a path or permission problem (many hosts want public_html/); a hang is usually active-mode blocking, which the tool does not use. If the host requires FTPS, tick TLS (explicit, port 21); implicit 990 and SFTP are not supported - use scp_send for SFTP."],
   ["http_upload is refused (401, 403 or 405)", "401/403 is credentials or permissions: pass username/password (HTTP basic) or check the token the endpoint expects. 405 means it does not accept PUT - try method POST with a field name, or the site's own API. 413 is a size limit on the server, not the tool."],
