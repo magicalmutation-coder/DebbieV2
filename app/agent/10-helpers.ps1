@@ -68,8 +68,23 @@ function Get-TaskModel {
     # Where does a name live? Ask each engine's own list rather than assuming the
     # current one: a vision model is often only installed on Ollama while the run is
     # pointed at LM Studio.
+    #
+    # The engine record is a hashtable keyed by engine name and carries no `name`
+    # field, so the key has to be copied into the view. Without that, $e.name was
+    # always '', every caller's ContainsKey('') check failed, and a Models-by-task
+    # choice was silently ignored in favour of the run's own model.
     $engines = @()
-    try { $engines = @($A.Settings.Engines.GetEnumerator() | ForEach-Object { $_.Value }) } catch { }
+    try {
+        $engines = @($A.Settings.Engines.GetEnumerator() | ForEach-Object {
+            [pscustomobject]@{
+                name      = [string]$_.Key
+                host      = [string]$_.Value.host
+                kind      = [string]$_.Value.kind
+                models    = @($_.Value.models)
+                installed = @($_.Value.installed)
+            }
+        })
+    } catch { }
     function Find-Installed {
         param([string]$Name)
         foreach ($e in $engines) {

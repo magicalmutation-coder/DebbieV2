@@ -35,21 +35,35 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done.
       profile, so a small window no longer loses capability and the budget note
       is suppressed. Verified live: a run called `tools_search {"query":
       "starlanes"}` and then `tools_run {"name":"starlanes_status"}`.
-- [x] **model tiers** — measured on this box, same task ("list my 2 newest
-      emails"):
+- [x] **model tiers** — what the old v1 did, and what this box can actually do.
+      The v1 ran `gemma4:e2b-it-qat` **locally** first, with
+      `deepseek-v4.1-flash` as the cloud fallback, at a median prompt of
+      **838 tokens** (p90 2,541, answer median 78). That worked because the
+      prompt was small, not because the hardware was faster.
 
-      | tier | engine | time | result |
-      |---|---|---|---|
-      | `gpt-oss:20b` | ollama-cloud | 12 s | correct (`mail_list`) |
-      | `qwen3:1.7b` | local (host ollama) | 174 s | picked `agentmail_check`, no answer |
+      Measured here, same task ("list my 2 newest emails"):
 
-      Local inference is not a viable default here: the GTX 1060 Max-Q is
+      | tier | engine | prompt | time | result |
+      |---|---|---|---|---|
+      | `gpt-oss:20b` | ollama-cloud | 26,925 | 4–12 s | correct (`mail_list`) |
+      | `gemma4:e2b-it-qat` | local | 13,238 | 143 s | picked `agentmail_check`, no answer |
+      | `qwen3:1.7b` | local | 12,429 | 174 s | same wrong tool |
+
+      The local tier is not slow because it is small: the GTX 1060 Max-Q is
       **HW power-braked** (27 W, 1063/1670 MHz) and shares 3 GB with the desktop
-      and `sdrangel`, so even a 1.7B model generates ~2.6 tok/s and processes
-      prompts at ~206 tok/s. Settings > Models by task therefore defaults to the
-      cloud model, and `model.stack` keeps `qwen3:1.7b` first for offline/unrouted
-      work. `model.localOnly` stays on: a missing model is reported, never
-      silently swapped for a cloud one.
+      and `sdrangel`, so generation is ~2.6–6 tok/s and prompt processing
+      ~206 tok/s. So the split is by *who is waiting*, not by model quality:
+
+      - `model.chat` / `model.tools` / `model.code` → cloud. Someone is watching.
+      - `model.automation` → **local**. A timer is not performance sensitive and
+        nobody is waiting on it.
+      - `games.model` (bot turns) and `games.narratorModel` → **local**.
+
+      Automation also gets a smaller prompt: `Get-BriefAgentSystem` replaces the
+      ~6.6k-char preamble for scheduled runs, which took a routine from ~12k
+      tokens to **2,553** (65 s, local, correct).
+      `model.localOnly` stays on: a missing model is reported, never silently
+      swapped for a cloud one.
 - [x] **escalation** — `ask_copilot` is in the minimal profile and falls back to
       the Copilot bridge when no second model is named, so a run can always reach
       a stronger model: "call ask_copilot for X" worked in 8 s. The system prompt
@@ -59,6 +73,22 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done.
       (core\60-engines.ps1) resolves it from the per-engine installed lists, and
       is used by the chat route, pinned runs, the routine timer and Run now. An
       unnamed run now takes `model.chat` instead of `400`.
+- [x] **Models by task actually worked** — `Get-TaskModel` matched a model
+      against each engine record and copied `$e.name`, but an engine record is a
+      hashtable keyed by engine name with **no `name` field**, so it always
+      returned `engine = ''`. Every caller then failed its `ContainsKey('')`
+      check and quietly kept the run's own model: the setting was decorative.
+      `10-helpers.ps1` now builds the view with the key in `name`. Verified:
+      a routine with `task: automation` runs `gemma4:e2b-it-qat` on `ollama`.
+- [x] **games cost** — three separate leaks, all closed:
+      `games tick` was a scheduled **model run** every five minutes whose whole
+      objective was "call `games_tick`" (288 model calls a day for one tool
+      call); it is now an `action` routine, so the timer calls the tool with no
+      model. Bot turns defaulted to `model.tools` (cloud) and the narrator to
+      `model.chat` (cloud); both now name the local model. The tick also looked
+      for `/api/settings.modelList[].engines`, which the endpoint does not
+      serve, so it returned "no provider lists" and never started a move — it
+      now leaves the engine to the router, which resolves it from the model.
 - [x] **schema budget** — when the full set does not fit, a compact form of
       every tool can be sent (short description, parameter names only); with
       discovery it is a fallback rather than the only way to reach a tool.

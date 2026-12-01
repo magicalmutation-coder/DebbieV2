@@ -984,19 +984,12 @@ function Invoke-GamesTickTool {
                 } else {
                     $m1 = $want
                     $script:GamesTickModel = $m1
-                    # The engine has to be the one that actually serves that model:
-                    # /api/settings lists every model with the engines offering it.
-                    $engineFor = ''
-                    try {
-                        $set = Invoke-RestMethod ($base + '/api/settings') -TimeoutSec 25
-                        foreach ($mc in @($set.modelList)) {
-                            if ([string]$mc.name -ne $m1) { continue }
-                            $engineFor = [string](@($mc.engines)[0])
-                            if ($engineFor) { break }
-                        }
-                    } catch { }
-                    if (-not $engineFor) { return ('games tick: no provider lists "' + $m1 + '" - check Models by task and the providers') }
-                    $script:GamesTickEngine = $engineFor
+                    # The engine is left to the job router, which resolves it from
+                    # the model name (Get-EngineForModel). The old lookup read
+                    # `/api/settings.modelList[].engines`, which this endpoint does
+                    # not serve (it answers `models[].engine`), so every tick ended
+                    # with "no provider lists" and no move was ever started.
+                    $script:GamesTickEngine = ''
                 }
             }
         } catch { }
@@ -1059,6 +1052,12 @@ function Sync-GamesSetup {
     } catch { }
     $objective = 'Call games_tick once. It starts one move for every live game whose turn belongs to a bot, and answers in one line. If there are no live games, say nothing at all. Never call games_move yourself - the tick starts the right bot for each table.'
 
+    # The tick is a direct tool call, not a model run. As a scheduled run it cost
+    # 288 model calls a day (every five minutes) to make one tool call, and each
+    # one landed in the run list. Invoke-RoutineAction runs it with no model at
+    # all; only the bot turns it starts spend inference.
+    $action = 'games_tick'
+
     $path = ''
     try { $path = (Join-Path $S.Agent.Root 'schedules.json') } catch { }
     if (-not $path) { return $false }
@@ -1072,10 +1071,12 @@ function Sync-GamesSetup {
         $found = $true
         if ([int]$e.every_minutes -ne $minutes) { $changed = $true }
         if ([string]$e.objective -ne $objective) { $changed = $true }
+        if ([string]$e.action -ne $action) { $changed = $true }
         if (-not [bool]$e.enabled) { $changed = $true }
         if ([string]$e.from -ne 'games') { $changed = $true }
         $e | Add-Member -NotePropertyName every_minutes -NotePropertyValue $minutes -Force
         $e | Add-Member -NotePropertyName objective -NotePropertyValue $objective -Force
+        $e | Add-Member -NotePropertyName action -NotePropertyValue $action -Force
         $e | Add-Member -NotePropertyName enabled -NotePropertyValue $true -Force
         $e | Add-Member -NotePropertyName from -NotePropertyValue 'games' -Force
         $out += $e
@@ -1085,7 +1086,7 @@ function Sync-GamesSetup {
             name = 'games tick'; every_minutes = $minutes; objective = $objective; model = ''
             enabled = $true; offload = $false; matrix = $false; category = 'Play'
             agent = ''; task = ''; precheck = ''; profile = ''; cooldown_minutes = 2
-            trigger = $null; from = 'games'
+            trigger = $null; from = 'games'; action = $action
         }
         $changed = $true
     }

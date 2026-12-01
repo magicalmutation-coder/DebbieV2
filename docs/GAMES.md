@@ -14,6 +14,31 @@ pas/starlanes/                    the same app, published to the App Store
 The **apps** are documented in `MENUS.md` (where they sit on the bar) and
 `STORE.md` (how the package is published). This file is about the containers.
 
+## What a game costs in inference
+
+A running table is the most expensive automation in the app, so each part is
+paid for deliberately:
+
+- **The tick is free.** `games tick` is an `action` routine
+  (`Sync-GamesSetup` in `modules\games\games.psm1`): the timer calls the
+  `games_tick` tool directly, with no model and no job. Do not turn it back into
+  a scheduled run - as a run it was 288 model calls a day just to invoke one
+  tool.
+- **Bot turns are local.** `games.model` names the model for a bot seat
+  (Games > Bot turns, blank falls back to Tool work). Set it to a local model:
+  a move is one short decision, nobody is waiting on it, and the alternative is
+  a cloud call per seat per tick. `games.followLastModel` is an explicit switch,
+  not a default, because following the dashboard's last model can put cloud
+  back in the loop.
+- **The narrator is local.** `games.narratorModel` writes the one-line host
+  commentary; blank means `model.chat`, which is the cloud chat model. Name a
+  small local model here too.
+- **The engine follows the model.** Bot-turn jobs no longer guess an engine from
+  `/api/settings`: they send the model name and let the job router resolve the
+  provider (`Get-EngineForModel`). The old lookup read `modelList[].engines`,
+  which that endpoint does not serve, so the tick answered "no provider lists"
+  and never started a move.
+
 ## Why the split
 
 - A game restart or rebuild must never touch the dashboard, its jobs, its M365

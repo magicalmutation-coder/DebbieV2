@@ -13,6 +13,30 @@
 # agent API: jobs, approval, tool list
 # --------------------------------------------------------------------------
 
+function Get-BriefAgentSystem {
+    # The system prompt for scheduled work. A routine already names its objective,
+    # so it does not need the full preamble: the old v1 sent ~550 tokens and ran
+    # on a local model, while the full prompt here is ~1,650 before any tools.
+    # Keep the rules that prevent damage; drop the Windows/WhatsApp/voice prose.
+    param([string]$Workspace)
+
+    @"
+You are Debbie, the operator's assistant, running in a Linux container.
+Working directory: $Workspace. Relative paths stay in that folder.
+
+You act through tools; there is no other way to affect the machine.
+- fs_list / fs_read inspect files. Read before you write, and never guess a path.
+- fs_patch edits a file in place (copy exact lines into `search`); fs_write replaces it.
+- shell runs a command in the workspace and asks the operator first.
+- tools_search finds a tool by words, tools_run calls it by name.
+- web_search finds pages; web_fetch reads one.
+
+Rules: work in small steps and check each result. If a tool is denied, do not
+retry it - explain or choose another route. If you cannot proceed, say exactly what
+is missing instead of looping. Finish with a short summary and stop calling tools.
+"@
+}
+
 function Get-DefaultAgentSystem {
     param([string]$Workspace, [string]$Name = 'poweragent')
 
@@ -585,18 +609,19 @@ function Invoke-AgentScheduler {
                 if ($names -contains $model) { $engineName = [string]$k; break }
             }
         } else {
-            # A routine names its task - 'chat' for reply writing, 'tools' for
-            # everything else - so Settings > Models by task picks its model. An
-            # explicit model in schedules.json wins instead, because that entry
-            # was pinned for a reason.
+            # A routine names its task - 'chat' for reply writing, 'automation'
+            # for everything else - so Settings > Models by task picks its model.
+            # Automation is its own tier on purpose: a scheduled job is not
+            # performance sensitive, so it can stay on a local model while chat
+            # uses a cloud one. An explicit model in schedules.json still wins.
             $task = [string]$entry.task
-            if (-not $task) { $task = 'tools' }
+            if (-not $task) { $task = 'automation' }
             # A typo must not silently fall back to the stack: task 'chta' would
-            # read no setting at all, so say so and use tools.
+            # read no setting at all, so say so and use automation.
             try {
                 if (-not (Get-ConfigValues $S).ContainsKey('model.' + $task)) {
-                    try { Write-MonitorLog ('schedule ' + $key + ': task ''' + $task + ''' has no model.' + $task + ' setting - using tools') } catch { }
-                    $task = 'tools'
+                    try { Write-MonitorLog ('schedule ' + $key + ': task ''' + $task + ''' has no model.' + $task + ' setting - using automation') } catch { }
+                    $task = 'automation'
                 }
             } catch { }
             $pick = $null
@@ -619,7 +644,7 @@ function Invoke-AgentScheduler {
             $pinSlug = [string]$entry.agent
             $pinMember = $null
             if ($pinSlug) { try { $pinMember = Get-CrewMember -A $S.Agent -Key $pinSlug } catch { } }
-            $sys = $(if ($pinMember) { Get-CrewJobSystem $S.Agent $pinMember } else { Get-DefaultAgentSystem $S.Agent.Workspace ([string](Get-ConfigValue $S 'agent.name')) })
+            $sys = $(if ($pinMember) { Get-CrewJobSystem $S.Agent $pinMember } else { Get-BriefAgentSystem $S.Agent.Workspace })
             if ($pinMember -and $pinMember.model -and -not [string]$entry.model) { $model = [string]$pinMember.model }
             $pinDir = ''
             if ($pinMember -and -not $project) { $pinDir = Join-Path (Join-Path $S.Agent.Workspace 'crew') ([string]$pinMember.slug) }
@@ -1111,7 +1136,7 @@ function Invoke-AgentApi {
         $engineName = 'ollama'
         if ($model.Trim()) { $engineName = Get-EngineForModel $S $model $engineName }
         $task = [string]$routine.task
-        if (-not $task) { $task = 'tools' }
+        if (-not $task) { $task = 'automation' }
         try {
             $pick = Get-TaskModel -A $S.Agent -Task $task -FallbackModel $model -FallbackEngine $engineName
             if ($pick -and $pick.model -and $S.Engines.ContainsKey([string]$pick.engine)) {
@@ -1126,7 +1151,7 @@ function Invoke-AgentApi {
             try { $pinMember = Get-CrewMember -A $S.Agent -Key $pinSlug } catch { }
         }
         $sys = $(if ($pinMember) { Get-CrewJobSystem $S.Agent $pinMember }
-                 else { Get-DefaultAgentSystem $S.Agent.Workspace ([string](Get-ConfigValue $S 'agent.name')) })
+                 else { Get-BriefAgentSystem $S.Agent.Workspace })
         if ($pinMember -and $pinMember.model -and -not [string]$routine.model) { $model = [string]$pinMember.model }
         $pinDir = ''
         if ($pinMember) { $pinDir = Join-Path (Join-Path $S.Agent.Workspace 'crew') ([string]$pinMember.slug) }
