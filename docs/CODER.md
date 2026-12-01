@@ -35,9 +35,30 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done.
       profile, so a small window no longer loses capability and the budget note
       is suppressed. Verified live: a run called `tools_search {"query":
       "starlanes"}` and then `tools_run {"name":"starlanes_status"}`.
-      Cold first turn ~139 s (model load), ~120 s per turn after that on the
-      CPU-served 4.6B model at 16k; a GPU would change that number, not the
-      design.
+- [x] **model tiers** — measured on this box, same task ("list my 2 newest
+      emails"):
+
+      | tier | engine | time | result |
+      |---|---|---|---|
+      | `gpt-oss:20b` | ollama-cloud | 12 s | correct (`mail_list`) |
+      | `qwen3:1.7b` | local (host ollama) | 174 s | picked `agentmail_check`, no answer |
+
+      Local inference is not a viable default here: the GTX 1060 Max-Q is
+      **HW power-braked** (27 W, 1063/1670 MHz) and shares 3 GB with the desktop
+      and `sdrangel`, so even a 1.7B model generates ~2.6 tok/s and processes
+      prompts at ~206 tok/s. Settings > Models by task therefore defaults to the
+      cloud model, and `model.stack` keeps `qwen3:1.7b` first for offline/unrouted
+      work. `model.localOnly` stays on: a missing model is reported, never
+      silently swapped for a cloud one.
+- [x] **escalation** — `ask_copilot` is in the minimal profile and falls back to
+      the Copilot bridge when no second model is named, so a run can always reach
+      a stronger model: "call ask_copilot for X" worked in 8 s. The system prompt
+      says so when `model.chat` is a small local model.
+- [x] **engine routing by model name** — naming a model used to leave the engine
+      at `ollama`, so a cloud-only name failed `404 model not found`. `Get-EngineForModel`
+      (core\60-engines.ps1) resolves it from the per-engine installed lists, and
+      is used by the chat route, pinned runs, the routine timer and Run now. An
+      unnamed run now takes `model.chat` instead of `400`.
 - [x] **schema budget** — when the full set does not fit, a compact form of
       every tool can be sent (short description, parameter names only); with
       discovery it is a fallback rather than the only way to reach a tool.

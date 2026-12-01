@@ -115,7 +115,7 @@ function Get-AgentTools {
     # tools_run every other tool is still reachable, so a small window no longer
     # means lost capability (and no budget warning is needed).
     $minimal = @('fs_list', 'fs_read', 'fs_write', 'fs_patch', 'shell', 'sysinfo', 'time',
-        'run_skill', 'app_list', 'app_create', 'tools_search', 'tools_run')
+        'run_skill', 'app_list', 'app_create', 'tools_search', 'tools_run', 'ask_copilot')
     $all = @(
         [pscustomobject]@{
             name    = 'fs_list'

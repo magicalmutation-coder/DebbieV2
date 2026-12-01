@@ -351,6 +351,24 @@ function Update-LmStudio {
     } finally { Exit-StateLock $S }
 }
 
+function Get-EngineForModel {
+    # Which engine actually serves this model? A run that names a model used to be
+    # sent to the local ollama regardless, so a cloud-only name failed with
+    # "model not found" instead of running on the engine that lists it. Match the
+    # per-engine installed lists first, then fall back to what the caller wanted.
+    param($S, [string]$Model, [string]$Fallback = 'ollama')
+
+    if (-not $Model) { return $Fallback }
+    try {
+        foreach ($k in @($S.Engines.Keys)) {
+            foreach ($m in (Snapshot $S.Engines[$k].installed)) {
+                if ([string]$m.name -eq $Model) { return [string]$k }
+            }
+        }
+    } catch { }
+    return $Fallback
+}
+
 function Get-ActiveInstalled {
     # What the model pickers should offer: the active engine's installed list.
     param($S)

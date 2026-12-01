@@ -584,9 +584,16 @@ function Invoke-DelegateText {
     if (-not $engine -or -not $model) {
         $engine = [string]$Job.secondEngine
         $model = [string]$Job.secondModel
-        if (-not $engine -or -not $model) {
-            return 'no second model is configured for this run: pick one in the 2nd model list on the Agent bar'
-        }
+    }
+    # The Copilot bridge is the always-available big model: no per-run second
+    # model is needed for escalation. A run that picked one still wins.
+    if ((-not $engine -or -not $model) -and $A.Settings -and $A.Settings.Engines -and
+        $A.Settings.Engines.ContainsKey('copilot')) {
+        $engine = 'copilot'
+        $model = 'copilot'
+    }
+    if (-not $engine -or -not $model) {
+        return 'no second model is configured for this run: pick one in the 2nd model list on the Agent bar'
     }
 
     $host_ = ''

@@ -155,11 +155,20 @@ function Start-AgentJob {
 
     $model = ''
     if ($Body -and $null -ne $Body.model) { $model = [string]$Body.model }
+    if (-not $model.Trim()) {
+        # An unnamed run means "the default model", not an error: schedules and
+        # scripts should not have to restate Settings > Models by task.
+        try { $model = [string](Get-ConfigValue $S 'model.chat') } catch { }
+    }
     if (-not $model.Trim()) { throw 'model is required' }
 
     $engineName = 'ollama'
     if ($Body -and $Body.engine -and $S.Engines.ContainsKey([string]$Body.engine)) {
         $engineName = [string]$Body.engine
+    } else {
+        # No engine named: the model decides. Without this a cloud model went to
+        # the local engine and 404'd while the cloud engine was configured.
+        $engineName = Get-EngineForModel $S $model 'ollama'
     }
     $host_ = [string]$S.Engines[$engineName].host
 
@@ -219,6 +228,11 @@ function Start-AgentJob {
     if ($offload -and $secondModel) {
         $system += "`n`n## Offload`nYour own tokens are for decisions and tool calls, not prose. Write any text the operator will read by calling ask_copilot, then save or return its answer. If you answer in your own words, Copilot rewrites it at the end."
     }
+    if (-not $secondModel) {
+        # You are a small model: the bridge is the big one. Naming it explicitly is
+        # what makes escalation a decision rather than a guess.
+        $system += "`n`n## Big model`nYou are a small, fast model. For a hard question, careful reasoning or a long piece of writing, call ask_copilot with one self-contained prompt: it reaches a much larger model and returns its text. It cannot touch the machine, so keep the tool work yourself, and keep your own turns short."
+    }
 
     # A skill is a markdown procedure appended to the system prompt for this run.
     $skillName = ''
@@ -249,7 +263,15 @@ function Start-AgentJob {
         if ($pinnedMember) {
             $pinnedSlug = [string]$pinnedMember.slug
             $system = Get-CrewJobSystem $S.Agent $pinnedMember
-            if (-not ([string]$Body.model) -and $pinnedMember.model) { $model = [string]$pinnedMember.model }
+            if (-not ([string]$Body.model) -and $pinnedMember.model) {
+                $model = [string]$pinnedMember.model
+                # The bot's own model may live on another engine; follow it rather
+                # than sending a cloud name to the local one.
+                if (-not ($Body -and $Body.engine)) {
+                    $engineName = Get-EngineForModel $S $model $engineName
+                    $host_ = [string]$S.Engines[$engineName].host
+                }
+            }
             if (-not $project) { $pinnedWorkDir = Join-Path (Join-Path $S.Agent.Workspace 'crew') $pinnedSlug }
             try { Write-MonitorLog ('pin: slug=' + $pinnedSlug + ' dir=' + $pinnedWorkDir + ' project=' + [string]$project) } catch { }
         }
@@ -541,6 +563,11 @@ function Invoke-AgentScheduler {
 
         $model = [string]$entry.model
         $pinned = [bool]$model.Trim()
+        if ($pinned) {
+            # A routine that names a model is pinned to that model, so it must run
+            # on the engine that has it, not whatever the backend is set to.
+            $engineName = Get-EngineForModel $S $model $engineName
+        }
         if (-not $model) {
             foreach ($m in (Snapshot $S.Engines[$engineName].models)) { $model = [string]$m.name; break }
         }
@@ -1082,6 +1109,7 @@ function Invoke-AgentApi {
         # which is what exempts known work from the "auto" autonomy gate. Without this,
         # Run now started the foreman, which refused the specialist's tools.
         $engineName = 'ollama'
+        if ($model.Trim()) { $engineName = Get-EngineForModel $S $model $engineName }
         $task = [string]$routine.task
         if (-not $task) { $task = 'tools' }
         try {
