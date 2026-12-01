@@ -128,6 +128,6 @@ is not a git checkout and re-clone it (or move it to trash) instead of erroring.
 
 ## 7. Shades crawler
 
-One round was started and logged in as Omon. It is a manual script
+One round was started and logged in as the character. It is a manual script
 (`mud-autoplay.ps1`, now with a Linux-safe sqlite path). Decide whether it
 should run on a schedule; its output feeds `jobs/mud-lessons.log` and the atlas.

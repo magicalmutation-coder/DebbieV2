@@ -1,4 +1,4 @@
-# Installing Omon / poweragent on another machine
+# Installing the character / poweragent on another machine
 
 Short version: **unzip, `install.cmd`, `start-agent.cmd`.** Everything else is
 created on first run.

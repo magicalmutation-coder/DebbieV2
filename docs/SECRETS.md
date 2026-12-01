@@ -30,7 +30,7 @@ no name, no email, no home path, no account. Anything install-specific is a
 
 | Variable | Settings key | Meaning |
 |---|---|---|
-| `PA_TLS_DOMAIN` | `tls.domain` (guest URL) | public host name |
+| `PA_TLS_DOMAIN` | guest URL / Caddy vhost | public host name (the certificate's domain is chosen in Settings > TLS) |
 | `PA_TLS_EMAIL` | `tls.email` | certificate contact |
 | `PA_TLS_BIND` | `tls.bind` | address the TLS vhost binds |
 | `PA_WEATHER_PLACE` / `_LAT` / `_LON` | `weather.*` | default weather location |
@@ -75,8 +75,10 @@ git ls-files | grep -iE '(^|/)(\.env|creds\.env|secrets?|.*\.pem|.*\.key)$'
 # 2. do the patterns appear in tracked files?
 git grep -nE 'ghp_[A-Za-z0-9]{20,}|github_pat_|sk-[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY|password.*=' -- .
 
-# 3. does a personal name appear? (case-insensitive, whole tree)
-git grep -inE '<name>|<surname>|<personal-domain>' -- .
+# 3. does a personal name or host appear? (case-insensitive, whole tree)
+git grep -inE '<name>|<surname>|<personal-domain>|\.ts\.net|nas|C:\\\\Users\\\\<you>' -- .
+#    and the install literals that must be variables:
+git grep -inE 'old-host|ncc[0-9]|tail[0-9a-f]{6}\.ts\.net' -- .
 
 # 4. does it appear anywhere in history?
 git log -S'<name>' --oneline

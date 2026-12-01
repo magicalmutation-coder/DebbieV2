@@ -1,7 +1,7 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-    First-run setup for poweragent / Omon on a fresh machine.
+    First-run setup for poweragent on a fresh machine.
 
 .DESCRIPTION
     Creates everything the app needs to start and nothing it should not:

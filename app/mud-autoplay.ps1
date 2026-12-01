@@ -135,7 +135,7 @@ for ($round = 1; $round -le $Rounds; $round++) {
     }
 
     $objective = @(
-        'You are playing the MUD Shades as the character Omon, through the terminal session that is already open.',
+        'You are playing the MUD Shades as your character, through the terminal session that is already open.',
         'THE GOAL OF THIS RUN: bank treasure in MAd Kings Room so your score rises. Carrying treasure is worth nothing until it is dropped there.',
         'Start with term_read to see where you are. Do not spend more than two steps looking things up - the map and these notes already say enough.',
         'Act: GET T for treasure in the room, then travel to MAd Kings Room, then DROP T, then SC. Repeat that loop as many times as the run allows.',

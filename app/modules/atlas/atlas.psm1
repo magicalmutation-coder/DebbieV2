@@ -497,7 +497,7 @@ function Get-AtlasRoute {
                     # the route find another way round.
                     if ($dir -and $dir -notmatch '^(?i)(n|s|e|w|ne|nw|se|sw|in|out|up|down)$') { continue }
                     # Rooms the mapper marked DEATH are traps: routing through one
-                    # killed Omon on the way to Treacherous Swamp ("DEATH Deadly
+                    # killed the character on the way to Treacherous Swamp ("DEATH Deadly
                     # Swamp"). Never route into them. The mixed-case "Death-Maze"
                     # rooms are not traps, so this test is case-sensitive.
                     $nextRoom = $Data.byId[$next]

@@ -1,5 +1,5 @@
 @echo off
-rem The everything-installer for poweragent / Omon.
+rem The everything-installer for poweragent.
 rem
 rem Same as install.cmd, plus the optional extras: pdftotext and nuclei (-Tools),
 rem Piper speech (-Voice) and the WhatsApp bridge autostart (-Autostart). No

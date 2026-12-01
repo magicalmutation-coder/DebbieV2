@@ -1,4 +1,4 @@
-# poweragent / Omon - what must never be committed.
+# poweragent - what must never be committed.
 #
 # The app stores live credentials in these files. Committing one is not a
 # cosmetic mistake: it is an API key, an SMTP password or a Microsoft session.

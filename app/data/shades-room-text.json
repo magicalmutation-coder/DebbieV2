@@ -1,6 +1,6 @@
 {
   "Tunnel Mouth": {
-    "text": "A malevolent black crow flaps in, crying \"corpse, corpse\". *> You are attacked by the crow! You warily circle the crow then lash out with a stunning blow! You duck a badly misjudged blow and strike the crow with all your might! The crow presses home the attack with savage fury! Stamina 56, Spells 28 The crow staggers backwards as you thump it heavily! The crow lands a blow.....you reel dizzily! Stamina 51, Spells 29 LOOK Tunnel mouth This is the mouth of a damp tunnel where it merges into a large cavern. You can hear the dripping of water around you and you can smell the fetid odour of many bats issuing from the tunnel which lies to the east of you. An enormous profusion of stalactites and stalagmites grow here making progress difficult although they do seem to thin out somewhat to the northwest. A crow flaps towards you, striking at your eyes! Omon and the crow are fighting *>",
+    "text": "A malevolent black crow flaps in, crying \"corpse, corpse\". *> You are attacked by the crow! You warily circle the crow then lash out with a stunning blow! You duck a badly misjudged blow and strike the crow with all your might! The crow presses home the attack with savage fury! Stamina 56, Spells 28 The crow staggers backwards as you thump it heavily! The crow lands a blow.....you reel dizzily! Stamina 51, Spells 29 LOOK Tunnel mouth This is the mouth of a damp tunnel where it merges into a large cavern. You can hear the dripping of water around you and you can smell the fetid odour of many bats issuing from the tunnel which lies to the east of you. An enormous profusion of stalactites and stalagmites grow here making progress difficult although they do seem to thin out somewhat to the northwest. A crow flaps towards you, striking at your eyes! the character and the crow are fighting *>",
     "at": "2026-11-29T09:43:11.3491836Z"
   },
   "Natural Cavern": {
@@ -24,7 +24,7 @@
     "at": "2026-11-29T09:39:58.3316472Z"
   },
   "PAth Near Swamp": {
-    "text": "The thief slinks in, carrying a bag over one shoulder. *> You are attacked by the thief! You duck a badly misjudged blow and strike the thief with all your might! The thief rushes in, hacking crazily! Stamina 133, Spells 27 The thief makes a vicious slash at your head! Stamina 121, Spells 28 The thief makes a vicious slash at your head! Stamina 109, Spells 29 LOOK Path near swamp The path continues north and south here. To the east is a fuming swamp which looks rather treacherous, while to the west is a wood. A thief lurks near, with evil intent on his face. Omon and the thief are fighting *>",
+    "text": "The thief slinks in, carrying a bag over one shoulder. *> You are attacked by the thief! You duck a badly misjudged blow and strike the thief with all your might! The thief rushes in, hacking crazily! Stamina 133, Spells 27 The thief makes a vicious slash at your head! Stamina 121, Spells 28 The thief makes a vicious slash at your head! Stamina 109, Spells 29 LOOK Path near swamp The path continues north and south here. To the east is a fuming swamp which looks rather treacherous, while to the west is a wood. A thief lurks near, with evil intent on his face. the character and the thief are fighting *>",
     "at": "2026-11-29T09:40:42.1643238Z"
   },
   "Castle Courtyard": {

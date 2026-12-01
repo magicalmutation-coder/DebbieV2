@@ -239,7 +239,7 @@ let PATH = [];             // room ids on the highlighted route
 let DANGER = new Set();    // normalised names of rooms where we died or fled
 let PLAYER = false;        // player mode: the game client view, no crawler controls
 let SCOPE = 'all';         // 'all' | 'discovered' - which rooms the map draws
-let VISITED = new Set();   // normalised names of rooms Omon has actually stood in
+let VISITED = new Set();   // normalised names of rooms the character has actually stood in
 
 const normName = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 function shownRoom(r) { return SCOPE !== 'discovered' || VISITED.has(normName(r.name)); }
@@ -1141,7 +1141,7 @@ async function crawl() {
   } catch (e) {}
   if (!model) { $('tStatus').textContent = 'pick a model on the Agent tab first'; return; }
   const objective = [
-    'You are playing the MUD Shades as the character Omon, through the terminal session that is already open.',
+    'You are playing the MUD Shades as your character, through the terminal session that is already open.',
     'Goal: bank treasure in MAd Kings Room so the score rises. Carrying treasure is worth nothing until it is dropped there.',
     'term_read to see where you are, then mud_recall. Get treasure with GET T, or WH treasure for a location.',
     'To travel, put the directions in ONE call: term_send with one direction per line ("n\nw\nnw"). term_walk(to) also works.',
@@ -1149,7 +1149,7 @@ async function crawl() {
     'In MAd Kings Room type DROP T, then SC. Do not call term_open or mud_open.',
     'If a command fails twice, do not send it a third time. Record what worked with mud_note.',
     CHAT
-      ? 'If someone TELLs you, answer briefly with TELL <player> <message>. Never mention the account number, the password or that you are an AI - stay in character as Omon.'
+      ? 'If someone TELLs you, answer briefly with TELL <player> <message>. Never mention the account number, the password or that you are an AI - stay in character.'
       : 'Do not chat: ignore tells and keep playing.'
   ].join(' ');
   const speed = ($('tSpeed') && $('tSpeed').value) || 'normal';

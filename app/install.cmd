@@ -1,5 +1,5 @@
 @echo off
-rem Double-click installer for poweragent / Omon.
+rem Double-click installer for poweragent.
 rem
 rem install.ps1 is the installer, but it is a command-line script: on a fresh unzip
 rem you had to know to run it before start-agent.cmd, and its output scrolled past in

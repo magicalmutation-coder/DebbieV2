@@ -5287,7 +5287,7 @@ if another session is logged in as it, so close the old session before logging i
 again. The terminal keeps every session it opened until it is closed or the server
 restarts.
 
-**Verified end to end 2026-11-18:** account 75168 + persona 20238 (Omon) logs in,
+**Verified end to end 2026-11-18:** account 75168 + persona 20238 (the character) logs in,
 enters game 1, and lands in "Lost in Darkness". Walking **n** then **w** matched the
 atlas exactly (Entrance Tunnel, then Tunnel Mouth). But the atlas is a *hint*: the
 game's Lost in Darkness has eleven exits where the atlas records one, and the
@@ -5371,7 +5371,7 @@ atlas is a hint, the game is the truth.
 **Player mode** (`player mode` in the header, remembered as `localStorage`
 `shades.player`) turns the page into a game client: the crawler buttons, the world
 notes and the graph exports are hidden, and the map control `map: all | discovered`
-appears. **Discovered** draws only rooms Omon has actually stood in, from
+appears. **Discovered** draws only rooms the character has actually stood in, from
 `GET /api/modules/terminal/visited` - the terminal records every room it positively
 identifies into `data\shades-visited.json`, so the set grows with play and survives
 a restart. `fit` frames what is drawn and the map says "5 of 515 rooms discovered"
@@ -6797,7 +6797,7 @@ The full list (293 functions) is in `FUNCTION_INDEX.md`, grouped by file.
 
 82. **Score is not a ratchet.** `Highest Score` is what you have ever reached;
     `Current Score` can fall, because banked treasure is valued at the moment it
-    is counted and that value depends on how many players are in the game. Omon
+    is counted and that value depends on how many players are in the game. the character
     went 549 (highest) to 496 with a bracelet banked in between, and the rank
     followed the current score back down from Adventurer to Quester. Do not
     report a drop as a bug without checking `Highest Score`.
@@ -7164,7 +7164,7 @@ The full list (293 functions) is in `FUNCTION_INDEX.md`, grouped by file.
 
 ## What the first autonomous run did (80 steps, 4 rounds)
 
-`mud-autoplay.ps1` (4 rounds x 20 steps, `gemma4:12b`, auto-approve) walked Omon out
+`mud-autoplay.ps1` (4 rounds x 20 steps, `gemma4:12b`, auto-approve) walked the character out
 of the start room and **four rooms past the end of the atlas**:
 
 ```
@@ -7176,7 +7176,7 @@ Lost in Darkness -> n Entrance Tunnel -> w Tunnel mouth -> nw Natural Cavern
 - It used `atlas_search` and `atlas_route` rather than wandering, and `plan`
   between rounds. 395 `mud_rooms` rows now exist for the world (389 atlas + 6 it
   walked), and its live observations are the ones with real exits.
-- `SC` at the end: **Omon the Novice, score 0, stamina 100/100, strength 2500, fight
+- `SC` at the end: **the Novice, score 0, stamina 100/100, strength 2500, fight
   power 5, load value 126, class Fighter, no kills, no deaths.**
 - What it is bad at: it sent `GET tiara` eight times, `turn/pull/push/use winch`
   four times, and `look` repeatedly. A model that has just failed a verb will try

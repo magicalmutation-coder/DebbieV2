@@ -348,7 +348,7 @@ function Invoke-MudAdvisor {
     if ($tail.Length -gt 1600) { $tail = $tail.Substring($tail.Length - 1600) }
 
     $prompt = @"
-A script is playing the MUD Shades as Omon and is stuck. The script types the commands; you are only the coach.
+A script is playing the MUD Shades as your character and is stuck. The script types the commands; you are only the coach.
 Current room: $Room
 What it just did:
 $tail
@@ -2255,7 +2255,7 @@ function Invoke-ModuleRoute {
                 if (-not $fightText) { $fightText = $walkLog }
                 if (Test-TermFight $fightText) {
                     # Stand and fight: a weapon is what makes this survivable, and
-                    # being hit for free is how Omon died. If we win, carry on with
+                    # being hit for free is how the character died. If we win, carry on with
                     # the pass; if the fight is still on, stop and say so.
                     $foe = Get-TermFoe $walkLog
                     if (-not $foe) { $foe = Get-TermFoe $log }
@@ -2935,7 +2935,12 @@ function Invoke-ModuleRoute {
             }
             $pick = 0
             for ($i = 1; $i -le 2; $i++) {
-                $pick = Invoke-MudChoice -Question ('You are Omon in the MUD Shades, standing in ' + $room + '. What should the crawler do next?') -Options $opts
+                # The character name is the operator's setting (Settings > MUD),
+                # never a literal: the same build runs for any account.
+                $mudWho = ''
+                try { $mudWho = [string](Get-MudLoginSettings $S).player } catch { }
+                if (-not $mudWho) { $mudWho = 'the character' }
+                $pick = Invoke-MudChoice -Question ('You are ' + $mudWho + ' in the MUD Shades, standing in ' + $room + '. What should the crawler do next?') -Options $opts
                 if ($pick -ge 1) { break }
             }
             $choice = 'stop'
@@ -3753,7 +3758,7 @@ function Invoke-SessionFight {
     }
     if ($over -and -not $died) {
         # A kill pays score, but score only survives a reset - or a relogin - once it
-        # is saved. Omon's 50-point sprite kill vanished when the session dropped.
+        # is saved. The character's 50-point sprite kill vanished when the session dropped.
         try {
             Send-TcpLine $Session 'SAVE'
             Start-Sleep -Milliseconds 400
@@ -4176,7 +4181,7 @@ function Add-DangerPoint {
 }
 
 function Add-VisitedRoom {
-    # "Discovered" on the map means somewhere Omon has actually stood. Every time a
+    # "Discovered" on the map means somewhere the character has actually stood. Every time a
     # room is positively identified - from a step, a GLANCE or a LOOK - the name goes
     # into data\shades-visited.json. Written once per name per process.
     param([string]$Name)

@@ -1711,7 +1711,7 @@ Line numbers are accurate as of 2026-11-30 17:25.
 | 4105 | `Add-RoomText` | The game writes better prose about a room than any model will, and we throw it |
 | 4128 | `Add-ScorePoint` | One line per score reading, so the page can draw what actually happened instead |
 | 4149 | `Add-DangerPoint` | Deaths and flees by room and foe. A route that crosses one of these at low |
-| 4178 | `Add-VisitedRoom` | "Discovered" on the map means somewhere Omon has actually stood. Every time a |
+| 4178 | `Add-VisitedRoom` | "Discovered" on the map means somewhere the character has actually stood. Every time a |
 | 4205 | `Test-AtlasRoom` | Is this text the name of a room in the world? A mobile wandering in ("A burly |
 | 4251 | `Invoke-TermAdvice` |  |
 | 4271 | `Get-KeyForRoom` | Which key opens the door into this room? The operator's key table says it as |

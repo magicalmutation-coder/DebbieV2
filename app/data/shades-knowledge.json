@@ -28,7 +28,7 @@
                       },
                       {
                           "what":  "Ranks and levels",
-                          "detail":  "Score buys a rank: 0 Novice, 125 Innocent, 250 Quester, 500 Adventurer, 1000 Explorer, 2000 Gallant, 4000 Valiant, 8000 Seer, 15000 Soothsayer, 30000 Enchanter, 50000 Sorcerer, 80000 Necromancer, 125000 Warlock, 200000 Wizard. (Female equivalents are shown by HELP Levels.) Omon at 267 is a Quester; Adventurer is 500."
+                          "detail":  "Score buys a rank: 0 Novice, 125 Innocent, 250 Quester, 500 Adventurer, 1000 Explorer, 2000 Gallant, 4000 Valiant, 8000 Seer, 15000 Soothsayer, 30000 Enchanter, 50000 Sorcerer, 80000 Necromancer, 125000 Warlock, 200000 Wizard. (Female equivalents are shown by HELP Levels.) the character at 267 is a Quester; Adventurer is 500."
                       },
                       {
                           "what":  "Treasure is worth more with more players",
@@ -48,7 +48,7 @@
                       },
                       {
                           "what":  "Weight and strength",
-                          "detail":  "Carrying weight eats into STRENGTH. QS shows it as \"Strength: \u003ccarried\u003e/\u003cmax\u003e\" (3000 max for Omon) and SC calls the same figure \"Current Load\". Pick up more than the maximum and you drop EVERYTHING - so bank before the load gets near it. Bomb = 2000, so one heavy item can be most of the budget: check VALUE/weight before filling the bag, and bank after every heavy pickup."
+                          "detail":  "Carrying weight eats into STRENGTH. QS shows it as \"Strength: \u003ccarried\u003e/\u003cmax\u003e\" (3000 max for the character) and SC calls the same figure \"Current Load\". Pick up more than the maximum and you drop EVERYTHING - so bank before the load gets near it. Bomb = 2000, so one heavy item can be most of the budget: check VALUE/weight before filling the bag, and bank after every heavy pickup."
                       },
                       {
                           "what":  "Vials",
@@ -60,7 +60,7 @@
                       },
                       {
                           "what":  "Getting past a blocker",
-                          "detail":  "A creature blocking an exit (\"The tree sprite blocks your way\") is a fight, not a dead end: ATTACK \u003cname\u003e and walk on once it is dead. Omon without a weapon can kill the tree sprite at good health; at low stamina it is not worth it - heal first. The sprite sits south of Large Branch on the way to the Deep Woods and the Locksmith\u0027s Shop, so that route needs it dead or another way round."
+                          "detail":  "A creature blocking an exit (\"The tree sprite blocks your way\") is a fight, not a dead end: ATTACK \u003cname\u003e and walk on once it is dead. the character without a weapon can kill the tree sprite at good health; at low stamina it is not worth it - heal first. The sprite sits south of Large Branch on the way to the Deep Woods and the Locksmith\u0027s Shop, so that route needs it dead or another way round."
                       },
                       {
                           "what":  "Weapons and fight power",
@@ -72,7 +72,7 @@
                       },
                       {
                           "what":  "How a fight actually runs",
-                          "detail":  "ATTACK \u003cmob\u003e provokes a fight (ATTACK GUARD, ATTACK MOUSE, ATTACK DEER) and the rounds then play out by themselves - one command, not one per round (\"Nothing happens\" if you repeat it). To fight WITH a weapon, say so in the command: ATTACK \u003cmob\u003e WITH \u003cweapon\u003e (ATTACK DEER WITH SWORD), one weapon at a time - there is no WIELD/EQUIP/HOLD/DRAW, the game answers \"I didn\u0027t understand that\" to all of them. The name must be the mob\u0027s own name: \"ATTACK tree sprite\" fails because the mob is called SPRITE. Some rooms forbid combat entirely: \"You can\u0027t do that here - by Order.\" Each round prints \"Stamina N, Spells M\" - the only health readout - and it drains fast (the sprite took Omon 73 to 13). A win pays score (\"Your opponent was worth 50 points\"); SAVE straight after or a relogin loses it."
+                          "detail":  "ATTACK \u003cmob\u003e provokes a fight (ATTACK GUARD, ATTACK MOUSE, ATTACK DEER) and the rounds then play out by themselves - one command, not one per round (\"Nothing happens\" if you repeat it). To fight WITH a weapon, say so in the command: ATTACK \u003cmob\u003e WITH \u003cweapon\u003e (ATTACK DEER WITH SWORD), one weapon at a time - there is no WIELD/EQUIP/HOLD/DRAW, the game answers \"I didn\u0027t understand that\" to all of them. The name must be the mob\u0027s own name: \"ATTACK tree sprite\" fails because the mob is called SPRITE. Some rooms forbid combat entirely: \"You can\u0027t do that here - by Order.\" Each round prints \"Stamina N, Spells M\" - the only health readout - and it drains fast (the sprite took the character 73 to 13). A win pays score (\"Your opponent was worth 50 points\"); SAVE straight after or a relogin loses it."
                       },
                       {
                           "what":  "Locked doors and keys",
@@ -84,7 +84,7 @@
                       },
                       {
                           "what":  "Carried items do not survive a logout",
-                          "detail":  "Verified 2026-11-19: Omon logged out carrying the woodsmans Axe and the brass key (SAVE had confirmed \u0027score and stamina have been saved\u0027), and after the reconnect INV said \u0027Nothing at all\u0027 while the score and fight power were unchanged. SAVE keeps the score; the inventory is not kept with it. So bank treasure and expect anything carried to be gone after a disconnect, a game reset or a server restart. The brass key reappeared at Inside City Entrance after the gate was unlocked."
+                          "detail":  "Verified 2026-11-19: the character logged out carrying the woodsmans Axe and the brass key (SAVE had confirmed \u0027score and stamina have been saved\u0027), and after the reconnect INV said \u0027Nothing at all\u0027 while the score and fight power were unchanged. SAVE keeps the score; the inventory is not kept with it. So bank treasure and expect anything carried to be gone after a disconnect, a game reset or a server restart. The brass key reappeared at Inside City Entrance after the gate was unlocked."
                       },
                       {
                           "what":  "Loot the moment the game resets",
