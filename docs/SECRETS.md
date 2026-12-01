@@ -21,6 +21,34 @@ which is inside the volume and never committed.
 `ollamamon.settings.local.json`, `**/session/`, browser profiles and every state
 directory. If you add a new kind of local file, add it there in the same commit.
 
+## No embedded identity
+
+Nothing that belongs to a person may be a default in the image or the repo:
+no name, no email, no home path, no account. Anything install-specific is a
+**variable** filled in at install time in the untracked `.env`, and
+`scripts/apply-env.py` writes it into the settings file at boot.
+
+| Variable | Settings key | Meaning |
+|---|---|---|
+| `PA_TLS_DOMAIN` | `tls.domain` (guest URL) | public host name |
+| `PA_TLS_EMAIL` | `tls.email` | certificate contact |
+| `PA_TLS_BIND` | `tls.bind` | address the TLS vhost binds |
+| `PA_WEATHER_PLACE` / `_LAT` / `_LON` | `weather.*` | default weather location |
+| `PA_AGENT_EMAIL` | `agentcomms.address` | the agent's own mailbox |
+| `PA_PLEX_URL` | `plex.url` | media server |
+| `PA_UNIFI_URL` | `unifi.url` | network controller |
+| `PA_STARLANES_USER` / `_PASS` | — | launcher's game login |
+| `STARLANES_ADMIN_USER` / `_PASS` (games/.env) | — | the game's owner account |
+| `TTA_WTF_DIR` (games/.env) | — | where the Tap-Tap checkout lives |
+
+Absent variables are left alone, so a missing line never wipes a working
+install. The settings **seed** (`app/ollamamon.settings.json`) ships empty.
+
+Per-person *data* is different from a default: `jobs/profile.json`
+(Settings > Primary user), routines in `schedules.json`, notes and the TLS
+certificates are things the operator entered or the install created. They live
+in the volume, are never committed, and are safe to differ per installation.
+
 ## Where secrets actually live (on this box)
 
 | Secret | Location | Committed? |

@@ -31,6 +31,7 @@ on the container, the games and the store.
 | what the agent can see of StarLanes | `app/modules/starlanes/starlanes.psm1` (`Get-StarLanesTelemetry`) | rebuild the dashboard |
 | a published app | bump `version` in `app/modules/<name>/module.json` | republish (see `STORE.md`) |
 | the public host name | `.env` (`PA_TLS_DOMAIN`) | restart; re-run `tailscale funnel` if the name changed |
+| an install-specific value (email, place, URLs) | `.env`, not settings or code | restart; `apply-env.py` writes it |
 | anything secret | never the repo — see `SECRETS.md` | rotate, then audit |
 
 ## House rules

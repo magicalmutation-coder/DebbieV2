@@ -49,6 +49,16 @@ services:
       PA_AUTH_TOKEN: ${PA_AUTH_TOKEN:-}
       # Optional. Address guests use for game invites.
       PA_GUEST_URL: ${PA_GUEST_URL:-}
+      # Install identity. Personal values live in .env, never in the image or
+      # the repository; apply-env.py writes them into the settings file.
+      PA_TLS_EMAIL: ${PA_TLS_EMAIL:-}
+      PA_TLS_BIND: ${PA_TLS_BIND:-}
+      PA_WEATHER_PLACE: ${PA_WEATHER_PLACE:-}
+      PA_WEATHER_LAT: ${PA_WEATHER_LAT:-}
+      PA_WEATHER_LON: ${PA_WEATHER_LON:-}
+      PA_AGENT_EMAIL: ${PA_AGENT_EMAIL:-}
+      PA_PLEX_URL: ${PA_PLEX_URL:-}
+      PA_UNIFI_URL: ${PA_UNIFI_URL:-}
       # The StarLanes launcher logs in to the game server-side to read the
       # galaxy telemetry (the same owner account the game seeds). Keep these
       # equal to STARLANES_ADMIN_USER / STARLANES_ADMIN_PASS in games/.env.

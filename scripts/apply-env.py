@@ -40,6 +40,34 @@ if not guest and os.environ.get("PA_TLS_DOMAIN"):
 if guest:
     settings["games.guestUrl"] = guest
 
+# Install identity. Nothing personal is baked into the image or the repository:
+# an operator fills these in .env, and they are written into the settings file
+# here. Absent variables are left alone, so an existing install is never wiped
+# by a missing line. See docs/SECRETS.md ("no embedded identity").
+for key, env_name in (
+    ("tls.email", "PA_TLS_EMAIL"),
+    ("tls.bind", "PA_TLS_BIND"),
+    ("weather.place", "PA_WEATHER_PLACE"),
+    ("agentcomms.address", "PA_AGENT_EMAIL"),
+    ("plex.url", "PA_PLEX_URL"),
+    ("unifi.url", "PA_UNIFI_URL"),
+):
+    value = os.environ.get(env_name)
+    if value is not None:
+        config[key] = value
+
+for key, env_name in (
+    ("weather.lat", "PA_WEATHER_LAT"),
+    ("weather.lon", "PA_WEATHER_LON"),
+):
+    value = os.environ.get(env_name)
+    if value is None:
+        continue
+    try:
+        config[key] = float(value)
+    except ValueError:
+        pass
+
 # Credentials are never baked into the image. Anything present at build time
 # is cleared unless the operator explicitly supplies it at runtime.
 if os.environ.get("PA_KEEP_API_KEYS", "") != "1":
