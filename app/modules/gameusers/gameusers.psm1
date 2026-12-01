@@ -214,6 +214,35 @@ function Get-PersonFromRequest {
     return $rows[0]
 }
 
+function New-BridgeToken {
+    # A short-lived hand-off to one game. Signed with the same service token the
+    # game already holds, so the game can verify it without learning anything
+    # else. It carries no password - only who is playing and for how long.
+    param([int]$Id, [string]$Name, [string]$Game)
+
+    $secret = [string]$env:PA_STARLANES_AGENT_TOKEN
+    if (-not $secret) { throw 'no bridge secret configured (PA_STARLANES_AGENT_TOKEN)' }
+    $payload = [pscustomobject]@{
+        t = 'person'; id = $Id; name = $Name; game = $Game
+        exp = [DateTimeOffset]::UtcNow.AddSeconds(90).ToUnixTimeSeconds()
+    } | ConvertTo-Json -Compress
+    $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($payload)).Replace('+', '-').Replace('/', '_').TrimEnd('=')
+    $hmac = [System.Security.Cryptography.HMACSHA256]::new([System.Text.Encoding]::UTF8.GetBytes($secret))
+    try { $sig = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($b64)) } finally { $hmac.Dispose() }
+    $sigB64 = [Convert]::ToBase64String($sig).Replace('+', '-').Replace('/', '_').TrimEnd('=')
+    return ($b64 + '.' + $sigB64)
+}
+
+function Get-BridgePort {
+    param([string]$Game)
+    if ($Game -eq 'starlanes') {
+        $p = 0
+        if ([int]::TryParse([string]$env:PA_STARLANES_PORT, [ref]$p) -and $p -gt 0) { return $p }
+        return 3100
+    }
+    return 0
+}
+
 function Write-PeopleLog {
     param($Ctx, [string]$Name, [string]$Action, [string]$Detail)
     $ip = ''
@@ -391,6 +420,30 @@ function Invoke-ModuleRoute {
             $p = Get-PersonFromRequest $Ctx
             if (-not $p) { Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = 'not signed in' }) 401; return $true }
             Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $true; person = [pscustomobject]@{ id = [int]$p.id; name = [string]$p.name; display = [string]$p.display; email = [string]$p.email } })
+            return $true
+        }
+        if ($Method -eq 'GET' -and $action -eq 'bridge') {
+            # Browser hand-off: the player is signed in here, and the game is on
+            # its own port. Mint a 90-second token and redirect the browser there;
+            # the game verifies it and sets its own cookie.
+            $p = Get-PersonFromRequest $Ctx
+            if (-not $p) {
+                $Ctx.Response.StatusCode = 302
+                $Ctx.Response.Headers.Add('Location', '/games/login')
+                $Ctx.Response.Close()
+                return $true
+            }
+            $game = [string]$Ctx.Request.QueryString['game']
+            if (-not $game) { $game = 'starlanes' }
+            $port = Get-BridgePort $game
+            if (-not $port) { Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = ('no bridge for ' + $game) }) 404; return $true }
+            $token = New-BridgeToken ([int]$p.id) ([string]$p.name) $game
+            $hostName = [string]$Ctx.Request.Url.Host
+            $target = 'http://' + $hostName + ':' + $port + '/auth/bridge?token=' + [uri]::EscapeDataString($token)
+            Write-PeopleLog $Ctx ([string]$p.name) ('bridge-' + $game) ''
+            $Ctx.Response.StatusCode = 302
+            $Ctx.Response.Headers.Add('Location', $target)
+            $Ctx.Response.Close()
             return $true
         }
         if ($Method -eq 'POST' -and $action -eq 'logout') {

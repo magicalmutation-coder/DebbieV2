@@ -25,6 +25,9 @@
   .err{color:var(--err2)}.ok{color:var(--ok2)}
   .alt{margin-top:16px;text-align:center;font-size:12px;color:var(--muted2)}
   .alt a{color:var(--accent2);text-decoration:none}
+  .btn{display:block;margin-top:10px;padding:10px;border-radius:9px;border:1px solid var(--accent2);
+    background:rgba(70,216,255,.12);color:var(--accent2);font-weight:700;text-decoration:none}
+  .btn:hover{background:rgba(70,216,255,.2)}
 </style>
 </head>
 <body>
@@ -45,6 +48,7 @@
   <div id="msg"></div>
   <div class="alt" id="signedIn" style="display:none">
     Signed in as <b id="who"></b>. <a href="#" id="out">sign out</a>
+    <a class="btn" href="/api/modules/gameusers/bridge?game=starlanes">Play StarLanes</a>
   </div>
   <div class="alt" id="help" style="display:none">
     No account yet? Ask the person who runs this machine to add you in <b>Settings &gt; Game users</b>.
@@ -59,7 +63,7 @@ function nextUrl() {
     const n = new URLSearchParams(location.search).get('next');
     if (n && n.startsWith('/') && !n.startsWith('//')) return n;
   } catch (e) {}
-  return '/games';
+  return '';
 }
 
 async function whoami() {
@@ -90,8 +94,10 @@ $('f').addEventListener('submit', async ev => {
     });
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) {
-      msg('welcome ' + ((j.person && (j.person.display || j.person.name)) || '') + ' - taking you in', 'ok');
-      location.href = nextUrl();
+      const n = nextUrl();
+      if (n) { location.href = n; return; }
+      await whoami();
+      msg('welcome ' + ((j.person && (j.person.display || j.person.name)) || ''), 'ok');
       return;
     }
     // A wrong authenticator code is not a wrong password; ask for it explicitly

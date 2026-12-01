@@ -194,8 +194,25 @@ login). A successful sign-in sets `pa_person`, a signed, HttpOnly cookie valid
 for seven days; `GET /api/modules/gameusers/me` says who it is. Games do not see
 the password.
 
-Today the games still use their own login; reading this session (proxy identity)
-is the next phase, described in `IDENTITY.md`.
+### Signing a player into a game
+
+`/games/login` is served publicly (the Caddy vhost allows that page and the four
+routes it needs: `login`, `me`, `logout`, `bridge`). "Play StarLanes" on that
+page asks the dashboard for a **90-second signed hand-off** and redirects the
+browser to the game's `/auth/bridge`, which verifies it with the shared service
+token, creates the local account (with a password nobody knows) and issues the
+game's own session. The player never types a second password, and a bridged
+account cannot be the game's admin.
+
+Verified on the LAN: player `bob` → bridge → StarLanes `whoami` says `bob`,
+non-admin, `/home` 200.
+
+On the **public** host the sign-in page works, but the hand-off redirects to
+`http://<host>:3100`, which is not published through Funnel. Public play needs
+the game reachable on the public vhost — the subdomain work in `TODO.md`.
+
+The Game House's invite links (`/play/`, `/api/modules/games/*`) are unchanged
+and still work without an account.
 
 ## Public access
 

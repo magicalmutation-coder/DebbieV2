@@ -448,7 +448,8 @@ function Invoke-HttpRequest {
         # routes under /api/modules/gameusers stay behind the session gate.
         $publicPlayer = ($path -eq '/api/modules/gameusers/login' -or
                          $path -eq '/api/modules/gameusers/me' -or
-                         $path -eq '/api/modules/gameusers/logout')
+                         $path -eq '/api/modules/gameusers/logout' -or
+                         $path -eq '/api/modules/gameusers/bridge')
         if (-not $guestApi -and -not $publicPlayer -and -not (Test-RequestAuth $Ctx $S)) {
             if ($path -like '/api/*' -or $path -eq '/events') {
                 Send-JsonResponse $Ctx ([pscustomobject]@{ error = 'unauthorised - sign in at /login' }) 401

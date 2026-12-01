@@ -232,6 +232,14 @@ if [ -n "${PA_TLS_DOMAIN:-}" ]; then
 		reverse_proxy 127.0.0.1:${PA_UI_PORT}
 	}
 
+	# Player sign-in. This is the one account page a guest is allowed to see:
+	# the page and the four routes it needs (login, me, logout, game hand-off).
+	# Everything else about the dashboard stays private.
+	@player path /games/login /api/modules/gameusers/login /api/modules/gameusers/me /api/modules/gameusers/logout /api/modules/gameusers/bridge
+	handle @player {
+		reverse_proxy 127.0.0.1:${PA_UI_PORT}
+	}
+
 	@api path /api/*
 	handle @api {
 		respond "not found" 404
