@@ -389,18 +389,24 @@ function Remove-StoreApp {
     [System.IO.File]::WriteAllText($indexPath, ($out | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
 
     $note = 'removed from the store folder'
+    $pushed = $false
     $git = Get-Command git -ErrorAction SilentlyContinue
     if ($Commit -and [string]$store.url -and $git) {
         try {
             $o = (& git -C $root add $AppName index.json 2>&1 | Out-String)
             $o += (& git -C $root commit -m ("app: remove " + $AppName) 2>&1 | Out-String)
             $o += (& git -C $root push 2>&1 | Out-String)
-            $note = ('committed and pushed: ' + $o.Trim())
+            $pushed = ($LASTEXITCODE -eq 0)
+            $note = $(if ($pushed) {
+                'removed and pushed: ' + $o.Trim()
+            } else {
+                'removed here and committed in the store clone, but the PUSH failed - other machines will not see it until someone pushes from a clone that has credentials: ' + $o.Trim()
+            })
         } catch {
             $note = ('removed but the commit failed: ' + $_.Exception.Message)
         }
     }
-    return [pscustomobject]@{ ok = $true; name = $AppName; store = $StoreName; note = $note }
+    return [pscustomobject]@{ ok = $true; name = $AppName; store = $StoreName; note = $note; pushed = $pushed }
 }
 
 function Get-StoreNextVersion {
@@ -509,16 +515,25 @@ function Publish-StoreApp {
     [System.IO.File]::WriteAllText($indexPath, ($doc | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
 
     $note = 'published to the store folder'
+    $pushed = $false
     $git = Get-Command git -ErrorAction SilentlyContinue
     if ($Commit -and [string]$store.url -and $git) {
         try {
             $out = (& git -C (Resolve-StorePath $S $store) add $AppName index.json 2>&1 | Out-String)
             $out += (& git -C (Resolve-StorePath $S $store) commit -m ("app: publish " + $AppName) 2>&1 | Out-String)
             $out += (& git -C (Resolve-StorePath $S $store) push 2>&1 | Out-String)
-            $note = ('committed and pushed: ' + $out.Trim())
+            # A push can fail while the commit succeeds (the container clone has no
+            # credentials, for one). Claiming "pushed" then is a lie the operator
+            # only discovers when another machine never sees the update.
+            $pushed = ($LASTEXITCODE -eq 0)
+            $note = $(if ($pushed) {
+                'published and pushed: ' + $out.Trim()
+            } else {
+                'published in the store clone and committed there, but the PUSH failed - nothing has reached the remote yet. Push from a clone that has credentials: ' + $out.Trim()
+            })
         } catch {
             $note = ('copied but the commit failed: ' + $_.Exception.Message)
         }
     }
-    return [pscustomobject]@{ ok = $true; name = $AppName; store = $StoreName; dest = $dest; note = $note }
+    return [pscustomobject]@{ ok = $true; name = $AppName; store = $StoreName; dest = $dest; note = $note; pushed = $pushed }
 }

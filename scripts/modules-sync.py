@@ -73,12 +73,16 @@ def main():
             print("[modules] %s: installed from the image" % name)
             continue
         if version_of(src) > version_of(dst):
+            old = version_of(dst)
             shutil.rmtree(dst, ignore_errors=True)
             shutil.copytree(src, dst)
             upgraded += 1
+            # Report the version that was replaced, not the one just copied: the
+            # first version of this line printed the new number twice
+            # ("upgraded 1.5 -> 1.5"), which reads like a no-op.
             print("[modules] %s: upgraded %s -> %s"
-                  % (name, ".".join(map(str, version_of(dst))) or "0",
-                     ".".join(map(str, version_of(src))) or "0"))
+                  % (name, ".".join(map(str, old)) or "0",
+                     ".".join(map(str, version_of(dst))) or "0"))
         # Equal or older: the volume copy is the one that runs, and it may hold
         # edits (or a store install) that the image knows nothing about.
 
