@@ -7335,6 +7335,19 @@ marker and on "The Strange Little Girl isn't here!", 20+ times. Fixed (invariant
     Do date arithmetic in SQL (`strftime`) or keep the column as text that is
     never round-tripped. The same trap sits in every module that compares a
     stored timestamp in PowerShell.
+
+    Measured again on 2026-12-03, and this is the shape that bites hardest:
+    `[string]$row.expires_at -lt (Get-Date).ToUniversalTime().ToString('o')`
+    compares a **local short date** (`03/12/2026 14:25:00`) against ISO text.
+    `'0'` sorts before `'2'`, so every timestamp in the future compares as *past*.
+    In `gameusers` that made a confirmation link look expired the moment it was
+    created, and the five-attempt login lockout never engaged. Compare a
+    `[datetime]`/`[datetimeoffset]`, or compare epoch numbers (the run code stores
+    `lastAt` as a `[double]` for exactly this reason); `gameusers` now funnels
+    every stored stamp through `ConvertTo-PeopleTime`. A grep for
+    `[string]$x -lt|gt` across `app/` on that date found only one other site -
+    `90-auth.ps1` comparing two same-format store strings - which is safe, but
+    any new comparison of a JSON timestamp is suspect by default.
 149. **A store package needs a page only when the app has one.** `Import-FeatureAppPackage`
     required `<name>.html` for every package, so installing any page-less app from
     the store - notes, rss, browser, contacts, rag and about a dozen more - died
