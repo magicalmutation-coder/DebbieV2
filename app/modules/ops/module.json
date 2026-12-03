@@ -2,7 +2,7 @@
   "name": "ops",
   "label": "Ops",
   "description": "One screen for 'is the machine all right?': what the crew ran in the last 24 hours and what failed, token spend, routine health, the WhatsApp and Copilot bridges, the Python apps, free disk, the size of jobs/logs/trash/media, the settings file's age and the last backup. It reads; it does not change anything.",
-  "version": "2.1",
+  "version": "2.2",
   "enabledByDefault": true,
   "runtime": "python",
   "entry": "app.py",
@@ -12,7 +12,9 @@
   "category": "Apps",
   "symbol": "monitor",
   "routes": false,
-  "tools": true,
+  "tools": [
+    "ops_status"
+  ],
   "help": {
     "steps": [
       [

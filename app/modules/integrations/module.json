@@ -2,7 +2,7 @@
   "name": "integrations",
   "label": "Integrations",
   "description": "Connectors to the services on your own network. Plex: libraries, recently added, on-deck and search. UniFi: health and the client list. Spotify: connect once, then read what is playing and control it. Read-only except Spotify playback, and the tokens live in Settings > Integrations (masked) - the page's cards write the same keys.",
-  "version": "1.2",
+  "version": "1.3",
   "enabledByDefault": true,
   "pane": true,
   "tabGroup": "apps",
@@ -50,5 +50,25 @@
     ],
     "shortcuts": [],
     "slash": []
-  }
+  },
+  "tools": [
+    "net_clients",
+    "net_devices",
+    "net_new",
+    "net_overview",
+    "net_speed",
+    "plex_on_deck",
+    "plex_recent",
+    "plex_search",
+    "plex_status",
+    "spotify_next",
+    "spotify_now",
+    "spotify_pause",
+    "spotify_play",
+    "spotify_previous",
+    "spotify_search",
+    "spotify_status",
+    "unifi_clients",
+    "unifi_status"
+  ]
 }

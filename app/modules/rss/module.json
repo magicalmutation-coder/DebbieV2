@@ -2,7 +2,7 @@
   "name": "rss",
   "label": "Reading list",
   "description": "RSS and Atom feeds, fetched on this machine (so a browser CORS rule is not the problem) and cached for fifteen minutes. The Reading card in Morning Brief renders the latest items; feeds are added and removed from that card.",
-  "version": "2.1",
+  "version": "2.2",
   "enabledByDefault": true,
   "runtime": "python",
   "entry": "app.py",
@@ -10,7 +10,10 @@
   "pane": false,
   "category": "Tools",
   "routes": false,
-  "tools": true,
+  "tools": [
+    "rss_add",
+    "rss_latest"
+  ],
   "help": {
     "steps": [
       [

@@ -99,6 +99,52 @@ CREATE INDEX IF NOT EXISTS people_log_name ON people_log(name);
     # ignore "duplicate column" - a pragma check first is more code, more to go
     # wrong, and it swallowed its own failure once already.
     try { [void](Invoke-PeopleExec 'ALTER TABLE people ADD COLUMN is_operator INTEGER NOT NULL DEFAULT 0') } catch { }
+    # Sign-up: a person may create their own account, but it is inert until the
+    # address they gave is proved. Added one at a time for the same reason as the
+    # operator marker above - ALTER TABLE has no IF NOT EXISTS.
+    foreach ($col in @(
+            'email_verified INTEGER NOT NULL DEFAULT 0',
+            'verify_token TEXT',
+            'verify_exp TEXT',
+            'verify_sent TEXT',
+            'signup_ip TEXT')) {
+        try { [void](Invoke-PeopleExec ('ALTER TABLE people ADD COLUMN ' + $col)) } catch { }
+    }
+    # The player hub catalogue: which games a signed-in player is offered. Rows
+    # rather than code, because the set changes without the app changing.
+    [void](Invoke-PeopleExec @'
+CREATE TABLE IF NOT EXISTS hub_games (
+    key TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    description TEXT,
+    url TEXT,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    sort INTEGER NOT NULL DEFAULT 100,
+    updated TEXT
+);
+CREATE TABLE IF NOT EXISTS signup_rate (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    ip TEXT,
+    action TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS signup_rate_at ON signup_rate(at);
+'@)
+    # Seed once. The addresses are deliberately blank: they resolve from the
+    # games domain at read time, so changing the domain does not leave a stale
+    # URL sitting in the database.
+    $count = @(Invoke-PeopleQuery 'SELECT COUNT(*) AS n FROM hub_games')
+    if (-not $count.Count -or [int]$count[0].n -eq 0) {
+        $now = Get-PeopleNow
+        foreach ($s in @(
+                @('starlanes', 'StarLanes', 'Deep-space trading: buy low, sell high, keep the captain alive.', '10'),
+                @('taptap', 'Tap-Tap Adventure', 'The tapping adventure. It keeps its own login for now.', '20'))) {
+            [void](Invoke-PeopleExec ('INSERT OR IGNORE INTO hub_games (key,label,description,url,enabled,sort,updated) VALUES (' +
+                        (ConvertTo-PeopleSql $s[0]) + ',' + (ConvertTo-PeopleSql $s[1]) + ',' +
+                        (ConvertTo-PeopleSql $s[2]) + ',' + (ConvertTo-PeopleSql '') + ',1,' + $s[3] + ',' +
+                        (ConvertTo-PeopleSql $now) + ')'))
+        }
+    }
     $script:PeopleDbReady = $true
 }
 
@@ -369,7 +415,6 @@ function Invoke-PersonLogin {
     $fail = { param($why) Write-PeopleLog $Ctx $name 'login-fail' $why; [pscustomobject]@{ ok = $false; error = 'wrong name or password' } }
 
     if (-not $row) { return (& $fail 'no such player') }
-    if ([string]$row.status -ne 'active') { return (& $fail ('status ' + $row.status)) }
     if ($row.lock_until -and ([string]$row.lock_until) -gt (Get-PeopleNow)) {
         return [pscustomobject]@{ ok = $false; error = 'too many attempts - try again later' }
     }
@@ -381,6 +426,15 @@ function Invoke-PersonLogin {
         }
         [void](Invoke-PeopleExec ('UPDATE people SET failed=' + $failed + ', lock_until=' + (ConvertTo-PeopleSql $lock) + ' WHERE id=' + [int]$row.id))
         return (& $fail ('bad password (' + $failed + ')'))
+    }
+    # The password was right, so it is safe to say more than "wrong name or
+    # password" - only the account holder gets this far. A pending row is one
+    # that signed up but never opened the confirmation link.
+    if ([string]$row.status -eq 'pending') {
+        return [pscustomobject]@{ ok = $false; pending = $true; error = 'confirm your email address before signing in' }
+    }
+    if ([string]$row.status -ne 'active') {
+        return [pscustomobject]@{ ok = $false; error = ('this account is ' + [string]$row.status) }
     }
     if ([int]$row.totp_on -eq 1) {
         if (-not (Test-PersonTotp ([string]$row.totp) $Code)) {
@@ -397,6 +451,319 @@ function Invoke-PersonLogin {
         ok = $true
         person = [pscustomobject]@{ id = [int]$row.id; name = [string]$row.name; display = [string]$row.display }
     }
+}
+
+# ---- the player hub catalogue ------------------------------------------------
+
+function Get-HubGameUrl {
+    # A row may carry its own address; blank means "work it out from the key", so
+    # a domain change does not need every row edited. An empty answer means the
+    # game is not reachable at all and is left off the hub rather than offered as
+    # a dead link.
+    param($S, [string]$Key, [string]$Url)
+
+    $u = ([string]$Url).Trim()
+    if ($u) { return $u }
+    $domain = ([string]$env:PA_GAMES_DOMAIN).Trim()
+    switch ($Key) {
+        'starlanes' {
+            $set = ''
+            try { $set = [string](Get-ConfigValue $S 'games.starlanesUrl') } catch { }
+            if ($set) { return $set.Trim() }
+            if ($domain) { return ('https://lanes.' + $domain) }
+            return ''
+        }
+        'taptap' {
+            $set = ''
+            try { $set = [string](Get-ConfigValue $S 'games.taptapUrl') } catch { }
+            if ($set) { return $set.Trim() }
+            if ($domain) { return ('https://ttg.' + $domain) }
+            return ''
+        }
+    }
+    return ''
+}
+
+function Get-HubGames {
+    # -All is the operator view: disabled rows and rows that cannot resolve are
+    # included so Settings can show them and say why. The player view drops both.
+    param($S, [switch]$All)
+
+    Confirm-PeopleDb
+    $rows = @(Invoke-PeopleQuery 'SELECT key,label,description,url,enabled,sort FROM hub_games ORDER BY sort, label COLLATE NOCASE')
+    $out = @()
+    foreach ($r in $rows) {
+        $enabled = [int]$r.enabled
+        $u = Get-HubGameUrl $S ([string]$r.key) ([string]$r.url)
+        if (-not $All -and ($enabled -ne 1 -or -not $u)) { continue }
+        $out += [pscustomobject]@{
+            key         = [string]$r.key
+            label       = [string]$r.label
+            description = [string]$r.description
+            url         = $u
+            # The stored value, so the editor can show "blank = work it out"
+            # instead of a resolved address the operator never typed.
+            stored      = [string]$r.url
+            enabled     = $enabled
+            sort        = [int]$r.sort
+            # So the Settings page can explain a row that would not appear.
+            reachable   = [bool]$u
+        }
+    }
+    return ,@($out)
+}
+
+function Set-HubGames {
+    # The Settings page always sends the whole list, so a row missing from the
+    # payload is a row that was removed. Rows are upserted first and pruned
+    # second, so a failure halfway through cannot leave the hub empty.
+    param($S, $Rows)
+
+    Confirm-PeopleDb
+    $keep = @()
+    foreach ($r in @($Rows)) {
+        if ($null -eq $r) { continue }
+        $key = ([string]$r.key).Trim().ToLowerInvariant()
+        if ($key -notmatch '^[a-z0-9][a-z0-9._-]{0,31}$') {
+            throw ('not a usable game key: ' + $key + ' (letters, digits, dot, dash; 1-32 characters)')
+        }
+        $label = ([string]$r.label).Trim()
+        if (-not $label) { throw ('game ' + $key + ' has no name') }
+        $url = ([string]$r.url).Trim()
+        if ($url -and $url -notmatch '^(https?://|/)') {
+            throw ('game ' + $key + ' needs an address starting with http://, https:// or /')
+        }
+        $enabled = 1
+        if ($null -ne $r.enabled) { $enabled = $(if ([bool]$r.enabled) { 1 } else { 0 }) }
+        $sort = 100
+        try { $sort = [int]$r.sort } catch { $sort = 100 }
+        $keep += $key
+        [void](Invoke-PeopleExec ('INSERT OR REPLACE INTO hub_games (key,label,description,url,enabled,sort,updated) VALUES (' +
+                    (ConvertTo-PeopleSql $key) + ',' + (ConvertTo-PeopleSql $label) + ',' +
+                    (ConvertTo-PeopleSql ([string]$r.description)) + ',' + (ConvertTo-PeopleSql $url) + ',' +
+                    $enabled + ',' + $sort + ',' + (ConvertTo-PeopleSql (Get-PeopleNow)) + ')'))
+    }
+    if ($keep.Count) {
+        $quoted = ($keep | ForEach-Object { ConvertTo-PeopleSql $_ }) -join ','
+        [void](Invoke-PeopleExec ('DELETE FROM hub_games WHERE key NOT IN (' + $quoted + ')'))
+    } else {
+        [void](Invoke-PeopleExec 'DELETE FROM hub_games')
+    }
+    return (Get-HubGames $S -All)
+}
+
+# ---- sign-up and email confirmation ------------------------------------------
+
+function Test-PersonModule {
+    # Is that module's route there at all? A disabled feature is the common case,
+    # and "no email is set up" is a better sentence than a 404 from the host.
+    param([string]$Path, $Headers)
+
+    $port = 0
+    try { $port = [int]((Get-Content (Join-Path $script:AppRoot 'jobs\server.port') -Raw) -replace '[^0-9]', '') } catch { }
+    if (-not $port) { $port = 7795 }
+    try {
+        $null = Invoke-WebRequest ('http://127.0.0.1:' + $port + $Path) -Headers $Headers -UseBasicParsing -TimeoutSec 15
+        return $true
+    } catch {
+        $code = 0
+        try { $code = [int]$_.Exception.Response.StatusCode } catch { $code = 0 }
+        return [bool]($code -and $code -ne 404)
+    }
+}
+
+function Send-PersonMail {
+    # One message to one address. SMTP through the agentmail bridge first, then
+    # the signed-in Microsoft 365 account. Both are loopback calls: a feature
+    # module may not call another module's functions, but both speak this API -
+    # games.psm1 sends its guest codes the same way.
+    param($S, [string]$To, [string]$Subject, [string]$Text)
+
+    if (-not $To) { return [pscustomobject]@{ ok = $false; error = 'there is no address to send it to' } }
+    $token = ''
+    try { if ($S -and $S.Token) { $token = [string]$S.Token } } catch { }
+    $port = 0
+    try { $port = [int]((Get-Content (Join-Path $script:AppRoot 'jobs\server.port') -Raw) -replace '[^0-9]', '') } catch { }
+    if (-not $port) { $port = 7795 }
+    $h = @{}
+    if ($token) { $h['Authorization'] = 'Bearer ' + $token }
+    $errs = @()
+    $html = '<p>' + ((($Text -replace '&', '&amp;') -replace '<', '&lt;') -replace "`n", '<br>') + '</p>'
+
+    if (Test-PersonModule '/api/modules/agentmail/state' $h) {
+        $body = @{ to = $To; subject = $Subject; text = $Text } | ConvertTo-Json -Compress
+        try {
+            $r = Invoke-RestMethod ('http://127.0.0.1:' + $port + '/api/modules/agentmail/send') -Method Post -Headers $h -ContentType 'application/json' -Body $body -TimeoutSec 60
+            if ($r.ok) { return [pscustomobject]@{ ok = $true; via = 'smtp' } }
+            if ($r.error) { $errs += [string]$r.error }
+        } catch { $errs += 'agent comms: ' + $_.Exception.Message }
+    }
+    if (Test-PersonModule '/api/modules/graph/me' $h) {
+        $body = @{ to = $To; subject = $Subject; body = $html } | ConvertTo-Json -Compress
+        try {
+            $g = Invoke-RestMethod ('http://127.0.0.1:' + $port + '/api/modules/graph/send') -Method Post -Headers $h -ContentType 'application/json' -Body $body -TimeoutSec 60
+            if ($g.ok) { return [pscustomobject]@{ ok = $true; via = 'graph' } }
+            if ($g.error) { $errs += [string]$g.error }
+        } catch { $errs += 'Microsoft 365: ' + $_.Exception.Message }
+    }
+    if (-not $errs.Count) { $errs += 'no email is set up (Settings > Agent comms, or sign in to Microsoft 365)' }
+    return [pscustomobject]@{ ok = $false; error = ($errs -join ' | ') }
+}
+
+function Get-HubBaseUrl {
+    # The address a person outside this machine can actually open. An explicit
+    # setting wins; otherwise it is the address the request arrived on, which is
+    # right behind a proxy. 127.0.0.1 is deliberately not rewritten - a link to
+    # it is a configuration mistake worth seeing.
+    param($S, $Ctx)
+
+    $u = ''
+    try { $u = [string](Get-ConfigValue $S 'games.hubUrl') } catch { }
+    if ($u) { return $u.TrimEnd('/') }
+    $scheme = 'http'
+    try { if ($Ctx.Request.IsSecureConnection) { $scheme = 'https' } } catch { }
+    try {
+        $xff = [string]$Ctx.Request.Headers['X-Forwarded-Proto']
+        if ($xff) { $scheme = $xff.Split(',')[0].Trim() }
+    } catch { }
+    $hostName = ''
+    try { $hostName = [string]$Ctx.Request.Url.Host } catch { }
+    if (-not $hostName) { return '' }
+    return ($scheme + '://' + $hostName)
+}
+
+function Get-PersonEmailProblem {
+    param($S, [string]$Email)
+
+    $e = ([string]$Email).Trim()
+    if ($e.Length -gt 254) { return 'that email address is too long' }
+    if ($e -notmatch '^[^@\s]{1,64}@[^@\s.]+(\.[^@\s.]+)+$') { return 'that does not look like an email address' }
+    $domains = ''
+    try { $domains = [string](Get-ConfigValue $S 'games.signupDomains') } catch { }
+    if ($domains) {
+        $at = $e.LastIndexOf('@')
+        $d = $e.Substring($at + 1).ToLowerInvariant()
+        $allowed = @($domains.Split(',') | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
+        if ($allowed.Count -and ($allowed -notcontains $d)) { return ('this server only accepts ' + ($allowed -join ', ')) }
+    }
+    return ''
+}
+
+function Test-SignupRate {
+    # A counter per caller, not per address: the thing being limited is one
+    # browser hammering the door, and an address has no identity until it is
+    # proved. Old rows are swept here because this is the only writer.
+    param([string]$Action, [string]$Ip, [int]$PerHour)
+
+    Confirm-PeopleDb
+    if (-not $Ip) { $Ip = 'unknown' }
+    try {
+        [void](Invoke-PeopleExec ('DELETE FROM signup_rate WHERE at < ' +
+                (ConvertTo-PeopleSql ((Get-Date).ToUniversalTime().AddDays(-2).ToString('yyyy-MM-ddTHH:mm:ssZ')))))
+    } catch { }
+    $since = (Get-Date).ToUniversalTime().AddHours(-1).ToString('yyyy-MM-ddTHH:mm:ssZ')
+    $rows = @(Invoke-PeopleQuery ('SELECT COUNT(*) AS n FROM signup_rate WHERE action=' + (ConvertTo-PeopleSql $Action) +
+            ' AND ip=' + (ConvertTo-PeopleSql $Ip) + ' AND at > ' + (ConvertTo-PeopleSql $since)))
+    $n = 0
+    if ($rows.Count) { $n = [int]$rows[0].n }
+    if ($n -ge $PerHour) { return $false }
+    [void](Invoke-PeopleExec ('INSERT INTO signup_rate (at,ip,action) VALUES (' +
+            (ConvertTo-PeopleSql (Get-PeopleNow)) + ',' + (ConvertTo-PeopleSql $Ip) + ',' + (ConvertTo-PeopleSql $Action) + ')'))
+    return $true
+}
+
+function New-PersonVerifyToken {
+    # 32 random bytes handed out once; only the SHA-256 is stored, so a copy of
+    # jobs\games.db cannot be turned back into working confirmation links.
+    $bytes = New-Object byte[] 32
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $raw = [Convert]::ToBase64String($bytes).Replace('+', '-').Replace('/', '_').TrimEnd('=')
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $hash = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($raw)) } finally { $sha.Dispose() }
+    return [pscustomobject]@{ raw = $raw; hash = [Convert]::ToBase64String($hash) }
+}
+
+function Send-PersonVerify {
+    param($S, $Ctx, [int]$Id, [string]$Email, [string]$Name, [string]$Display)
+
+    $t = New-PersonVerifyToken
+    $hours = 24
+    try { $hours = [int](Get-ConfigValue $S 'games.verifyHours'); if ($hours -lt 1 -or $hours -gt 168) { $hours = 24 } } catch { }
+    $exp = (Get-Date).ToUniversalTime().AddHours($hours).ToString('yyyy-MM-ddTHH:mm:ssZ')
+    [void](Invoke-PeopleExec ('UPDATE people SET verify_token=' + (ConvertTo-PeopleSql $t.hash) +
+            ', verify_exp=' + (ConvertTo-PeopleSql $exp) +
+            ', verify_sent=' + (ConvertTo-PeopleSql (Get-PeopleNow)) + ' WHERE id=' + $Id))
+
+    $base = Get-HubBaseUrl $S $Ctx
+    if (-not $base) {
+        return [pscustomobject]@{ ok = $false; error = 'no games address is known, so the link cannot be built (Settings > Games > address used in welcome emails)' }
+    }
+    $link = $base + '/api/modules/gameusers/verify?t=' + [uri]::EscapeDataString($t.raw)
+    $who = $(if ($Display) { $Display } else { $Name })
+    $text = 'Hello ' + $who + ', ' + "`n`n" +
+        'Someone asked for a player account called "' + $Name + '" at the game table.' + "`n`n" +
+        'Open this link to finish it - it works once and expires in ' + $hours + ' hours:' + "`n`n" +
+        $link + "`n`n" +
+        'If this was not you, ignore this message: the account stays inactive and can be removed by the person who runs the server.'
+    return (Send-PersonMail $S $Email 'Finish your game account' $text)
+}
+
+function Invoke-PersonSignup {
+    param($S, $Ctx, [string]$Name, [string]$Email, [string]$Password, [string]$Display)
+
+    $name = ([string]$Name).Trim()
+    if ($name -notmatch '^[A-Za-z0-9._-]{2,32}$') { throw 'a player name is 2-32 characters: letters, digits, dot, dash, underscore' }
+    if (([string]$Password).Length -lt 10) { throw 'a password must be at least 10 characters' }
+    $problem = Get-PersonEmailProblem $S $Email
+    if ($problem) { throw $problem }
+    $email = ([string]$Email).Trim()
+    if (Find-PersonByName $name) { throw ('there is already a player called ' + $name) }
+
+    # An address already on file is not something the caller can act on, and
+    # saying so would turn the form into a way to list who has an account. Answer
+    # as if a message went out; the real owner already has a working account.
+    $rows = @(Invoke-PeopleQuery ('SELECT id FROM people WHERE lower(email)=' + (ConvertTo-PeopleSql $email.ToLowerInvariant())))
+    if ($rows.Count) { return [pscustomobject]@{ ok = $true; sent = $true } }
+
+    $pw = New-PersonPasswordRecord $Password
+    $ip = ''
+    try { $ip = [string]$Ctx.Request.RemoteEndPoint.Address } catch { }
+    [void](Invoke-PeopleExec ('INSERT INTO people (name,display,email,phone,country,status,notes,salt,hash,iter,created,email_verified,signup_ip) VALUES (' +
+                (ConvertTo-PeopleSql $name) + ',' + (ConvertTo-PeopleSql $(if ($Display) { $Display } else { $name })) + ',' +
+                (ConvertTo-PeopleSql $email) + ',' + (ConvertTo-PeopleSql '') + ',' + (ConvertTo-PeopleSql '') + ',' +
+                "'pending'," + (ConvertTo-PeopleSql '') + ',' + (ConvertTo-PeopleSql $pw.salt) + ',' +
+                (ConvertTo-PeopleSql $pw.hash) + ',' + $pw.iter + ',' + (ConvertTo-PeopleSql (Get-PeopleNow)) + ',0,' +
+                (ConvertTo-PeopleSql $ip) + ')'))
+
+    $rows = @(Invoke-PeopleQuery ('SELECT id FROM people WHERE name=' + (ConvertTo-PeopleSql $name)))
+    if (-not $rows.Count) { throw 'the account could not be saved' }
+    $mail = Send-PersonVerify $S $Ctx ([int]$rows[0].id) $email $name $Display
+    Write-PeopleLog $Ctx $name 'signup' $(if ($mail.ok) { 'mail-' + $mail.via } else { 'mail-failed' })
+    return [pscustomobject]@{
+        ok    = $true
+        sent  = [bool]$mail.ok
+        error = $(if ($mail.ok) { '' } else { 'the account was created but the email could not be sent: ' + [string]$mail.error })
+    }
+}
+
+function Invoke-PersonVerify {
+    param($Ctx, [string]$Token)
+
+    if (-not $Token) { return [pscustomobject]@{ ok = $false; error = 'that link has no token' } }
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try { $hash = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Token)) } finally { $sha.Dispose() }
+    $h = [Convert]::ToBase64String($hash)
+    $rows = @(Invoke-PeopleQuery ('SELECT id,name,status,email,verify_exp FROM people WHERE verify_token=' + (ConvertTo-PeopleSql $h)))
+    if (-not $rows.Count) { return [pscustomobject]@{ ok = $false; error = 'that link is not valid any more' } }
+    $r = $rows[0]
+    if ([string]$r.verify_exp -and ([string]$r.verify_exp) -lt (Get-PeopleNow)) {
+        return [pscustomobject]@{ ok = $false; error = 'that link has expired' }
+    }
+    if ([string]$r.status -eq 'blocked') { return [pscustomobject]@{ ok = $false; error = 'this account has been blocked' } }
+    [void](Invoke-PeopleExec ("UPDATE people SET status='active', email_verified=1, verify_token='', verify_exp='', seen=" +
+            (ConvertTo-PeopleSql (Get-PeopleNow)) + ' WHERE id=' + [int]$r.id))
+    Write-PeopleLog $Ctx ([string]$r.name) 'verified' ([string]$r.email)
+    return [pscustomobject]@{ ok = $true; name = [string]$r.name }
 }
 
 # ---- routes -----------------------------------------------------------------
@@ -467,8 +834,15 @@ function Invoke-ModuleRoute {
         }
         if ($Method -eq 'GET' -and $action -eq 'me') {
             $p = Get-PersonFromRequest $Ctx
-            if (-not $p) { Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = 'not signed in' }) 401; return $true }
-            Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $true; person = [pscustomobject]@{ id = [int]$p.id; name = [string]$p.name; display = [string]$p.display; email = [string]$p.email; totp_on = [int]$p.totp_on } })
+            $open = $false
+            try { $open = [bool](Get-ConfigValue $S 'games.signup') } catch { $open = $false }
+            if (-not $p) {
+                # The sign-in page asks this before anyone is signed in, so the
+                # answer carries whether it should offer "create an account".
+                Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = 'not signed in'; signup = $open }) 401
+                return $true
+            }
+            Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $true; signup = $open; person = [pscustomobject]@{ id = [int]$p.id; name = [string]$p.name; display = [string]$p.display; email = [string]$p.email; totp_on = [int]$p.totp_on } })
             return $true
         }
         if ($Method -eq 'GET' -and $action -eq 'bridge') {
@@ -549,6 +923,87 @@ function Invoke-ModuleRoute {
         if ($Method -eq 'POST' -and $action -eq 'logout') {
             $Ctx.Response.Headers.Add('Set-Cookie', 'pa_person=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0')
             Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $true })
+            return $true
+        }
+
+        # -- the player hub: what this signed-in person may launch -------------
+        if ($Method -eq 'GET' -and $action -eq 'games') {
+            $p = Get-PersonFromRequest $Ctx
+            if (-not $p) { Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = 'not signed in' }) 401; return $true }
+            Send-PeopleJson $Ctx ([pscustomobject]@{
+                    ok     = $true
+                    person = [pscustomobject]@{
+                        id          = [int]$p.id
+                        name        = [string]$p.name
+                        display     = [string]$p.display
+                        is_operator = [int]$p.is_operator
+                    }
+                    games  = [object[]](Get-HubGames $S)
+                })
+            return $true
+        }
+
+        # -- sign-up: public, but inert until the address is proved ------------
+        if ($Method -eq 'POST' -and $action -eq 'signup') {
+            $open = $false
+            try { $open = [bool](Get-ConfigValue $S 'games.signup') } catch { $open = $false }
+            if (-not $open) {
+                Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = 'sign-up is closed on this server' }) 403
+                return $true
+            }
+            $ip = ''
+            try { $ip = [string]$Ctx.Request.RemoteEndPoint.Address } catch { }
+            if (-not (Test-SignupRate 'signup' $ip 5)) {
+                Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = 'too many accounts from here - try again later' }) 429
+                return $true
+            }
+            $r = Invoke-PersonSignup $S $Ctx ([string]$Body.name) ([string]$Body.email) ([string]$Body.password) ([string]$Body.display)
+            Send-PeopleJson $Ctx $r
+            return $true
+        }
+
+        # The link in the welcome email. It is opened by a browser, so it answers
+        # with a redirect to the sign-in page carrying the outcome, not with JSON.
+        if ($Method -eq 'GET' -and $action -eq 'verify') {
+            $t = ''
+            try { $t = [string]$Ctx.Request.QueryString['t'] } catch { }
+            $r = Invoke-PersonVerify $Ctx $t
+            $target = $(if ($r.ok) { '/games/login?verified=1' } else { '/games/login?verifyfailed=1' })
+            $Ctx.Response.StatusCode = 302
+            $Ctx.Response.Headers.Add('Location', $target)
+            $Ctx.Response.Close()
+            return $true
+        }
+
+        if ($Method -eq 'POST' -and $action -eq 'verify/resend') {
+            $ip = ''
+            try { $ip = [string]$Ctx.Request.RemoteEndPoint.Address } catch { }
+            if (-not (Test-SignupRate 'resend' $ip 5)) {
+                Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = 'too many requests - try again later' }) 429
+                return $true
+            }
+            $name = ([string]$Body.name).Trim()
+            $row = $null
+            if ($name) { $row = Find-PersonByName $name }
+            # The same answer whether or not that account exists: the form must
+            # not become a way to find out who has signed up.
+            if ($row -and [string]$row.status -eq 'pending' -and [string]$row.email) {
+                $m = Send-PersonVerify $S $Ctx ([int]$row.id) ([string]$row.email) ([string]$row.name) ([string]$row.display)
+                Write-PeopleLog $Ctx ([string]$row.name) 'verify-resend' $(if ($m.ok) { 'mail-' + $m.via } else { 'mail-failed' })
+            }
+            Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $true; sent = $true })
+            return $true
+        }
+
+        # -- operator: which games the hub offers ------------------------------
+        if ($Method -eq 'GET' -and $action -eq 'catalog') {
+            Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $true; games = [object[]](Get-HubGames $S -All) })
+            return $true
+        }
+        if ($Method -eq 'POST' -and $action -eq 'catalog') {
+            $list = Set-HubGames $S $Body.games
+            Write-PeopleLog $Ctx 'catalog' 'admin-catalog' ([string](@($list).Count))
+            Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $true; games = [object[]]$list })
             return $true
         }
 

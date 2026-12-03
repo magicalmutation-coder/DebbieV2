@@ -2,7 +2,7 @@
   "name": "graph",
   "label": "Microsoft 365",
   "description": "Microsoft Graph for the app's own account: mail, calendar, and a full OneDrive file manager - folder tree, previews, search of names and file content, upload, share links and the usual file actions. Sign-in is a device code against your own app registration; tokens are DPAPI-protected in jobs\\ and never leave the machine.",
-  "version": "1.3",
+  "version": "1.4",
   "enabledByDefault": true,
   "toolsFunction": "Get-GraphTools",
   "routes": true,
@@ -54,5 +54,23 @@
     ],
     "shortcuts": [],
     "slash": []
-  }
+  },
+  "tools": [
+    "agent_backup",
+    "calendar_add",
+    "calendar_list",
+    "drive_delete",
+    "drive_list",
+    "drive_mkdir",
+    "drive_read",
+    "drive_search",
+    "drive_sync",
+    "drive_write",
+    "graph_status",
+    "mail_digest",
+    "mail_list",
+    "mail_read",
+    "mail_search",
+    "mail_send"
+  ]
 }

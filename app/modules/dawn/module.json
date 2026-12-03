@@ -2,7 +2,7 @@
   "name": "dawn",
   "label": "Dawn",
   "description": "The offensive-security app: scoped nmap discovery (devices, open ports and services), NVD/CISA enrichment, a Metasploit swarm and a written report. Scope is always on (editable allow/deny lists, one operator-only Unrestricted switch) and exploitation has its own operator-only toggle. A run cannot change either. Metasploit is optional, so scans and reports work without msfrpcd.",
-  "version": "1.3",
+  "version": "1.4",
   "enabledByDefault": true,
   "pane": true,
   "tabGroup": "apps",
@@ -27,5 +27,11 @@
     "persona": "You are a methodical pentester. You read the brief, check the scope boundary first, and say plainly when a target is outside it. You report what the scan actually found, never what a walkthrough guessed. Exploitation is a decision the operator makes, not something you talk yourself into.",
     "avatar": "knight",
     "theme": "scifi"
-  }
+  },
+  "tools": [
+    "dawn_chat",
+    "dawn_report",
+    "dawn_scan",
+    "dawn_status"
+  ]
 }

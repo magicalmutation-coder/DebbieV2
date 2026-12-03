@@ -2,12 +2,28 @@
   "name": "whatsapp",
   "label": "WhatsApp",
   "description": "WhatsApp for the app's own account, over the multi-device protocol (neonize/whatsmeow): link once by scanning a QR, then list chats, read messages and send behind approval. The session lives in bridges\\whatsapp\\session and never leaves the machine.",
-  "version": "1.1",
+  "version": "1.2",
   "enabledByDefault": true,
   "pane": true,
   "tabGroup": "comms",
   "symbol": "mail",
   "toolsFunction": "Get-WhatsAppTools",
   "routes": true,
-  "guidance": "Send texts or Piper voice notes (wa_send_voice); a voice-marked chat answers by speech, and image messages arrive already described."
+  "guidance": "Send texts or Piper voice notes (wa_send_voice); a voice-marked chat answers by speech, and image messages arrive already described.",
+  "tools": [
+    "wa_admin_pending",
+    "wa_admin_send",
+    "wa_auto_activity",
+    "wa_chats",
+    "wa_draft_save",
+    "wa_drafts",
+    "wa_mark",
+    "wa_read",
+    "wa_reply_candidates",
+    "wa_reply_context",
+    "wa_send",
+    "wa_send_voice",
+    "wa_status",
+    "wa_sync"
+  ]
 }

@@ -68,6 +68,29 @@
     <div id="list" class="empty">loading…</div>
   </div>
 
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:4px">
+      <b style="font-size:12px;letter-spacing:.08em;color:var(--dim)">GAMES ON THE PLAYER HUB</b>
+      <span class="meta" id="hubCount"></span>
+      <button id="hubSave" type="button" class="primary" style="margin-left:auto">save</button>
+    </div>
+    <p class="sub" style="margin-bottom:10px">
+      What a signed-in player is offered at <a href="/games" target="_blank" rel="noopener">/games</a>.
+      A row with no address is resolved from the games domain; a row that cannot
+      resolve is left off the hub rather than shown as a dead link. Order is low to high.
+    </p>
+    <div id="hubList" class="empty">loading…</div>
+    <div class="grid" style="margin-top:10px">
+      <div><label>Key</label><input id="hKey" placeholder="chess-online" autocomplete="off"></div>
+      <div><label>Name</label><input id="hLabel" placeholder="Chess Online" autocomplete="off"></div>
+      <div class="wide"><label>Address (blank = work it out)</label><input id="hUrl" placeholder="https://..." autocomplete="off"></div>
+      <div class="wide"><label>Description</label><input id="hDesc" placeholder="what it is" autocomplete="off"></div>
+      <div><label>Order</label><input id="hSort" type="number" value="100" min="0" max="999"></div>
+      <div style="display:flex;align-items:flex-end"><button id="hAdd" type="button">add game</button></div>
+    </div>
+    <div class="note" id="hNote"></div>
+  </div>
+
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -207,7 +230,128 @@ $('list').addEventListener('click', async ev => {
 
 $('addBtn').addEventListener('click', add);
 $('refresh').addEventListener('click', load);
+
+// ---- the player hub catalogue ------------------------------------------------
+let HUB = [];
+
+function renderHub() {
+  $('hubCount').textContent = HUB.length ? (HUB.length + ' game' + (HUB.length === 1 ? '' : 's')) : '';
+  const box = $('hubList');
+  if (!HUB.length) { box.className = 'empty'; box.textContent = 'no games on the hub yet - add one below'; return; }
+  box.className = '';
+  box.innerHTML = HUB.map((g, i) => {
+    const addr = g.stored ? g.stored : 'resolved from the games domain';
+    const warn = g.reachable ? '' : ' <b class="err">cannot resolve - hidden</b>';
+    return '<div class="row" data-i="' + i + '">' +
+      '<div class="who"><b>' + esc(g.label) + '</b><span>' + esc(g.key) + '</span></div>' +
+      '<div class="meta">' + esc(addr) + warn +
+        (g.description ? '<br><i>' + esc(g.description) + '</i>' : '') + '</div>' +
+      '<span class="pill ' + (g.enabled ? 'ok' : 'blocked') + '">' + (g.enabled ? 'shown' : 'hidden') + '</span>' +
+      '<div class="acts">' +
+        '<button type="button" data-hact="toggle">' + (g.enabled ? 'hide' : 'show') + '</button>' +
+        '<button type="button" data-hact="edit">edit</button>' +
+        '<button type="button" class="warn" data-hact="remove">remove</button>' +
+      '</div></div>' +
+      '<details class="edit"><summary>edit game</summary><div class="grid">' +
+        '<div><label>Name</label><input data-hf="label" value="' + esc(g.label) + '"></div>' +
+        '<div><label>Key</label><input data-hf="key" value="' + esc(g.key) + '"></div>' +
+        '<div class="wide"><label>Address (blank = work it out)</label><input data-hf="stored" value="' + esc(g.stored || '') + '"></div>' +
+        '<div class="wide"><label>Description</label><input data-hf="description" value="' + esc(g.description || '') + '"></div>' +
+        '<div><label>Order</label><input data-hf="sort" type="number" value="' + esc(g.sort) + '"></div>' +
+        '<div style="display:flex;align-items:flex-end"><button type="button" data-hact="save">apply</button></div>' +
+      '</div></details>';
+  }).join('');
+}
+
+async function loadHub() {
+  try {
+    const j = await api('catalog');
+    HUB = j.games || [];
+    renderHub();
+  } catch (e) {
+    $('hubList').className = 'empty err';
+    $('hubList').textContent = 'could not read the hub games: ' + e.message;
+  }
+}
+
+function hubPayload() {
+  return HUB.map(g => ({
+    key: g.key, label: g.label, description: g.description || '',
+    url: g.stored || '', enabled: !!g.enabled, sort: Number(g.sort) || 100
+  }));
+}
+
+async function saveHub() {
+  $('hNote').className = 'note';
+  $('hNote').textContent = 'saving…';
+  try {
+    const j = await api('catalog', { games: hubPayload() });
+    HUB = j.games || HUB;
+    renderHub();
+    $('hNote').className = 'note';
+    $('hNote').textContent = 'saved';
+  } catch (e) {
+    $('hNote').className = 'note err';
+    $('hNote').textContent = 'could not save: ' + e.message;
+  }
+}
+
+$('hubList').addEventListener('click', ev => {
+  const btn = ev.target.closest('button[data-hact]');
+  if (!btn) return;
+  const row = btn.closest('.row');
+  const i = Number(row.dataset.i);
+  const g = HUB[i];
+  const act = btn.dataset.hact;
+  if (act === 'edit') {
+    const d = row.nextElementSibling;
+    if (d) d.open = !d.open;
+    return;
+  }
+  if (act === 'save') {
+    const d = btn.closest('details');
+    d.querySelectorAll('[data-hf]').forEach(inp => { g[inp.dataset.hf] = inp.value.trim(); });
+    g.sort = Number(g.sort) || 100;
+    // A local change is only a draft until save: the list is the whole truth.
+    renderHub();
+    $('hNote').className = 'note';
+    $('hNote').textContent = 'edited - press save to publish';
+    return;
+  }
+  if (act === 'toggle') { g.enabled = !g.enabled; renderHub(); $('hNote').textContent = 'changed - press save'; return; }
+  if (act === 'remove') {
+    if (!confirm('Remove ' + g.label + ' from the hub?')) return;
+    HUB.splice(i, 1); renderHub();
+    $('hNote').className = 'note';
+    $('hNote').textContent = 'removed - press save to publish';
+  }
+});
+
+$('hAdd').addEventListener('click', () => {
+  const key = $('hKey').value.trim().toLowerCase();
+  const label = $('hLabel').value.trim();
+  if (!key || !label) { $('hNote').className = 'note err'; $('hNote').textContent = 'a key and a name are required'; return; }
+  if (HUB.some(g => g.key === key)) { $('hNote').className = 'note err'; $('hNote').textContent = 'there is already a game with that key'; return; }
+  HUB.push({
+    key: key, label: label,
+    description: $('hDesc').value.trim(),
+    stored: $('hUrl').value.trim(),
+    url: $('hUrl').value.trim(),
+    reachable: true,
+    enabled: 1,
+    sort: Number($('hSort').value) || 100
+  });
+  ['hKey', 'hLabel', 'hUrl', 'hDesc'].forEach(k => { $(k).value = ''; });
+  $('hSort').value = '100';
+  renderHub();
+  $('hNote').className = 'note';
+  $('hNote').textContent = 'added - press save to publish';
+});
+
+$('hubSave').addEventListener('click', saveHub);
+
 load();
+loadHub();
 </script>
 </body>
 </html>

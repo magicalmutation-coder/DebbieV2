@@ -2,11 +2,16 @@
   "name": "atlas",
   "label": "Shades Crawler",
   "description": "Shades Crawler: the world map as a searchable graph, with a live game terminal, a command box, connect/login/logout and a crawl button that lets the local model play. Rooms, exits, routes, dead ends, items, creatures, keys, actions and puzzle notes, plus DOT / GraphML / Mermaid export. Built by import-atlas.ps1 into data\\shades-atlas.json.",
-  "version": "1.1",
+  "version": "1.2",
   "enabledByDefault": true,
   "toolsFunction": "Get-AtlasTools",
   "routes": true,
   "pane": true,
   "tabGroup": "apps",
-  "symbol": "map"
+  "symbol": "map",
+  "tools": [
+    "atlas_room",
+    "atlas_route",
+    "atlas_search"
+  ]
 }

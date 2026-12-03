@@ -2,7 +2,7 @@
   "name": "weather",
   "label": "Weather",
   "description": "Current conditions and a multi-day forecast from Open-Meteo, resolved from a place name. Ported from modules\\weather\\weather.psm1; the tools keep the names the agent already knows.",
-  "version": "2.1",
+  "version": "2.2",
   "enabledByDefault": true,
   "runtime": "python",
   "entry": "app.py",
@@ -10,7 +10,12 @@
   "pane": true,
   "category": "Tools",
   "routes": false,
-  "tools": true,
+  "tools": [
+    "weather",
+    "weather_forecast",
+    "weather_now",
+    "weather_wind"
+  ],
   "help": {
     "steps": [
       [

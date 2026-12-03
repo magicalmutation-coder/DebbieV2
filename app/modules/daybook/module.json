@@ -2,7 +2,7 @@
   "name": "daybook",
   "label": "Daybook",
   "description": "A page per day: your own lines, plus a Draft the day button that turns what actually happened - runs, notes touched, memories saved - into a short first-person entry you can edit. Entries are plain markdown in daybook\\YYYY-MM-DD.md, so they are yours and searchable outside the app. The page never overwrites without a save.",
-  "version": "2.1",
+  "version": "2.2",
   "enabledByDefault": true,
   "runtime": "python",
   "entry": "app.py",
@@ -11,7 +11,11 @@
   "tabGroup": "apps",
   "category": "Apps",
   "routes": false,
-  "tools": true,
+  "tools": [
+    "daybook_list",
+    "daybook_read",
+    "daybook_write"
+  ],
   "help": {
     "steps": [
       [

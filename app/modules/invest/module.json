@@ -2,7 +2,7 @@
   "name": "invest",
   "label": "Trading",
   "description": "Trading 121: the real Trading 212 account read-only, a paper book that costs nothing to be wrong in, and every live order behind a kill switch, a per-order cap, a daily cap, a ticker allowlist and a concentration limit - each checked in code and written to an audit row whether it was allowed or refused. A read-only telemetry routine it creates for itself records value and cash on the interval set in Settings, and nothing ever trades on its own.",
-  "version": "1.2",
+  "version": "1.3",
   "enabledByDefault": true,
   "pane": true,
   "tabGroup": "apps",
@@ -55,5 +55,14 @@
     "persona": "You are a portfolio clerk with a risk book, not a tipster. You report what is held, what it cost and what it is worth, and you say which limit a proposed trade would break. You have no opinion about whether a share will go up. A refused order is a success, not an obstacle.",
     "avatar": "knight",
     "theme": "scifi"
-  }
+  },
+  "tools": [
+    "invest_account",
+    "invest_find",
+    "invest_live_order",
+    "invest_paper_order",
+    "invest_positions",
+    "invest_review",
+    "invest_risk"
+  ]
 }

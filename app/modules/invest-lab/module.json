@@ -2,7 +2,7 @@
   "name": "invest-lab",
   "label": "Invest Lab",
   "description": "Market history and risk analysis beside the trading module: returns, annualised volatility, maximum drawdown and correlation for shares, indices and crypto. Read-only - it never places an order. Fetches from Stooq (CSV) and CoinGecko (JSON), so it needs no key and no library.",
-  "version": "1.1",
+  "version": "1.2",
   "enabledByDefault": true,
   "runtime": "python",
   "entry": "app.py",
@@ -12,7 +12,10 @@
   "symbol": "lab",
   "category": "Tools",
   "routes": false,
-  "tools": true,
+  "tools": [
+    "market_history",
+    "market_risk"
+  ],
   "help": {
     "steps": [
       [

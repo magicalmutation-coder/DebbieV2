@@ -2,9 +2,19 @@
   "name": "terminal",
   "label": "Terminal",
   "description": "Live text sessions to a MUD, BBS or telnet service, and command-per-call SSH. The operator watches in the Links tab; the agent can read and type in the same session.",
-  "version": "1.2",
+  "version": "1.3",
   "enabledByDefault": true,
   "toolsFunction": "Get-TerminalTools",
   "routes": true,
-  "symbol": "terminal"
+  "symbol": "terminal",
+  "tools": [
+    "term_advice",
+    "term_close",
+    "term_list",
+    "term_login",
+    "term_open",
+    "term_read",
+    "term_send",
+    "term_walk"
+  ]
 }

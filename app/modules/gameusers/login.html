@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
 <title>Games · sign in</title>
 <link rel="stylesheet" href="/assets/theme.css">
 <style>
@@ -10,10 +11,10 @@
   *{box-sizing:border-box}
   body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;
     background:radial-gradient(1200px 600px at 50% -10%,#0a2236,#02060c);color:var(--txt2);font-family:"Segoe UI",Arial,sans-serif}
-  .card{width:min(380px,96vw);background:rgba(5,13,22,.96);border:1px solid var(--line2);border-radius:16px;
+  .card{width:min(400px,96vw);background:rgba(5,13,22,.96);border:1px solid var(--line2);border-radius:16px;
     padding:26px 24px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
   h1{font-size:20px;margin:0 0 2px}h1 b{color:var(--accent2)}
-  .sub{color:var(--muted2);font-size:12px;margin:0 0 18px}
+  .sub{color:var(--muted2);font-size:12px;margin:0 0 18px;line-height:1.5}
   label{display:block;font-size:11px;color:var(--muted2);letter-spacing:.06em;margin:12px 0 5px}
   input{width:100%;background:var(--bg2);border:1px solid var(--line2);border-radius:8px;color:var(--txt2);
     padding:10px 12px;font-size:14px}
@@ -21,19 +22,23 @@
   button{width:100%;margin-top:18px;padding:11px;border-radius:9px;border:1px solid var(--accent2);
     background:rgba(70,216,255,.12);color:var(--accent2);font-size:14px;font-weight:700;cursor:pointer}
   button:hover{background:rgba(70,216,255,.2)}
-  #msg{margin-top:14px;font-size:12.5px;text-align:center;min-height:16px}
+  button:disabled{opacity:.55;cursor:default}
+  #msg{margin-top:14px;font-size:12.5px;text-align:center;min-height:16px;line-height:1.5}
   .err{color:var(--err2)}.ok{color:var(--ok2)}
-  .alt{margin-top:16px;text-align:center;font-size:12px;color:var(--muted2)}
-  .alt a{color:var(--accent2);text-decoration:none}
+  .alt{margin-top:16px;text-align:center;font-size:12px;color:var(--muted2);line-height:1.6}
+  .alt a{color:var(--accent2);text-decoration:none;cursor:pointer}
   .btn{display:block;margin-top:10px;padding:10px;border-radius:9px;border:1px solid var(--accent2);
     background:rgba(70,216,255,.12);color:var(--accent2);font-weight:700;text-decoration:none}
   .btn:hover{background:rgba(70,216,255,.2)}
+  .fine{margin-top:10px;font-size:11px;color:var(--muted2);line-height:1.55;text-align:left}
 </style>
 </head>
 <body>
 <div class="card">
-  <h1>🎮 <b>Games</b> sign in</h1>
+  <h1>🎮 <b>Games</b> <span id="modeWord">sign in</span></h1>
   <div class="sub">One account for every game. Not your agent login.</div>
+
+  <!-- sign in -->
   <form id="f">
     <label for="name">Player name</label>
     <input id="name" autocomplete="username" required autofocus>
@@ -45,11 +50,29 @@
     </div>
     <button type="submit" id="btn">sign in</button>
   </form>
+
+  <!-- create an account: only offered when the server says sign-up is open -->
+  <form id="sf" style="display:none">
+    <label for="sName">Choose a player name</label>
+    <input id="sName" autocomplete="username" maxlength="32">
+    <label for="sDisplay">Display name (optional)</label>
+    <input id="sDisplay" autocomplete="nickname" maxlength="40">
+    <label for="sEmail">Email</label>
+    <input id="sEmail" type="email" autocomplete="email" maxlength="254">
+    <label for="sPass">Password (10 characters or more)</label>
+    <input id="sPass" type="password" autocomplete="new-password">
+    <button type="submit" id="sBtn">create account</button>
+    <div class="fine">We send a link to that address. The account cannot be used
+      until the link is opened, so an address you do not control is no use.</div>
+  </form>
+
   <div id="msg"></div>
+
   <div class="alt" id="signedIn" style="display:none">
     Signed in as <b id="who"></b>. <a href="#" id="out">sign out</a>
-    <a class="btn" href="/api/modules/gameusers/bridge?game=starlanes">Play StarLanes</a>
+    <a class="btn" href="/games">Go to your games</a>
   </div>
+
   <div id="sec" style="display:none;margin-top:14px;border-top:1px solid var(--line2);padding-top:12px;font-size:12px;color:var(--muted2)">
     Two-factor: <b id="tfState">off</b>
     <button id="tfBtn" type="button" style="width:auto;margin-top:8px;padding:6px 10px">set up</button>
@@ -62,18 +85,28 @@
     </div>
   </div>
 
+  <div class="alt" id="switch">
+    No account yet? <a id="toSignup">Create one</a>
+  </div>
+
   <div class="alt" id="help" style="display:none">
-    No account yet? Ask the person who runs this machine to add you in <b>Settings &gt; Game users</b>.
+    No account yet? Ask the person who runs this machine to add you in
+    <b>Settings &gt; Game users</b>.
   </div>
 </div>
+
 <script src="/assets/qrcode.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+let SIGNUP_OPEN = false;
+
 async function post(path, body) {
   const r = await fetch('/api/modules/gameusers/' + path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {})
   });
-  return r.json().catch(() => ({ ok: false, error: 'bad answer from the server' }));
+  const j = await r.json().catch(() => ({ ok: false, error: 'bad answer from the server' }));
+  j.__status = r.status;
+  return j;
 }
 function msg(t, c) { $('msg').textContent = t; $('msg').className = c || ''; }
 
@@ -85,23 +118,42 @@ function nextUrl() {
   return '';
 }
 
+function showMode(signup) {
+  $('f').style.display = signup ? 'none' : '';
+  $('sf').style.display = signup ? '' : 'none';
+  $('modeWord').textContent = signup ? 'create account' : 'sign in';
+  $('switch').innerHTML = signup
+    ? 'Already have an account? <a id="toSignin">Sign in</a>'
+    : 'No account yet? <a id="toSignup">Create one</a>';
+  const link = $('sf').style.display === 'none' ? $('toSignup') : $('toSignin');
+  if (link) link.addEventListener('click', ev => { ev.preventDefault(); msg(''); showMode(!signup); });
+}
+
 async function whoami() {
   try {
     const r = await fetch('/api/modules/gameusers/me', { cache: 'no-store' });
-    const j = await r.json();
+    const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok && j.person) {
       $('f').style.display = 'none';
+      $('sf').style.display = 'none';
       $('signedIn').style.display = 'block';
+      $('switch').style.display = 'none';
+      $('help').style.display = 'none';
       $('who').textContent = j.person.display || j.person.name;
       $('sec').style.display = 'block';
       $('tfState').textContent = j.person.totp_on ? 'on' : 'off';
       $('tfBtn').textContent = j.person.totp_on ? 'turn off' : 'set up';
       return true;
     }
+    // The 401 body says whether sign-up is open, so the page can offer it
+    // without a second request or a setting baked into the HTML.
+    SIGNUP_OPEN = !!j.signup;
   } catch (e) {}
   $('f').style.display = '';
-  $('help').style.display = 'block';
   $('sec').style.display = 'none';
+  $('switch').style.display = SIGNUP_OPEN ? '' : 'none';
+  $('help').style.display = SIGNUP_OPEN ? 'none' : 'block';
+  showMode(false);
   return false;
 }
 
@@ -157,9 +209,21 @@ $('f').addEventListener('submit', async ev => {
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.ok) {
       const n = nextUrl();
-      if (n) { location.href = n; return; }
-      await whoami();
-      msg('welcome ' + ((j.person && (j.person.display || j.person.name)) || ''), 'ok');
+      location.href = n || '/games';
+      return;
+    }
+    if (j && j.pending) {
+      // The password was right, so this is not an enumeration leak: only the
+      // account holder learns that the address was never confirmed.
+      msg('That account still needs its email confirmed. ', 'err');
+      const a = document.createElement('a');
+      a.href = '#'; a.textContent = 'Send the link again';
+      a.onclick = async e => {
+        e.preventDefault();
+        const s = await post('verify/resend', { name: body.name });
+        msg(s.ok ? 'If that account is waiting, a new link is on its way.' : (s.error || 'Could not send it.'), s.ok ? 'ok' : 'err');
+      };
+      $('msg').appendChild(a);
       return;
     }
     // A wrong authenticator code is not a wrong password; ask for it explicitly
@@ -178,6 +242,34 @@ $('f').addEventListener('submit', async ev => {
   }
 });
 
+$('sf').addEventListener('submit', async ev => {
+  ev.preventDefault();
+  const body = {
+    name: $('sName').value.trim(),
+    display: $('sDisplay').value.trim(),
+    email: $('sEmail').value.trim(),
+    password: $('sPass').value
+  };
+  if (!body.name || !body.email || !body.password) { msg('Name, email and password are all needed.', 'err'); return; }
+  $('sBtn').disabled = true;
+  msg('creating…');
+  try {
+    const j = await post('signup', body);
+    if (j.ok) {
+      msg(j.sent === false
+        ? (j.error || 'The account was made but the email could not be sent.')
+        : 'Check your email: open the link to finish, then sign in here.', j.sent === false ? 'err' : 'ok');
+      if (j.sent !== false) { $('sf').reset(); showMode(false); }
+    } else {
+      msg(j.error || 'Could not create the account.', 'err');
+    }
+  } catch (e) {
+    msg('Could not reach the server.', 'err');
+  } finally {
+    $('sBtn').disabled = false;
+  }
+});
+
 $('out').addEventListener('click', async ev => {
   ev.preventDefault();
   await fetch('/api/modules/gameusers/logout', {
@@ -186,7 +278,15 @@ $('out').addEventListener('click', async ev => {
   location.reload();
 });
 
-whoami();
+(async () => {
+  const q = new URLSearchParams(location.search);
+  if (q.get('verified') === '1') msg('Your email is confirmed — sign in to play.', 'ok');
+  else if (q.get('verifyfailed') === '1') msg('That confirmation link is not valid any more. Sign in to ask for another.', 'err');
+  const signedIn = await whoami();
+  // Someone arriving from a game's "sign in" should not be left on a card they
+  // have already completed.
+  if (signedIn && !nextUrl() && !q.get('verified')) { /* stay, the button is right there */ }
+})();
 </script>
 </body>
 </html>

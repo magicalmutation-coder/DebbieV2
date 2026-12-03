@@ -2,7 +2,7 @@
   "name": "coder",
   "label": "Coder",
   "description": "The coding loop: search a tree, map its symbols without reading every file, and apply a real unified diff with the context validated first. Read-only search and map are allow; a patch is ask, returns what changed, and never leaves a file half-written.",
-  "version": "1.0",
+  "version": "1.1",
   "enabledByDefault": true,
   "category": "Tools",
   "symbol": "code",
@@ -31,5 +31,17 @@
     ],
     "shortcuts": [],
     "slash": []
-  }
+  },
+  "tools": [
+    "apply_patch",
+    "code_search",
+    "diagnostics",
+    "git_branch",
+    "git_commit",
+    "git_diff",
+    "git_log",
+    "git_status",
+    "repo_map",
+    "run_tests"
+  ]
 }
