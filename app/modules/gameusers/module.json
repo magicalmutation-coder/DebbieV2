@@ -2,7 +2,7 @@
   "name": "gameusers",
   "label": "Game users",
   "description": "The people who can sign in to the games: one identity per person, separate from the operator account, with contact fields, notes, block and password reset, and a signed session. Games are told who is playing; they never see the password. Player management lives in Settings > Game users.",
-  "version": "1.0",
+  "version": "1.2",
   "enabledByDefault": true,
   "category": "Games",
   "symbol": "agent",

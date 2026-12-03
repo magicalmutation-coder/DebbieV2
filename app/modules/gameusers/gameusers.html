@@ -100,8 +100,10 @@ function render() {
       '<div class="meta">' + esc(contact || 'no contact') + '<br>last seen ' + esc(when(p.seen)) +
         (p.notes ? '<br><i>' + esc(p.notes) + '</i>' : '') + '</div>' +
       '<span class="pill ' + (blocked ? 'blocked' : 'ok') + '">' + (blocked ? 'blocked' : 'active') + '</span>' +
+      (p.is_operator ? '<span class="pill ok" title="admin in every game they sign into">admin</span>' : '') +
       '<div class="acts">' +
         '<button type="button" data-act="edit">edit</button>' +
+        '<button type="button" data-act="operator">' + (p.is_operator ? 'not admin' : 'make admin') + '</button>' +
         '<button type="button" data-act="reset">reset</button>' +
         '<button type="button" data-act="block">' + (blocked ? 'unblock' : 'block') + '</button>' +
         '<button type="button" class="warn" data-act="remove">remove</button>' +
@@ -172,6 +174,14 @@ $('list').addEventListener('click', async ev => {
       const body = { id: id };
       d.querySelectorAll('[data-f]').forEach(i => { body[i.dataset.f] = i.value.trim(); });
       const j = await api('update', body);
+      PEOPLE = j.people || PEOPLE; render(); return;
+    }
+    if (act === 'operator') {
+      // The marker the hand-off carries: on, the game grants an admin session to
+      // this person when they sign in from the dashboard. It is a person-level
+      // flag, not a game-level one, so it applies to every game with a bridge.
+      const on = !(p && p.is_operator);
+      const j = await api('update', { id: id, operator: on });
       PEOPLE = j.people || PEOPLE; render(); return;
     }
     if (act === 'reset') {

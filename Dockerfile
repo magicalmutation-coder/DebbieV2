@@ -107,12 +107,13 @@ COPY public/ /opt/public/
 COPY linux-compat.psm1 /app/linux-compat.psm1
 COPY scripts/apply-env.py /usr/local/bin/apply-env.py
 COPY scripts/caddy-config.py /usr/local/bin/caddy-config.py
+COPY scripts/modules-sync.py /usr/local/bin/modules-sync.py
 COPY scripts/code-tools.py /usr/local/bin/code-tools.py
 COPY scripts/vnc-up.sh scripts/vnc-watch.sh scripts/vnc-down.sh /usr/local/bin/
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/*.sh /usr/local/bin/entrypoint.sh \
  && chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/apply-env.py \
-             /usr/local/bin/caddy-config.py /usr/local/bin/code-tools.py \
+             /usr/local/bin/caddy-config.py /usr/local/bin/modules-sync.py /usr/local/bin/code-tools.py \
              /usr/local/bin/vnc-up.sh /usr/local/bin/vnc-watch.sh /usr/local/bin/vnc-down.sh
 
 ENV COPILOT_BROWSER_CHANNEL=bundled \

@@ -131,6 +131,14 @@ this, removal only touched the running container's writable layer, so the next
 `docker compose build` quietly resurrected the app - a removal that does not
 survive a rebuild is not a removal.
 
+The other half of that coin: a **built-in** app edited in a new image would never
+reach an existing install, because the volume copy is what runs.
+`scripts/modules-sync.py` (called from `entrypoint.sh`) upgrades a module whose
+image `version` is newer than the volume's, replaces nothing when they are equal,
+and never restores a removed name. So fixing a built-in app means bumping its
+`module.json` version in the same commit as the fix - the version is the upgrade
+trigger, not the file timestamp.
+
 ## Cleaning up what the folder does not own
 
 Moving `modules/<name>` and sweeping its routines is the whole story only for a

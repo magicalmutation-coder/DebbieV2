@@ -62,30 +62,16 @@ fi
 # come back with the next rebuild, and an app installed from the store must not
 # vanish when the image is replaced. So modules/ is a symlink to the volume.
 #
-# Seeding rules, in order:
-#   1. First boot: copy the image's modules wholesale.
-#   2. Every boot: copy any module folder the image has and the volume does not
-#      (a new app in a new image), unless the operator removed that name -
-#      /data/apps-removed.txt is written by appstore.psm1 on removal and cleared
-#      by an install, so "removed" survives rebuilds and "install" undoes it.
+# scripts/modules-sync.py does the seeding and the upgrade: a module the volume
+# lacks is copied in (unless the operator removed it), and a module whose image
+# version is newer is replaced - without that, fixing a built-in app in a new
+# image would never reach an existing install, because the volume copy is what
+# runs.
 export PA_APPS_REMOVED=/data/apps-removed.txt
 touch "$PA_APPS_REMOVED"
 if [ -d /app/modules ] && [ ! -L /app/modules ]; then
-  if [ ! -d /data/modules ]; then
-    mkdir -p /data/modules
-    cp -a /app/modules/. /data/modules/ 2>/dev/null || true
-  else
-    for d in /app/modules/*/; do
-      [ -d "$d" ] || continue
-      name="$(basename "$d")"
-      [ -e "/data/modules/$name" ] && continue
-      if grep -qxF "$name" "$PA_APPS_REMOVED" 2>/dev/null; then
-        echo "[modules] $name was removed - not restoring it"
-        continue
-      fi
-      cp -a "$d" "/data/modules/$name" 2>/dev/null || true
-    done
-  fi
+  python3 /usr/local/bin/modules-sync.py /app/modules /data/modules "$PA_APPS_REMOVED" \
+    || echo "[modules] sync failed - keeping the volume copy"
   rm -rf /app/modules
   ln -s /data/modules /app/modules
 fi

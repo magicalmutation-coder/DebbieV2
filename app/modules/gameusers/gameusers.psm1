@@ -79,7 +79,8 @@ CREATE TABLE IF NOT EXISTS people (
     failed INTEGER NOT NULL DEFAULT 0,
     lock_until TEXT DEFAULT '',
     created TEXT NOT NULL,
-    seen TEXT
+    seen TEXT,
+    is_operator INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS people_meta (k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS people_log (
@@ -93,6 +94,11 @@ CREATE TABLE IF NOT EXISTS people_log (
 CREATE INDEX IF NOT EXISTS people_log_name ON people_log(name);
 '@
     [void](Invoke-PeopleExec $sql)
+    # An install that predates the operator marker gets the column added here:
+    # CREATE TABLE IF NOT EXISTS will not alter an existing table. Run it and
+    # ignore "duplicate column" - a pragma check first is more code, more to go
+    # wrong, and it swallowed its own failure once already.
+    try { [void](Invoke-PeopleExec 'ALTER TABLE people ADD COLUMN is_operator INTEGER NOT NULL DEFAULT 0') } catch { }
     $script:PeopleDbReady = $true
 }
 
@@ -243,14 +249,22 @@ function New-BridgeToken {
     # A short-lived hand-off to one game. Signed with the same service token the
     # game already holds, so the game can verify it without learning anything
     # else. It carries no password - only who is playing and for how long.
-    param([int]$Id, [string]$Name, [string]$Game)
+    #
+    # -Operator adds "op": true for a person marked as the operator (Settings >
+    # Game users > "admin in every game"). The game turns that into an admin
+    # session. It is safe because the whole payload is HMAC-signed with the
+    # service token: a player cannot mint one.
+    param([int]$Id, [string]$Name, [string]$Game, [bool]$Operator = $false, [string]$Display = '')
 
     $secret = [string]$env:PA_STARLANES_AGENT_TOKEN
     if (-not $secret) { throw 'no bridge secret configured (PA_STARLANES_AGENT_TOKEN)' }
-    $payload = [pscustomobject]@{
+    $payload = [ordered]@{
         t = 'person'; id = $Id; name = $Name; game = $Game
         exp = [DateTimeOffset]::UtcNow.AddSeconds(90).ToUnixTimeSeconds()
-    } | ConvertTo-Json -Compress
+    }
+    if ($Display) { $payload['display'] = $Display }
+    if ($Operator) { $payload['op'] = $true }
+    $payload = ([pscustomobject]$payload) | ConvertTo-Json -Compress
     $b64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($payload)).Replace('+', '-').Replace('/', '_').TrimEnd('=')
     $hmac = [System.Security.Cryptography.HMACSHA256]::new([System.Text.Encoding]::UTF8.GetBytes($secret))
     try { $sig = $hmac.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($b64)) } finally { $hmac.Dispose() }
@@ -283,7 +297,7 @@ function Write-PeopleLog {
 function Get-PeopleList {
     # The leading comma keeps an empty result an empty array, not $null: a route
     # that returns null makes the page say "could not read" on a fresh install.
-    return ,@(Invoke-PeopleQuery 'SELECT id,name,display,email,phone,country,status,notes,totp_on,created,seen FROM people ORDER BY name COLLATE NOCASE')
+    return ,@(Invoke-PeopleQuery 'SELECT id,name,display,email,phone,country,status,notes,totp_on,created,seen,is_operator FROM people ORDER BY name COLLATE NOCASE')
 }
 
 function Find-PersonByName {
@@ -319,6 +333,13 @@ function Set-PersonFields {
         if ($Fields.ContainsKey($k)) {
             $sets += ($k + '=' + (ConvertTo-PeopleSql ([string]$Fields[$k])))
         }
+    }
+    # The operator marker: a person who is admin in every game they sign into.
+    # Stored as 0/1 rather than a string, so a stale value cannot read as truthy.
+    if ($Fields.ContainsKey('is_operator')) {
+        $v = [string]$Fields['is_operator']
+        $on = ($v -eq '1' -or $v -eq 'true' -or $v -eq 'True')
+        $sets += ('is_operator=' + $(if ($on) { '1' } else { '0' }))
     }
     if (-not $sets.Count) { return }
     [void](Invoke-PeopleExec ('UPDATE people SET ' + ($sets -join ', ') + ' WHERE id=' + $Id))
@@ -409,8 +430,11 @@ function Invoke-ModuleRoute {
             foreach ($k in @('display', 'email', 'phone', 'country', 'notes')) {
                 if ($Body.PSObject.Properties.Name -contains $k) { $fields[$k] = [string]$Body.$k }
             }
+            # "Admin in every game": the marker the hand-off carries to the game.
+            if ($Body.PSObject.Properties.Name -contains 'operator') { $fields['is_operator'] = [string]$Body.operator }
+            if ($Body.PSObject.Properties.Name -contains 'is_operator') { $fields['is_operator'] = [string]$Body.is_operator }
             Set-PersonFields ([int]$Body.id) $fields
-            Write-PeopleLog $Ctx ([string]$Body.id) 'admin-update' ''
+            Write-PeopleLog $Ctx ([string]$Body.id) 'admin-update' ([string]$(if ($fields.ContainsKey('is_operator')) { 'operator=' + $fields['is_operator'] } else { '' }))
             Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $true; people = [object[]](Get-PeopleList) })
             return $true
         }
@@ -462,7 +486,8 @@ function Invoke-ModuleRoute {
             if (-not $game) { $game = 'starlanes' }
             $port = Get-BridgePort $game
             if (-not $port) { Send-PeopleJson $Ctx ([pscustomobject]@{ ok = $false; error = ('no bridge for ' + $game) }) 404; return $true }
-            $token = New-BridgeToken ([int]$p.id) ([string]$p.name) $game
+            $token = New-BridgeToken ([int]$p.id) ([string]$p.name) $game -Operator ([int]$p.is_operator -eq 1) -Display ([string]$p.display)
+            Write-PeopleLog $Ctx ([string]$p.name) ('bridge-' + $game) $(if ([int]$p.is_operator -eq 1) { 'operator' } else { '' })
             $hostName = [string]$Ctx.Request.Url.Host
             $domain = [string]$env:PA_GAMES_DOMAIN
             if ($domain -and $hostName.EndsWith($domain, [StringComparison]::OrdinalIgnoreCase)) {
@@ -474,7 +499,7 @@ function Invoke-ModuleRoute {
             } else {
                 $target = 'http://' + $hostName + ':' + $port + '/auth/bridge?token=' + [uri]::EscapeDataString($token)
             }
-            Write-PeopleLog $Ctx ([string]$p.name) ('bridge-' + $game) ''
+            Write-PeopleLog $Ctx ([string]$p.name) ('bridge-' + $game) $(if ([int]$p.is_operator -eq 1) { 'operator' } else { '' })
             $Ctx.Response.StatusCode = 302
             $Ctx.Response.Headers.Add('Location', $target)
             $Ctx.Response.Close()

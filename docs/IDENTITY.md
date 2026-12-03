@@ -131,3 +131,34 @@ identity work.
 - **PII.** Minimum fields, consent per channel, export/delete, no PII in logs.
 - **Lockout.** An operator can reset a player; a player recovers by email; the
   operator's own recovery stays local (loopback) as it is today.
+
+## The operator marker: admin in every game
+
+A person in Settings > Game users can be marked **admin in every game**
+(`people.is_operator`). It changes nothing about how they sign in; it changes what
+the hand-off token says.
+
+- `New-BridgeToken` adds `"op": true` to the signed payload. The token is an
+  HMAC over the payload with `PA_STARLANES_AGENT_TOKEN`, so a player cannot mint
+  one and the game can verify it without a second secret.
+- The game's `/auth/bridge` treats `op` as "this is the operator": an existing
+  row is **promoted** (`UPDATE users SET is_admin=1`, keeping its password and
+  authenticator) rather than replaced, and a missing row is created as admin.
+  Without `op`, an admin account is still refused - that rule is what stops a
+  player sign-in becoming a way into the admin account.
+- Because the flag lives in the shared `people` table and not in the game, it
+  **survives removing and reinstalling the game**: the fresh install has no rows,
+  and the first hand-off recreates the account with admin already set.
+
+Verified both directions: a marked person's hand-off answers
+`isAdmin: true` and the admin API returns 200; an unmarked player gets
+`isAdmin: false` and **403** from `/api/games/trade/admin/overview`.
+
+One consequence worth knowing: promotion is sticky. Clearing the marker stops
+future hand-offs granting admin, but an account already promoted keeps the flag
+until someone clears it in the game. Demoting automatically would need to know
+which admins were auto-promoted, and guessing wrong would lock the operator out
+of their own game.
+
+Tap-Tap has no bridge yet, so "every game" currently means every game that
+implements one - StarLanes today.
