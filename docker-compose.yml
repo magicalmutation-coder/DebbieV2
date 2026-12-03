@@ -11,11 +11,15 @@ services:
       # Games-only vhost for Tailscale Funnel. Funnel owns host 443 and
       # terminates TLS there, so the container must NOT publish 443/80.
       - "8443:8443"
-      # The bundled StarLanes, reachable on the host's loopback only, so Tailscale
-      # Funnel can publish it at its own origin (funnel --https=10000). Loopback
-      # because the game must not also be open on the LAN: the only way in should
-      # be the hub's signed hand-off. Nothing else binds this port.
+      # The bundled StarLanes, reachable on the host's loopback so Tailscale
+      # Funnel can publish it at its own origin (funnel --https=10000).
       - "127.0.0.1:13100:3100"
+      # ...and on the LAN, because that is how the household plays at home. This
+      # is the same bundled game, not the standalone starlanes stack: that one
+      # was a zombie with its own database and has been removed. Registration is
+      # closed (STARLANES_ALLOW_REGISTER below), so the LAN address only offers
+      # the sign-in page to accounts that already exist.
+      - "${PA_LAN_IP:-192.168.122.146}:3100:3100"
       # LAN names (lanes./ttg.) bind the LAN address only: Tailscale owns 443
       # on the tailnet address, so publishing 0.0.0.0:443 would collide. Port 80
       # redirects to https; 443 is Caddy's internal-CA TLS vhost (container 8444).
