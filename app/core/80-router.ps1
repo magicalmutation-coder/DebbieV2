@@ -731,6 +731,7 @@ function Get-AppGroupForCategory {
         'play'      { return 'games' }
         'comms'     { return 'comms' }
         'mail'      { return 'comms' }
+        'email'     { return 'comms' }
         'people'    { return 'comms' }
         'security'  { return 'config' }
         'settings'  { return 'config' }
@@ -770,28 +771,36 @@ $script:AppGroupByName = @{
     'store'         = 'config'
 }
 
-# Order of preference: what the manifest asks for, then what the name settles,
-# then its category, and Apps if none of them has an opinion. A manifest may
-# also file an app under a custom menu with tabGroup "custom:<id>"; that is a
-# real home and is left alone.
+# Order of preference: the curated table (it exists precisely for the awkward
+# ones), then what the manifest asks for, then its category, and Apps if none of
+# them has an opinion.
+#
+# The curated table deliberately outranks "tabGroup": "apps", because "apps" is
+# the filler most manifests were written with before there were groups - it is
+# not an opinion, and letting it win would put Security and the app creator under
+# Apps for ever. A manifest that names a *specific* group still wins over the
+# category, which is how a module says "I am a tool but I belong on the LLM bar".
+#
+# A manifest may also file an app under a custom menu with tabGroup "custom:<id>";
+# that is a real home. Naming a custom menu after a group ("custom:games") is
+# read as that group, not as a parallel one.
 function Resolve-AppGroup {
     param([string]$Declared, [string]$Name, [string]$Category)
 
+    $n = ([string]$Name).Trim().ToLowerInvariant()
+    if ($n -and $script:AppGroupByName.ContainsKey($n)) { return $script:AppGroupByName[$n] }
+
     $d = ([string]$Declared).Trim().ToLowerInvariant()
     if ($d) {
-        # "custom:<id>" files an app under an operator-made menu. When the id is
-        # one of the groups, it is just the group: "custom:games" was how a
-        # manifest could name Games before Games was a first-class place, and it
-        # must not become a second, parallel group.
         if ($d.StartsWith('custom:')) {
             $rest = $d.Substring(7)
             foreach ($g in $script:AppGroupDefs) { if ($g.id -eq $rest) { return $g.id } }
             return $d
         }
-        foreach ($g in $script:AppGroupDefs) { if ($g.id -eq $d) { return $g.id } }
+        if ($d -ne 'apps') {
+            foreach ($g in $script:AppGroupDefs) { if ($g.id -eq $d) { return $g.id } }
+        }
     }
-    $n = ([string]$Name).Trim().ToLowerInvariant()
-    if ($n -and $script:AppGroupByName.ContainsKey($n)) { return $script:AppGroupByName[$n] }
     if ($Category) { return (Get-AppGroupForCategory $Category) }
     return 'apps'
 }
