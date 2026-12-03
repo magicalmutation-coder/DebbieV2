@@ -364,6 +364,28 @@ With registration closed, `POST /register` answers 403 and the only way in is
 the hub's hand-off. Tap-Tap has no bridge, so publishing it publicly means its
 own login is the front door; leave it hidden on the hub until it has one.
 
+### What was actually verified
+
+`scripts/probe-public.sh` is the anonymous check: run it from the host and it
+prints what a stranger sees, one line per route. It should be all OK after any
+deploy that touches auth, Caddy or `gameusers`.
+
+Verified on 2026-12-03, over the public Funnel name:
+
+- `/games/login`, `/games` and `/` answer 200; `/login` is the static landing
+  fallback, not the dashboard.
+- `me`, `games` and `bridge` answer 401/401/302 without a session.
+- `list`, `catalog`, `add`, `/api/settings`, `/api/agent/chat` and `/api/jobs`
+  answer **404 from Caddy** — not routed at all.
+- Sign-up returns no session; the row stays `pending` until the link is opened.
+- 16 checks on the player path, end to end from loopback: sign-up → pending →
+  login refused → link confirms → single use → login works → catalogue answers
+  → five wrong passwords lock the account → sixth sign-up from one caller 429.
+- 10 checks over the public name: sign in, hub lists only what is published,
+  the bridge redirects to `https://…:10000/auth/bridge`, StarLanes accepts the
+  token (`/me` names the player, `/home` is 200), `POST /register` is 403, and
+  the hub API is 401 unsigned.
+
 ## Public access
 
 Today the private dashboard and the games are reachable over the tailnet. The
