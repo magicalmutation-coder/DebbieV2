@@ -361,6 +361,21 @@ function Get-RoutineView {
         $key = Get-RoutineKey $r
         $st = $null
         try { if ($state -and $state.PSObject.Properties[$key]) { $st = $state.PSObject.Properties[$key].Value } } catch { }
+        # A run interrupted by a restart keeps its "running" status on disk - the
+        # loop that would have written the outcome is gone. Without this the page
+        # claims a routine has been busy since Tuesday. A routine never runs longer
+        # than its own MaxSeconds (15 minutes), so half an hour is unambiguous.
+        if ($st -and [string]$st.status -in @('running', 'queued')) {
+            $last = 0.0
+            try { $last = [double]$st.lastAt } catch { }
+            if ($last -gt 0 -and (([DateTimeOffset]::UtcNow.ToUnixTimeSeconds()) - $last) -gt 1800) {
+                $st = [pscustomobject]@{
+                    lastAt = $last; status = 'interrupted'; jobId = [string]$st.jobId
+                    ok = $false; streak = [int]$(if ($null -ne $st.streak) { $st.streak } else { 0 })
+                    error = 'the run was interrupted by a restart'; ended = 0
+                }
+            }
+        }
         if (-not $st) {
             $obj = [string]$r.objective
             $hit = @($jobs | Where-Object { [string]$_.objective -eq (($obj -replace '\s+', ' ').Trim()) } | Sort-Object created -Descending | Select-Object -First 1)
@@ -394,6 +409,10 @@ function Get-RoutineView {
             lastAt        = [double]$(if ($st) { $st.lastAt } else { 0 })
             lastStatus    = [string]$(if ($st) { $st.status } else { '' })
             lastJob       = [string]$(if ($st) { $st.jobId } else { '' })
+            # How the routine has been going: a broken routine must not look like a
+            # quiet one. Written by Set-RoutineOutcome (agent\22-outcomes.ps1).
+            failStreak    = [int]$(if ($st -and $null -ne $st.streak) { $st.streak } else { 0 })
+            lastError     = [string]$(if ($st -and $st.error) { $st.error } else { '' })
         }
     }
     return @($out)

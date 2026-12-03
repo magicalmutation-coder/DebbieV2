@@ -401,9 +401,37 @@ function Add-AgentJobTurn {
     $turns = 0
     if ($userIdx.Count -gt $KeepTurns) {
         $start = [int]$userIdx[$userIdx.Count - $KeepTurns]
+
+        # Summarise what is about to be dropped: a thread that silently loses its
+        # history is worse than one that carries a short checkpoint. One line per
+        # turn - what was asked, what was done - capped, oldest first.
+        $lines = @()
+        for ($i = 0; $i -lt $start; $i++) {
+            $m = $msgs[$i]
+            $role = [string]$m.role
+            if ($role -ne 'user' -and $role -ne 'assistant') { continue }
+            $text = [string]$m.content
+            if (-not $text) { continue }
+            $text = ($text -replace '\s+', ' ').Trim()
+            if ($text.Length -gt 140) { $text = $text.Substring(0, 140) + '...' }
+            $lines += ('- ' + $(if ($role -eq 'user') { 'asked' } else { 'did' }) + ': ' + $text)
+        }
+
         $turns = $start
-        while ($msgs.Count -gt 0 -and $turns -gt 0) { $msgs.RemoveAt(0); $turns-- }
+        # Never drop the leading system message: it is the run's instructions, not
+        # history. Trimming from index 0 removed it and left the model with the
+        # objective and no rules.
+        $firstBody = 0
+        if ($msgs.Count -gt 0 -and [string]$msgs[0].role -eq 'system') { $firstBody = 1 }
+        $removeCount = $start - $firstBody
+        while ($msgs.Count -gt $firstBody -and $removeCount -gt 0) { $msgs.RemoveAt($firstBody); $removeCount-- }
         $Job.trimmed = [int]$Job.trimmed + 1
+
+        $keep = @($lines | Select-Object -Last 8)
+        if ($keep.Count) {
+            $note = "Earlier in this thread, summarised (oldest first):`n" + ($keep -join "`n")
+            try { $msgs.Insert($firstBody, @{ role = 'system'; content = $note }) } catch { }
+        }
     }
 
     # Steps are the visible transcript; cap them so one long-lived routine cannot

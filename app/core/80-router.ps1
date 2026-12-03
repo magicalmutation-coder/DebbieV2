@@ -34,6 +34,17 @@ You act through tools; there is no other way to affect the machine.
 Rules: work in small steps and check each result. If a tool is denied, do not
 retry it - explain or choose another route. If you cannot proceed, say exactly what
 is missing instead of looping. Finish with a short summary and stop calling tools.
+
+What you can actually do, so you do not have to guess:
+- run a throwaway Linux container to compile or try something (vm_run; vm_session
+  keeps one for several steps) - no network unless you ask, and it cannot touch
+  this machine;
+- search and change code with checks: code_search finds text, apply_patch applies a
+  diff and parse-checks the files it touched, run_tests runs the project's tests;
+- reach a stronger model for writing or hard reasoning: ask_copilot with one
+  self-contained prompt;
+- find any tool that is not in your list with tools_search, then call it with
+  tools_run.
 "@
 }
 
@@ -106,6 +117,19 @@ folder reach your own source, config (mcp.json, ollamamon.settings.json) and doc
 you can inspect and change yourself. Read a file before you edit it; overwrites and
 deletes are recoverable with trash_restore.
 You act through tools; there is no other way to affect the machine.
+
+What you can actually do, so you do not have to guess or refuse:
+- run a throwaway Linux container to compile, install into or test something
+  (vm_run; vm_session keeps one for several steps). No network unless you ask,
+  capped CPU and memory, and it cannot touch this machine.
+- work on code with checks: code_search finds text, repo_map lists what a file
+  contains, apply_patch applies a diff and parse-checks every file it changed,
+  run_tests runs the project's tests, diagnostics parses a file on demand.
+- reach a stronger model for writing or hard reasoning: ask_copilot takes one
+  self-contained prompt and returns text. It cannot touch the machine.
+- find any tool that is not in your list with tools_search, then call it by name
+  with tools_run.
+- write durable notes in the Notes app, and a visible checklist with plan.
 
 This is the operator's own machine and their own accounts, already signed in. They have
 given you permission. When they ask about their mail, calendar, files or devices, the
@@ -1107,6 +1131,63 @@ function Invoke-AgentApi {
             sandbox   = (Get-SandboxStatus)
             mcp       = (Get-McpStatus $S.Agent)
             store     = $(if ($S.Agent) { Get-RunStoreStatus $S.Agent } else { $null })
+        })
+        return $true
+    }
+
+    if ($path -eq '/api/agent/usage' -and $method -eq 'GET') {
+        # Where the tokens go, per project and per day. Cloud is only used for
+        # interactive work now, so this is the number that answers "is this
+        # getting expensive?" - the games tick that made 288 model calls a day
+        # would have shown up here on day one.
+        $days = 7
+        try {
+            $q = [string]$Ctx.Request.QueryString['days']
+            if ($q) { $days = [math]::Max(1, [math]::Min(90, [int]$q)) }
+        } catch { }
+        $since = [DateTimeOffset]::UtcNow.AddDays(-$days).ToUnixTimeSeconds()
+
+        $rows = @()
+        try { $rows = @((Get-JobIndex -A $S.Agent).Values) } catch { $rows = @() }
+
+        $proj = @{}
+        $day = @{}
+        $totalIn = 0
+        $totalOut = 0
+        $runs = 0
+        foreach ($r in $rows) {
+            if ([double]$r.created -lt $since) { continue }
+            $ti = [int]$r.tokensIn
+            $to = [int]$r.tokensOut
+            $totalIn += $ti
+            $totalOut += $to
+            $runs++
+            $p = ([string]$r.project).Trim()
+            if (-not $p) { $p = '(none)' }
+            if (-not $proj.ContainsKey($p)) {
+                $proj[$p] = [pscustomobject]@{ project = $p; runs = 0; tokensIn = 0; tokensOut = 0 }
+            }
+            $proj[$p].runs++
+            $proj[$p].tokensIn += $ti
+            $proj[$p].tokensOut += $to
+            $d = ''
+            try { $d = [DateTimeOffset]::FromUnixTimeSeconds([long]$r.created).UtcDateTime.ToString('yyyy-MM-dd') } catch { $d = '?' }
+            if (-not $day.ContainsKey($d)) {
+                $day[$d] = [pscustomobject]@{ day = $d; runs = 0; tokensIn = 0; tokensOut = 0 }
+            }
+            $day[$d].runs++
+            $day[$d].tokensIn += $ti
+            $day[$d].tokensOut += $to
+        }
+
+        Send-JsonResponse $Ctx ([pscustomobject]@{
+            ok        = $true
+            days      = $days
+            runs      = $runs
+            tokensIn  = $totalIn
+            tokensOut = $totalOut
+            projects  = [object[]]@($proj.Values | Sort-Object -Property tokensIn -Descending)
+            perDay    = [object[]]@($day.Values | Sort-Object -Property day)
         })
         return $true
     }

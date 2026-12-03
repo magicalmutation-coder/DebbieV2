@@ -1281,6 +1281,9 @@ function Invoke-AgentLoop {
     # Proactive memory: one short call that extracts what is durable. Bounded and
     # skipped for trivial runs, so it cannot become a tax on every reply.
     try { [void](Save-RunMemories $A $Job) } catch { }
+    # An unattended run records how it went on the routine that owns it, so the
+    # Routines page can say "failed 4 times today" instead of showing a quiet row.
+    try { Set-RoutineOutcome $A $Job } catch { }
     Save-AgentJob $A $Job
 }
 

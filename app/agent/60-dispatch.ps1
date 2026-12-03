@@ -122,6 +122,20 @@ function Invoke-AgentTool {
                 'have, and tell the operator in the answer that this one needs the machine.')
         }
     }
+    # ---- unattended guard -------------------------------------------------
+    # A scheduled run has nobody to approve an ask tool, and auto-approve is
+    # normally on, so an irreversible tool would act at 3am with no witness. The
+    # list is short on purpose: only tools whose effect cannot be undone by the
+    # operator reading the answer. Everything else stays available, because a
+    # routine that cannot do its job is also a failure.
+    if ([string]$Job.schedule) {
+        $irreversible = @('fs_delete', 'shell', 'install_tool', 'cred_secret', 'cred_totp', 'ssh_exec', 'http_request')
+        if ($irreversible -contains $Name) {
+            Write-Audit $A $Job $Name $safeArgsJson 'unattended' 'not executed'
+            return ('refused: ' + $Name + ' cannot be undone and a scheduled run has nobody to approve it. ' +
+                'Do the rest of the task with the tools you have, and say in your answer what was skipped and why.')
+        }
+    }
     # ---- checkpoint -------------------------------------------------------
     # Before a mutating call, remember what the files look like. Cheap (a copy    # of one file) and it is what makes step-level rewind possible.
     $mutating = @('fs_write', 'fs_patch', 'fs_move', 'fs_delete', 'fs_mkdir')

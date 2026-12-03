@@ -858,11 +858,27 @@ the loop again, so the model keeps the history and context of its previous runs.
 - A tick that arrives while the previous one is still running is **skipped**, not
   queued: a slow local model must not build a backlog of the same task.
 - History is capped at the last 12 user turns, cut at a user boundary so a tool
-  result is never orphaned from the assistant call that produced it. Steps are
-  capped at 300 so the file cannot grow without bound either.
+  result is never orphaned from the assistant call that produced it. What is cut
+  is replaced by a **checkpoint** (a second system message listing what was asked
+  and what was done, oldest first), so the thread keeps its shape instead of
+  quietly forgetting. The leading system prompt is never trimmed - an earlier
+  version cut from index 0 and threw the run's rules away.
+- Steps are capped at 300 so the file cannot grow without bound either.
 - Routines run under the **Automated** project (unless they name a crew member,
   whose own folder wins), so the run list keeps the operator's work and the
   machine's recurring work apart.
+- **Outcomes are recorded** on the routine (`agent\22-outcomes.ps1`): status, a
+  consecutive-failure streak and the last error, shown on the Routines page. A run
+  interrupted by a restart is reported as `interrupted` rather than pretending to
+  be busy since Tuesday.
+- **Unattended runs cannot call irreversible tools.** `agent\60-dispatch.ps1`
+  refuses `fs_delete`, `shell`, `install_tool`, `http_request`, `ssh_exec`,
+  `cred_secret` and `cred_totp` when `job.schedule` is set - there is nobody to
+  approve them at 3am - and the model is told to finish the rest and say what it
+  skipped.
+- `GET /api/agent/usage?days=N` aggregates runs and tokens per project and per
+  day. That is the query that would have caught the games tick making 288 model
+  calls a day.
 
 Removing a routine does not delete its transcript: the run is the record of what
 happened, and the Library is where it is read.

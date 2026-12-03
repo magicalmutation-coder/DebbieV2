@@ -101,6 +101,69 @@ function Invoke-PluginTool {
     return "plugin handler $($Tool.handler) is not available"
 }
 
+function Get-ToolConfigNote {
+    # Why a tool cannot work yet, or '' when it can. Cheap and offline on purpose:
+    # file presence and saved values only, because this runs for every tool on
+    # every turn. Families not listed here are assumed ready - a wrong "not
+    # configured" is worse than none, because it teaches the model to avoid a tool
+    # that would have worked.
+    param($A, [string]$Name)
+
+    $n = ([string]$Name).Trim().ToLowerInvariant()
+    if (-not $n) { return '' }
+
+    $cfg = $null
+    try { $cfg = $A.Settings.Config } catch { }
+    $get = {
+        param($Key)
+        try { if ($cfg -and $cfg.Contains($Key)) { return [string]$cfg[$Key] } } catch { }
+        return ''
+    }
+    $root = ''
+    try { $root = [string]$A.Root } catch { }
+    if (-not $root) { $root = '/app' }
+    $jobs = Join-Path $root 'jobs'
+
+    # The agent's own mailbox: either IMAP configured, or its M365 account linked.
+    if ($n -like 'agentmail_*') {
+        $imap = (& $get 'agentcomms.imap_host') -and (& $get 'agentcomms.imap_pass')
+        if ($imap) { return '' }
+        if (Test-Path -LiteralPath (Join-Path $jobs 'graph-tokens-agent.json')) { return '' }
+        return 'no IMAP host or Microsoft 365 account - use mail_list for the operator''s mailbox, or configure Settings > Agent comms'
+    }
+
+    # The operator's mailbox: needs the Microsoft 365 sign-in.
+    if ($n -like 'mail_*' -or $n -like 'graph_*') {
+        if (Test-Path -LiteralPath (Join-Path $jobs 'graph-tokens.json')) { return '' }
+        return 'Microsoft 365 is not signed in (Settings > Microsoft 365)'
+    }
+
+    # WhatsApp: a linked device's session has to exist.
+    if ($n -like 'wa_*') {
+        foreach ($p in @((Join-Path $jobs 'whatsapp-session'), (Join-Path $root 'whatsapp-session'))) {
+            try {
+                if ((Test-Path -LiteralPath $p) -and @(Get-ChildItem -LiteralPath $p -Force -ErrorAction SilentlyContinue).Count -gt 0) { return '' }
+            } catch { }
+        }
+        return 'WhatsApp is not linked (Settings > WhatsApp, scan the QR)'
+    }
+
+    if ($n -like 'tuya_*') {
+        if ((& $get 'tuya.clientId') -and (& $get 'tuya.secret')) { return '' }
+        return 'Tuya is not configured (Settings > Tuya)'
+    }
+    if ($n -like 'unifi_*') {
+        if (& $get 'unifi.url') { return '' }
+        return 'no UniFi controller address (Settings > Integrations)'
+    }
+    if ($n -like 'plex_*') {
+        if ((& $get 'plex.url') -and (& $get 'plex.token')) { return '' }
+        return 'Plex is not configured (Settings > Integrations)'
+    }
+
+    return ''
+}
+
 function Get-AgentTools {
     # policy: allow = run silently, ask = block for approval, deny = refuse.
     # Descriptions are what the model reads, so they say when to use the tool.
@@ -997,6 +1060,20 @@ function Get-AgentTools {
     # dispatcher and the policy gate need no special case for them.
     if ($A -and $A.FeatureTools) {
         foreach ($ft in (To-Array $A.FeatureTools)) { $all += $ft }
+    }
+
+    # Tell the model which of these cannot actually work yet. A tool that exists
+    # but has no credentials is a trap: a small model asked to "list my mail" with
+    # mail_list and agentmail_check in the list chose agentmail_check (an IMAP
+    # tool with no IMAP host configured) and answered with a settings error.
+    foreach ($t in $all) {
+        $why = Get-ToolConfigNote -A $A -Name ([string]$t.name)
+        if (-not $why) { continue }
+        $d = [string]$t.description
+        # Not -like: a wildcard pattern starting with '[' is a character class and
+        # throws ("The specified wildcard character pattern is not valid").
+        if ($d.StartsWith('[not configured')) { continue }
+        $t | Add-Member -NotePropertyName description -NotePropertyValue ('[not configured: ' + $why + '] ' + $d) -Force
     }
 
     # 'email' is the email-replies routine's seat: the mail tools and nothing else.
