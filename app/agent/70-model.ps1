@@ -208,44 +208,11 @@ function Invoke-ModelTurn {
     }
     $Job.contextUsed = $estimate
 
-    function Get-CompactToolSchema {
-        # 258 full schemas are ~39k tokens - more than a CPU-served model can
-        # take without a multi-minute prompt. The compact form keeps every tool
-        # callable but sends only its name, a one-line description and each
-        # parameter's type. The dispatcher still validates the arguments.
-        param($Tools)
-        $out = @()
-        foreach ($t in @($Tools)) {
-            if (-not $t -or -not $t.function) { continue }
-            $desc = [string]$t.function.description
-            $cut = $desc.IndexOf('. ')
-            if ($cut -gt 0 -and $cut -lt 60) { $desc = $desc.Substring(0, $cut + 1) }
-            if ($desc.Length -gt 60) { $desc = $desc.Substring(0, 57) + '...' }
-            $props = [ordered]@{}
-            $src = $t.function.parameters
-            if ($src -and $src.properties) {
-                # Parameter NAMES only. The dispatcher validates and coerces the
-                # arguments; the type prose is what made the schemas 39k.
-                $n = 0
-                foreach ($p in $src.properties.PSObject.Properties) {
-                    if ($n -ge 8) { break }
-                    $props[$p.Name] = [pscustomobject]@{}
-                    $n++
-                }
-            }
-            $out += [pscustomobject]@{
-                type     = 'function'
-                function = [pscustomobject]@{
-                    name        = [string]$t.function.name
-                    description = $desc
-                    parameters  = [pscustomobject]@{ type = 'object'; properties = [pscustomobject]$props }
-                }
-            }
-        }
-        # Plain return: the caller wraps with @(), and a nested array here makes
-        # the engine reject tools ("cannot unmarshal array into api.Tool").
-        return $out
-    }
+    # The compact form is gone on purpose. It kept every tool callable at ~29k
+    # tokens, which beat dropping tools but still made a cloud turn pay 29k for
+    # a one-line question. `minimal` is now the better answer: ~3k tokens and
+    # tools_search/tools_run reach every tool from there, so a full set that does
+    # not fit falls straight to discovery instead of a 29k middle ground.
 
     # A small window cannot take the full tool set. Colibri serves 16k and refused
     # a 55k request before answering a single token; Ollama in the same position
@@ -271,18 +238,6 @@ function Invoke-ModelTurn {
     $usedMinimal = $false
     $quietBudget = $false
     $budgetWhat = ''
-    # Try the cheap form of every tool before dropping any of them: compact
-    # schemas are what a small window should cost, not lost capability.
-    if ($served -and $limit -gt 0 -and $toolTokens -gt 0 -and (($estimate + $toolTokens) -gt [int]($limit * 0.9))) {
-        try {
-            $compact = @(Get-CompactToolSchema @($tools))
-            $compactTokens = [int][math]::Ceiling((ConvertTo-Json -InputObject ([object[]]$compact) -Depth 12 -Compress).Length / 3.2)
-            if ($compactTokens -gt 0 -and ($estimate + $compactTokens) -le [int]($limit * 0.9)) {
-                $tools = $compact
-                $toolTokens = $compactTokens
-            }
-        } catch { }
-    }
     # An admin-chat run is started by a WhatsApp message, so its objective is always
     # the same generic "call wa_admin_pending and do what it says": matching tools on
     # the objective's words therefore finds nothing, and the request (mail, calendar)
@@ -307,23 +262,15 @@ function Invoke-ModelTurn {
         }
     }
     if (-not $usedMinimal -and $served -and $limit -gt 0 -and $toolTokens -gt 0 -and (($estimate + $toolTokens) -gt [int]($limit * 0.9))) {
-        $core = $null
-        $coreTokens = 0
+        # Straight to discovery: minimal + tools_search/tools_run. The old middle
+        # stage kept every built-in schema and dropped only the MCP ones (~27k),
+        # which still made every cloud turn pay 27k for a one-line question. The
+        # discovery pair reaches every tool from ~3k, so there is no reason to
+        # carry 27k of schemas to save a single search call.
+        $small = $null
+        $smallTokens = 0
         try {
-            if ($runProfile) { $core = @(Get-AgentToolSchema $A -ToolProfile $runProfile -NoMcp) }
-            else { $core = @(Get-AgentToolSchema $A -NoMcp) }
-            $coreTokens = [int][math]::Ceiling((ConvertTo-Json -InputObject ([object[]]$core) -Depth 12 -Compress).Length / 3.2)
-        } catch { }
-        if ($coreTokens -gt 0 -and $coreTokens -lt $toolTokens) {
-            $mcpDropped = (@($tools).Count - @($core).Count)
-            $tools = $core
-            $toolTokens = $coreTokens
-        }
-        if (($estimate + $toolTokens) -gt [int]($limit * 0.9)) {
-            $small = $null
-            $smallTokens = 0
-            try {
-                $small = @(Get-AgentToolSchema $A -ToolProfile 'minimal')
+            $small = @(Get-AgentToolSchema $A -ToolProfile 'minimal')
                 # The core ten, plus the tools this task is actually about. A match
                 # on the tool's NAME or its DESCRIPTION, scored by how many of the
                 # objective's distinctive words it contains: "check my email" has
@@ -406,7 +353,12 @@ function Invoke-ModelTurn {
                     ". Raise the model's served context (or trim the tool list) to offer all of it.")
             }))
         }
-    }
+
+    # What this turn offered. Kept for diagnostics - the transcript can show what
+    # the model was actually given without re-deriving it.
+    try {
+        $Job.offeredTools = @($tools | ForEach-Object { [string]$_.function.name } | Where-Object { $_ })
+    } catch { }
 
     $body = [ordered]@{
         model          = $Job.model

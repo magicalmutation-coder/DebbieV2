@@ -35,6 +35,23 @@ Status: `[ ]` not started, `[~]` in progress, `[x]` done.
       profile, so a small window no longer loses capability and the budget note
       is suppressed. Verified live: a run called `tools_search {"query":
       "starlanes"}` and then `tools_run {"name":"starlanes_status"}`.
+- [x] **discovery is for small windows, not for cloud** — measured, and it
+      changed the design. Forcing cloud runs onto `minimal` + discovery took the
+      per-turn prompt from 37k to ~7k, but the model then spent 9–13 turns
+      searching, retrying and delegating (`tools_search`, a wrong
+      `agentmail_*`, `ask_agent`, another search), for **85k tokens** in total
+      against **111k** for three full-schema turns — no better, and much noisier.
+      Two things were learned:
+      - `contextLimit` is 65k, so the full 39k set "fits" and the size fallback
+        never fires on cloud at all; the cost is the schemas, not the window.
+      - A model given 13 tools and a search box will still call names it read in
+        the prompt's prose instead of searching. The prompt no longer spells out
+        `agentmail_*` for that reason.
+      The useful next step is **relevance selection** — offer `minimal` plus the
+      handful of tools whose name/description match the objective (the scoring
+      the fallback already uses) — which gives both a ~10k prompt and the right
+      tool in the list. That is not built yet; the compact schema stage was
+      removed because it was a 29k middle ground nobody chose.
 - [x] **model tiers** — what the old v1 did, and what this box can actually do.
       The v1 ran `gemma4:e2b-it-qat` **locally** first, with
       `deepseek-v4.1-flash` as the cloud fallback, at a median prompt of
