@@ -185,3 +185,32 @@ docker compose up -d
 
 The Copilot bridge session travels with the volume, so no re-sign-in is needed
 after a move.
+
+## Backups (the state you cannot re-create)
+
+`scripts/backup-data.sh` writes a ~6 MB tarball to `/home/operator/backups/debbiev2`
+and keeps the newest 7. systemd runs it daily at **03:15**
+(`debbiev2-backup.timer`, `Persistent=true`, `User=operator`):
+
+```sh
+sudo systemctl start debbiev2-backup.service     # run it now
+systemctl list-timers debbiev2-backup.timer
+```
+
+It covers settings, run transcripts, `jobs/runs.db`, `jobs/games.db` (the player
+database), `jobs/memories.db`, the bundled game's `starlanes.db`, `users.json`,
+`crew.json`, `schedules.json`, Caddy's certificates and the installed app
+folders. WhatsApp's session is included on purpose: without it a restore needs a
+QR re-scan.
+
+Two things are deliberately **not** in it, and the reason is size:
+`/data/ollama` (6.7 GB of re-downloadable weights) and `media/piper-voices`
+(60-110 MB per voice). The whole backup is ~6 MB; the volume is 7.1 GB.
+
+Databases are copied with `sqlite3 .backup`, not tarred. A live SQLite file
+tarred mid-write is a database that fails to open - the `-wal`/`-shm` files are
+dropped from the copy for the same reason.
+
+To restore: unpause the stack, then `docker run --rm -v debbiev2_debbiev2-state:/data
+debbiev2:local --entrypoint sh -c 'tar xzf - -C /data' < state-....tar.gz`, and
+start it again.

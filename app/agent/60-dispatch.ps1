@@ -88,6 +88,10 @@ function Invoke-AgentTool {
             $decision = Request-Approval $A $Job $Name $ArgsObj
             if ($decision -ne 'approved') {
                 Write-Audit $A $Job $Name $safeArgsJson $decision 'not executed'
+                if ($decision -eq 'unattended') {
+                    return ('refused: ' + $Name + ' needs the operator''s approval and this is a scheduled run, so there ' +
+                        'is nobody to ask. Do the rest without it, and say in your answer what was skipped and why.')
+                }
                 return "denied by the operator - do not retry this exact call, choose another approach or explain why you need it"
             }
             $decision = 'approved'
@@ -319,6 +323,18 @@ function Invoke-AgentTool {
 
 function Request-Approval {
     param($A, $Job, [string]$Name, $ArgsObj)
+
+    # Nobody is there to press the button in a scheduled run (or a child job it
+    # started). Waiting out the five-minute timeout would stall a runspace - and
+    # with Yolo off, one ask-policy tool could eat a routine's whole budget. Say
+    # no immediately, and say why, so the model adapts instead of retrying.
+    $unattended = [bool]($Job.schedule -or $Job.parent -or ([int]$Job.depth -gt 0))
+    if ($unattended) {
+        try {
+            Write-Audit $A $Job $Name (ConvertTo-Json -InputObject (ConvertTo-RedactedArgs $ArgsObj) -Depth 6 -Compress) 'unattended' 'no operator to approve it'
+        } catch { }
+        return 'unattended'
+    }
 
     $gate = [System.Threading.ManualResetEventSlim]::new($false)
     $Job.gate = $gate

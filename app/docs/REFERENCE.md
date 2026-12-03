@@ -876,6 +876,11 @@ the loop again, so the model keeps the history and context of its previous runs.
   `cred_secret` and `cred_totp` when `job.schedule` is set - there is nobody to
   approve them at 3am - and the model is told to finish the rest and say what it
   skipped.
+- **An unanswered approval denies at once in an unattended run.** An `ask`-policy
+  tool used to open the approval gate and wait five minutes before giving up,
+  which with Yolo off could eat a routine's whole budget for a button nobody was
+  there to press. `Request-Approval` now returns `unattended` immediately for a
+  scheduled or child run, and the model is told to work around it.
 - `GET /api/agent/usage?days=N` aggregates runs and tokens per project and per
   day. That is the query that would have caught the games tick making 288 model
   calls a day.
