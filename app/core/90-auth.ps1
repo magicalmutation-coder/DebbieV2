@@ -2369,8 +2369,16 @@ function Invoke-HttpRequest {
                     if ($m -and $m.id) { $storedById[([string]$m.id).ToLowerInvariant()] = $m }
                 }
 
+                # Get-AppRegistry returns its list as a single object (the
+                # function ends with `,([object[]]$apps)` to stop the pipeline
+                # unrolling it), so @() around it would collect one item - an
+                # array - and every group would look empty. Flatten both shapes.
                 $apps = @()
-                try { $apps = @(Get-AppRegistry $S -Light) } catch { $apps = @() }
+                try {
+                    foreach ($r in (Get-AppRegistry $S -Light)) {
+                        if ($r -is [System.Array]) { $apps += @($r) } else { $apps += $r }
+                    }
+                } catch { $apps = @() }
 
                 $menus = @()
                 foreach ($g in $script:AppGroupDefs) {
@@ -2406,8 +2414,13 @@ function Invoke-HttpRequest {
                         # A pane tab is named module-<name>; a page-only module
                         # (terminal) has no pane but does have a URL, and clients
                         # resolve module-<name> to that page themselves.
+                        #
+                        # Any app with a tab is openable, whatever its kind: the
+                        # pane modules are kind 'module', and requiring kind 'tab'
+                        # here dropped every one of them - a Games menu with 13
+                        # apps came out with 5.
                         $id = ''
-                        if ([string]$a.kind -eq 'tab' -and $a.tab) { $id = [string]$a.tab }
+                        if ($a.tab) { $id = [string]$a.tab }
                         elseif ([string]$a.name -like 'module:*' -and $a.url) {
                             $id = 'module-' + ([string]$a.name).Substring(7)
                         }
