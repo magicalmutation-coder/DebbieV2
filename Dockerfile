@@ -84,6 +84,12 @@ COPY --from=ollama-trim /usr/lib/ollama /usr/lib/ollama
 # Sources. app/ is a source-only snapshot of the working PowerAgent; the Copilot
 # bridge is the copy under app/bridges/copilot (the current, refresh-capable one).
 COPY app/ /app/
+# A stable copy of the modules this image ships. /app/modules becomes a symlink to
+# the volume on first boot, so the image's own copy stops being reachable - and
+# modules-sync (which upgrades a module whose image version is newer than the
+# volume's) had nothing to compare against on any later start. Seeding from here
+# means every boot can upgrade, not only the one that creates the symlink.
+RUN cp -a /app/modules /opt/modules-seed
 
 # The bundled game: its own Node 20 runtime, the source, and the node_modules
 # built above. Kept out of /app's PATH on purpose - nothing else in the app

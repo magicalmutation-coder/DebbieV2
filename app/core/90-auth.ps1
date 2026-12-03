@@ -2073,7 +2073,7 @@ function Invoke-HttpRequest {
             $name = ''
             if ($body -and $body.name) { $name = [string]$body.name }
             try {
-                $gone = Remove-FeatureApp -Root $script:AppRoot -Name $name
+                $gone = Remove-FeatureApp -Root $script:AppRoot -Name $name -State $S
                 Send-JsonResponse $Ctx ([pscustomobject]@{
                     ok = $true; name = $gone.name; trash = $gone.trash; hook = $gone.hook
                 })

@@ -148,13 +148,21 @@ page-and-tools app. Others reach outside:
 |---|---|---|
 | a child process | StarLanes' game server | manifest `removeFunction` |
 | `assets/avatars/` | avatar packs | the store, generically |
-| settings lists | personality packs | manifest `removeFunction` (not yet written) |
+| settings lists | personality packs | manifest `removeFunction` |
 
 A manifest may name a **`removeFunction`** - a function the module exports. The
 store calls it *before* the folder moves, records what it returned in the removal
 result, and does not fail the removal if it throws (a half-removed app is worse
-than an untidy one). `starlanes` uses it to stop its game and delete
-`/data/starlanes`.
+than an untidy one). The hook is called with the app state, because an app whose
+product is a settings entry cannot clean up without it.
+
+- `starlanes` uses it to stop its game and delete `/data/starlanes`.
+- `harry-potter-pack` uses it to take its cast back out of
+  `agent.personalities` and to clear its entry in `jobs\personality-packs.json`
+  (so a reinstall adds it again). Only entries whose prompt matches the pack
+  byte-for-byte are removed - a character the operator edited, or wrote with the
+  same name, is theirs and survives. Verified: 161 characters removed, the list
+  went 167 -> 6, and a reinstall restored 167.
 
 Avatar packs are handled without a hook: the store removes the SVGs the app
 shipped from `assets/avatars`, skipping any filename another installed app also

@@ -180,7 +180,7 @@ function Invoke-AppRemoveTool {
     $name = ([string]$ArgsObj.name).Trim().ToLowerInvariant()
     if (-not $name) { return 'name is required' }
     try {
-        $gone = Remove-FeatureApp -Root $A.Root -Name $name
+        $gone = Remove-FeatureApp -Root $A.Root -Name $name -State $A.Settings
     } catch {
         return $_.Exception.Message
     }

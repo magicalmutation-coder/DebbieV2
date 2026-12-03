@@ -230,7 +230,10 @@ function Remove-FeatureApp {
     param(
         [Parameter(Mandatory)][string]$Root,
         [Parameter(Mandatory)][string]$Name,
-        [string]$TrashRoot = ''
+        [string]$TrashRoot = '',
+        # Passed on to a manifest's removeFunction. A pack whose product is a
+        # settings entry (personalities) cannot clean up without it.
+        $State = $null
     )
 
     $name = $Name.Trim().ToLowerInvariant()
@@ -283,7 +286,7 @@ function Remove-FeatureApp {
                 }
             }
             if ($fmod) {
-                $hookNote = [string](& $fmod { param($fn) & (Get-Command $fn -CommandType Function -ErrorAction Stop) } $hook)
+                $hookNote = [string](& $fmod { param($fn, $st) & (Get-Command $fn -CommandType Function -ErrorAction Stop) $st } $hook $State)
             }
             if (-not $hookNote) { $hookNote = $hook + ' ran' }
         } catch {

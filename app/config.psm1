@@ -210,6 +210,32 @@ function Update-PersonalityPacks {
     return $changed
 }
 
+function Remove-PersonalityPackEntries {
+    # The mirror of Update-PersonalityPacks: drop the entries a pack added.
+    #
+    # Matched on name AND the exact prompt, so a character the operator edited -
+    # or wrote with the same name - survives an uninstall. Lives here rather than
+    # in the app's module because the list lives in settings and only this module
+    # can read and save it (a feature module has no Get-ConfigValue).
+    param($S, $Entries)
+
+    if (-not $S -or -not $Entries) { return 0 }
+    $list = @(To-List (Get-ConfigValue $S 'agent.personalities'))
+    $kept = @()
+    $gone = 0
+    foreach ($p in $list) {
+        $n = [string]$p.name
+        if ($Entries.ContainsKey($n) -and ([string]$p.prompt -eq [string]$Entries[$n])) { $gone++; continue }
+        $kept += $p
+    }
+    if ($gone -gt 0) {
+        if (-not $S.Config) { $S.Config = @{} }
+        $S.Config['agent.personalities'] = @($kept)
+        try { [void](Save-MonitorSettings $S) } catch { }
+    }
+    return $gone
+}
+
 function Get-ConfigSchema {
     # type: string | int | bool | secret | enum | text | people
     # scope: 'agent' fields are safe to expose to the agent; 'secret' never is.
@@ -1542,6 +1568,7 @@ Export-ModuleMember -Function @(
     'Get-ConfigView', 'Set-ConfigValues', 'Protect-ConfigSecret', 'Get-Personality',
     'Get-AgentPersonaPrompt', 'Get-SapiVoices', 'Invoke-Speech', 'ConvertTo-ConfigValue',
     'Get-PersonalityPacks', 'Get-BuiltInPersonalities', 'Reset-PersonalityPackCache', 'Update-PersonalityPacks',
+    'Remove-PersonalityPackEntries',
     'Get-PiperPaths', 'Get-PiperPython', 'Get-PiperVoices', 'Get-PiperCatalog',
     'Test-PiperReady', 'Test-PiperRuntime', 'New-PiperWav', 'Play-WavFile',
     'Clear-PiperWavs',

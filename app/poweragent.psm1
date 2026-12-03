@@ -35,6 +35,7 @@ Export-ModuleMember -Function @(
     # these three must be visible outside this module or the install looks like
     # it did nothing until the next restart.
     'Get-PersonalityPacks', 'Reset-PersonalityPackCache', 'Update-PersonalityPacks',
+    'Remove-PersonalityPackEntries',
     'Get-FeatureView', 'Import-EnabledFeatures', 'Set-FeatureEnabled', 'Get-FeatureManifests',
     # poweragent.ps1 is outside this module: without these the boot loops fail as
     # a silent command-not-found inside a try/catch, which is how the TLS proxy

@@ -69,9 +69,15 @@ fi
 # runs.
 export PA_APPS_REMOVED=/data/apps-removed.txt
 touch "$PA_APPS_REMOVED"
+# Seed from the stable copy when the image has one: /app/modules is a symlink on
+# every boot after the first, so comparing against it would compare the volume
+# with itself and never upgrade anything.
+SEED_DIR=/app/modules
+if [ -d /opt/modules-seed ]; then SEED_DIR=/opt/modules-seed; fi
+mkdir -p /data/modules
+python3 /usr/local/bin/modules-sync.py "$SEED_DIR" /data/modules "$PA_APPS_REMOVED" \
+  || echo "[modules] sync failed - keeping the volume copy"
 if [ -d /app/modules ] && [ ! -L /app/modules ]; then
-  python3 /usr/local/bin/modules-sync.py /app/modules /data/modules "$PA_APPS_REMOVED" \
-    || echo "[modules] sync failed - keeping the volume copy"
   rm -rf /app/modules
   ln -s /data/modules /app/modules
 fi

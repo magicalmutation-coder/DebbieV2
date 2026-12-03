@@ -473,6 +473,11 @@ function Invoke-ModuleRoute {
 
 function Remove-StarLanesApp {
     # Called by the App Store when this app is removed (module.json
+    # "removeFunction"). Accepts the state for the same reason every hook does -
+    # the store passes $S positionally - and ignores it: this app owns no
+    # settings, only a process and a database.
+    param($S)
+    # Called by the App Store when this app is removed (module.json
     # "removeFunction"). A folder can be moved and its routines swept, but this
     # app also owns a running server and a database outside its folder:
     #   * the game is a child of the container, started by entrypoint.sh, which
