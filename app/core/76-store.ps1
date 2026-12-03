@@ -272,6 +272,15 @@ function Get-StoreApps {
             # separately; the page says so before anyone installs it.
             requires    = [object[]]@($(if ($m.requires) { @($m.requires) } elseif ($extra -and $extra.requires) { @($extra.requires) } else { @() }))
             capabilities = [object[]]@(Get-AppPackageCapabilities $dir.FullName $m)
+            # A package that contributes tools is a *tool pack* in the catalogue:
+            # the store can then be read as "what can this agent do" as well as
+            # "what can I open". hasPage separates a capability with a screen
+            # (StarLanes) from one that is only tools.
+            kind        = $(if ($m.toolsFunction) { 'tools' } else { 'app' })
+            hasPage     = [bool](Test-Path -LiteralPath (Join-Path $dir.FullName ($name + '.html')))
+            # Declared by the package so the store can say what an install adds
+            # before any of its code runs.
+            tools       = [object[]]@($(if ($m.tools) { @($m.tools) } else { @() }))
         }
     }
     return @($out)

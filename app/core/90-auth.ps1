@@ -409,6 +409,25 @@ function Invoke-HttpRequest {
             Send-StaticFile $Ctx (Join-Path (Join-Path (Join-Path $script:AppRoot 'modules') 'gameusers') 'login.html') 'text/html; charset=utf-8'
             return
         }
+        # The player hub. A signed-in player gets it; the operator's dashboard
+        # session still gets the Game House lobby, which is what /games has always
+        # meant inside the dashboard. So this answers only the unauthenticated
+        # case and lets an authenticated one fall through to the module page
+        # route further down. Behind Caddy the real client arrives in
+        # X-Forwarded-For, so a public visitor is never mistaken for loopback.
+        if ($method -eq 'GET' -and ($path -eq '/games' -or $path -eq '/games/')) {
+            $isOperator = $false
+            try { $isOperator = [bool](Test-RequestAuth $Ctx $S) } catch { $isOperator = $false }
+            if (-not $isOperator) {
+                $hub = Join-Path (Join-Path (Join-Path $script:AppRoot 'modules') 'gameusers') 'hub.html'
+                if (Test-Path -LiteralPath $hub -PathType Leaf) {
+                    Send-StaticFile $Ctx $hub 'text/html; charset=utf-8'
+                } else {
+                    Send-TextResponse $Ctx 500 'text/plain; charset=utf-8' 'hub.html is missing from modules\gameusers'
+                }
+                return
+            }
+        }
 
         if ($method -eq 'GET' -and $path -like '/play/*') {
             $rel = $path.Substring('/play/'.Length)
@@ -450,6 +469,10 @@ function Invoke-HttpRequest {
                          $path -eq '/api/modules/gameusers/me' -or
                          $path -eq '/api/modules/gameusers/logout' -or
                          $path -eq '/api/modules/gameusers/bridge' -or
+                         $path -eq '/api/modules/gameusers/games' -or
+                         $path -eq '/api/modules/gameusers/signup' -or
+                         $path -eq '/api/modules/gameusers/verify' -or
+                         $path -eq '/api/modules/gameusers/verify/resend' -or
                          $path -eq '/api/modules/gameusers/totp/start' -or
                          $path -eq '/api/modules/gameusers/totp/confirm' -or
                          $path -eq '/api/modules/gameusers/totp/off')
@@ -3490,7 +3513,7 @@ function Invoke-HttpRequest {
             return
         }
 
-        if ($path -like '/api/agent*' -or $path -like '/api/store*' -or $path -eq '/api/providers') {
+        if ($path -like '/api/agent*' -or $path -like '/api/store*' -or $path -like '/api/tools*' -or $path -eq '/api/providers') {
             # Agent paths are ours; an unknown one is a 404 here, not something
             # to forward to the model server.
             if (-not (Invoke-AgentApi $Ctx $S)) {

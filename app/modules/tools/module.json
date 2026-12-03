@@ -1,0 +1,38 @@
+{
+  "name": "tools",
+  "label": "Tools",
+  "description": "Every tool the agent can call, where it comes from, whether it is configured, who depends on it, and the policy for each: allow, ask or deny. This is the page that answers 'why did it use that' and 'why did it refuse'.",
+  "version": "1.0",
+  "enabledByDefault": true,
+  "category": "Config",
+  "symbol": "skills",
+  "tabGroup": "config",
+  "routes": false,
+  "pane": true,
+  "help": {
+    "steps": [
+      [
+        "What it shows",
+        "One row per tool: the app that provides it (or core), the policy in force, whether it is configured, and whether a routine or runbook names it."
+      ],
+      [
+        "Policy",
+        "Allow runs silently, ask puts the approval bar in front of every call, deny refuses before anything happens. Deny is how a capability is switched off without uninstalling its app."
+      ],
+      [
+        "Not configured",
+        "A tool that exists but has no credentials says why - mail without a sign-in, WhatsApp without a linked device. The model is told the same thing, so it stops choosing them."
+      ]
+    ],
+    "fixes": [
+      [
+        "A tool is refused and I did not deny it",
+        "Unattended runs (schedules) refuse irreversible tools by design: fs_delete, shell, install_tool, http_request, ssh_exec, cred_secret, cred_totp."
+      ],
+      [
+        "I denied a tool and a routine broke",
+        "The row says which routines and runbooks name it; allow it again, or remove it from that routine's objective."
+      ]
+    ]
+  }
+}

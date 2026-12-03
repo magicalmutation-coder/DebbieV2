@@ -134,6 +134,7 @@ function render(){
         return '<div class="app">' +
           '<div class="top"><span class="nm">' + esc(a.label) + '</span>' +
             (a.version ? '<span class="ver">v' + esc(a.version) + '</span>' : '') +
+            (a.kind === 'tools' ? '<span class="badge cert" title="this package contributes tools, not a page">tools</span>' : '') +
             (a.certified ? '<span class="badge cert">certified</span>' : '') +
             (a.updateAvailable ? '<span class="badge upd" title="installed ' + esc(a.installedVersion) + ', store has ' + esc(a.version) + '">update</span>'
                                : (a.installed ? '<span class="badge inst">installed</span>' : '')) + '</div>' +

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tools</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<style>
+  body{margin:0;padding:18px 20px 32px;font:13px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+       background:var(--bg,#0b1118);color:var(--ink,#dbe7f3)}
+  h1{font-size:16px;margin:0 0 2px}
+  .sub{color:var(--muted,#8aa0b4);margin-bottom:14px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  input[type=search],select{background:#0f1a24;color:inherit;border:1px solid #22303c;border-radius:8px;
+       padding:6px 9px;font:inherit}
+  input[type=search]{min-width:220px}
+  .pill{padding:2px 8px;border-radius:999px;font-size:11px;border:1px solid #24333f;color:#9fb4c7}
+  .pill.ok{border-color:#1f6f4a;color:#8ee6b4}
+  .pill.bad{border-color:#7a3b3b;color:#f3a6a6}
+  .pill.warn{border-color:#6b5a20;color:#e7d08a}
+  .row{display:grid;grid-template-columns:minmax(170px,1.1fr) 90px minmax(90px,110px) minmax(0,2fr) auto;
+       gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid #17232e}
+  .row:hover{background:#0f1a24}
+  .name{font-weight:600;word-break:break-word}
+  .src,.meta{color:var(--muted,#8aa0b4);font-size:12px}
+  .desc{color:#b9c9d8;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .acts{display:flex;gap:6px;align-items:center}
+  .counts{display:flex;gap:10px;color:var(--muted,#8aa0b4);margin-bottom:10px;flex-wrap:wrap}
+  .empty{padding:22px;color:var(--muted,#8aa0b4)}
+  @media (max-width:820px){
+    .row{grid-template-columns:1fr auto;grid-auto-rows:auto}
+    .desc,.meta{grid-column:1/-1}
+  }
+</style>
+</head>
+<body>
+<h1>Tools</h1>
+<div class="sub">Every capability the agent has, where it comes from, and whether it may be used.</div>
+
+<div class="counts" id="counts"></div>
+
+<div class="bar">
+  <input type="search" id="q" placeholder="filter by name or description">
+  <select id="pol">
+    <option value="">any policy</option>
+    <option value="allow">allow</option>
+    <option value="ask">ask</option>
+    <option value="deny">deny</option>
+  </select>
+  <select id="cfg">
+    <option value="">any state</option>
+    <option value="yes">configured</option>
+    <option value="no">not configured</option>
+  </select>
+  <span class="pill" id="shown"></span>
+</div>
+
+<div id="list"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let TOOLS = [];
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+async function api(path, body) {
+  const opt = body === undefined ? {} :
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.ok === false) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+
+function render() {
+  const q = $("q").value.trim().toLowerCase();
+  const pol = $("pol").value;
+  const cfg = $("cfg").value;
+  const rows = TOOLS.filter(t => {
+    if (pol && t.policy !== pol) return false;
+    if (cfg === "yes" && !t.configured) return false;
+    if (cfg === "no" && t.configured) return false;
+    if (!q) return true;
+    return (t.name + " " + (t.description || "")).toLowerCase().includes(q);
+  });
+
+  $("shown").textContent = rows.length + " of " + TOOLS.length;
+  if (!rows.length) { $("list").innerHTML = '<div class="empty">nothing matches</div>'; return; }
+
+  $("list").innerHTML = rows.map(t => {
+    const state = t.configured
+      ? '<span class="pill ok">configured</span>'
+      : '<span class="pill bad" title="' + esc(t.why) + '">not configured</span>';
+    const used = (t.usedBy || []).length
+      ? '<span class="pill warn" title="a routine or runbook names this tool">' + esc((t.usedBy || []).join(" · ")) + "</span>"
+      : "";
+    return '<div class="row" data-name="' + esc(t.name) + '">' +
+      '<div><div class="name">' + esc(t.name) + "</div>" +
+        '<div class="meta">' + esc(t.source || "core") + (t.overridden ? " · policy overridden" : "") + "</div></div>" +
+      '<div class="src">' + state + "</div>" +
+      '<div class="src">' + used + "</div>" +
+      '<div class="desc" title="' + esc(t.description) + '">' + esc(t.description) + "</div>" +
+      '<div class="acts"><select data-pol>' +
+        ["allow", "ask", "deny"].map(p =>
+          '<option value="' + p + '"' + (t.policy === p ? " selected" : "") + ">" + p + "</option>").join("") +
+      "</select></div>" +
+      "</div>";
+  }).join("");
+}
+
+async function load() {
+  try {
+    const j = await api("/api/tools");
+    TOOLS = j.tools || [];
+    const missing = TOOLS.filter(t => !t.configured).length;
+    const denied = TOOLS.filter(t => t.policy === "deny").length;
+    $("counts").innerHTML =
+      '<span class="pill">' + TOOLS.length + " tools</span>" +
+      '<span class="pill bad">' + missing + " not configured</span>" +
+      '<span class="pill warn">' + denied + " denied</span>";
+    render();
+  } catch (e) {
+    $("list").innerHTML = '<div class="empty">could not read the tools: ' + esc(e.message) + "</div>";
+  }
+}
+
+$("list").addEventListener("change", async ev => {
+  const sel = ev.target.closest("select[data-pol]");
+  if (!sel) return;
+  const row = sel.closest(".row");
+  const name = row.dataset.name;
+  const policy = sel.value;
+  try {
+    await api("/api/tools/policy", { name: name, policy: policy });
+    const t = TOOLS.find(x => x.name === name);
+    if (t) { t.policy = policy; t.overridden = (policy !== t.declared); }
+    load();
+  } catch (e) {
+    alert(e.message || "that did not work");
+  }
+});
+
+["q", "pol", "cfg"].forEach(id => $(id).addEventListener("input", render));
+$("pol").addEventListener("change", render);
+$("cfg").addEventListener("change", render);
+load();
+</script>
+</body>
+</html>

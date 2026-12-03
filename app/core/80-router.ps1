@@ -1192,6 +1192,106 @@ function Invoke-AgentApi {
         return $true
     }
 
+    if ($path -eq '/api/tools' -and $method -eq 'GET') {
+        # Every tool the agent can call, where it came from, whether it is
+        # configured, and who depends on it. This is the same information the model
+        # sees in the tool schema, gathered where a person can read it - and the
+        # place a policy is set per tool.
+        $all = @()
+        try { $all = @(Get-AgentTools -A $S.Agent -Profile 'full') } catch { }
+
+        # Who names this tool. A routine or a runbook calling a tool that was
+        # removed or denied is the failure this column exists to prevent.
+        $routineText = ''
+        try { $routineText = [string](Get-Content -LiteralPath (Get-RoutineFile $S) -Raw -ErrorAction SilentlyContinue) } catch { }
+        $skillText = ''
+        try {
+            $skillDir = Join-Path ([string]$S.Agent.Root) 'skills'
+            if (Test-Path -LiteralPath $skillDir) {
+                foreach ($f in @(Get-ChildItem -LiteralPath $skillDir -Filter '*.md' -File -ErrorAction SilentlyContinue | Select-Object -First 40)) {
+                    $skillText += [string](Get-Content -LiteralPath $f.FullName -Raw -ErrorAction SilentlyContinue)
+                }
+            }
+        } catch { }
+
+        $rows = @()
+        foreach ($t in $all) {
+            $name = [string]$t.name
+            if (-not $name) { continue }
+            $declared = [string]$t.policy
+            $effective = Get-EffectiveToolPolicy $S.Agent $name $declared
+            $why = ''
+            try { $why = Get-ToolConfigNote -A $S.Agent -Name $name } catch { }
+            $source = 'core'
+            try {
+                if ($t.module) { $source = [string]$t.module }
+                elseif ([string]$t.plugin) { $source = ([string]$t.plugin) -replace '^module:', '' }
+            } catch { }
+            $usedBy = @()
+            if ($routineText -and $routineText.Contains($name)) { $usedBy += 'routine' }
+            if ($skillText -and $skillText.Contains($name)) { $usedBy += 'runbook' }
+            $rows += [pscustomobject]@{
+                name        = $name
+                source      = $source
+                policy      = $effective
+                declared    = $declared
+                overridden  = ($effective -ne $declared)
+                configured  = [bool](-not $why)
+                why         = $why
+                usedBy      = [string[]]@($usedBy)
+                description = (([string]$t.description) -replace '\s+', ' ').Trim()
+            }
+        }
+
+        Send-JsonResponse $Ctx ([pscustomobject]@{
+            ok      = $true
+            count   = $rows.Count
+            denied  = @($rows | Where-Object { $_.policy -eq 'deny' }).Count
+            missing = @($rows | Where-Object { -not $_.configured }).Count
+            tools   = [object[]]@($rows | Sort-Object -Property name)
+        })
+        return $true
+    }
+
+    if ($path -eq '/api/tools/policy' -and $method -eq 'POST') {
+        # One tool, one policy. Kept in data\tool-policy.json (open-ended keys); the
+        # dispatcher reads it on the next call, so this needs no restart.
+        $body = Read-JsonBody $Ctx
+        $name = ''
+        $pol = ''
+        if ($body) { $name = ([string]$body.name).Trim(); $pol = ([string]$body.policy).Trim().ToLowerInvariant() }
+        if (-not $name) {
+            Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = 'name is required' }) 400
+            return $true
+        }
+        if ($pol -notin @('allow', 'ask', 'deny', '')) {
+            Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = 'policy must be allow, ask or deny (or blank to clear)' }) 400
+            return $true
+        }
+        $file = Join-Path (Join-Path ([string]$S.Agent.Root) 'data') 'tool-policy.json'
+        $doc = [ordered]@{}
+        try {
+            if (Test-Path -LiteralPath $file) {
+                $raw = Get-Content -LiteralPath $file -Raw
+                if ($raw -and $raw.Trim()) {
+                    $parsed = $raw | ConvertFrom-Json
+                    foreach ($p in $parsed.PSObject.Properties) { $doc[[string]$p.Name] = [string]$p.Value }
+                }
+            }
+        } catch { }
+        if ($pol) { $doc[$name] = $pol } else { $doc.Remove($name) }
+        try {
+            $dir = Split-Path -Parent $file
+            if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+            [System.IO.File]::WriteAllText($file, ($doc | ConvertTo-Json -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+        } catch {
+            Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = $_.Exception.Message }) 400
+            return $true
+        }
+        Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $true; name = $name; policy = $pol })
+        return $true
+    }
+
     if ($path -eq '/api/agent/yolo' -and $method -eq 'POST') {
         $body = Read-JsonBody $Ctx
         $on = $false

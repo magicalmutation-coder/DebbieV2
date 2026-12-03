@@ -47,6 +47,27 @@ function Invoke-AgentTool {
     }
     if (-not $tool) { return "unknown tool: $Name" }
 
+    # A person may override any tool's policy in the Tools page (allow/ask/deny).
+    # deny refuses before anything runs; ask forces the approval bar even for a
+    # tool that normally runs silently. The override lives in data\tool-policy.json
+    # so it takes effect without a restart.
+    $declaredPolicy = [string]$tool.policy
+    $effective = Get-EffectiveToolPolicy $A $Name $declaredPolicy
+    if ($effective -eq 'deny') {
+        $why = ''
+        try { $why = ConvertTo-Json -InputObject (ConvertTo-RedactedArgs $ArgsObj) -Depth 4 -Compress } catch { }
+        Write-Audit $A $Job $Name $why 'policy' 'denied by the Tools page'
+        return ('refused: ' + $Name + ' is denied in Settings > Tools. Do not retry it; finish the task ' +
+            'without it, or tell the operator that the tool is switched off.')
+    }
+    if ($effective -ne $declaredPolicy) {
+        try {
+            $copy = $tool.PSObject.Copy()
+            $copy.policy = $effective
+            $tool = $copy
+        } catch { }
+    }
+
     $argsJson = ''
     try { $argsJson = ConvertTo-Json -InputObject $ArgsObj -Depth 4 -Compress } catch { $argsJson = '' }
     # The audit line and the approval bar are written down; the handler is not.

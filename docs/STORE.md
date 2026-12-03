@@ -160,6 +160,36 @@ Avatar packs are handled without a hook: the store removes the SVGs the app
 shipped from `assets/avatars`, skipping any filename another installed app also
 ships, so uninstalling one pack cannot take an avatar from the pack that stays.
 
+## Tools are capabilities, and the store is where they come from
+
+A package that declares `toolsFunction` contributes tools; the store marks it
+**tools** (`kind`), with `hasPage` saying whether it also has a screen. That is
+the whole vocabulary: an app like StarLanes is a page *and* tools, a pack like
+Tuya is mostly tools.
+
+`Settings > Tools` (the `tools` app) shows every tool the agent can call, from
+`GET /api/tools`:
+
+```
+name · source app or core · policy in force · configured? · who names it
+```
+
+- **Policy per tool** — `allow`, `ask`, `deny` — in `data\tool-policy.json`, read
+  by the dispatcher on every call, so it applies without a restart. `deny` refuses
+  before anything runs; `ask` puts the approval bar in front of a tool that
+  normally runs silently. This is how a capability is switched off without
+  uninstalling the app that provides it.
+- **"Not configured"** comes from `Get-ToolConfigNote`: no M365 sign-in, no
+  WhatsApp link, no Tuya credentials. The same fact is prefixed onto the tool's
+  description, so the model stops choosing a tool that cannot work.
+- **"used by"** lists the routines and runbooks that name the tool. Removing or
+  denying a tool a routine depends on is meant to be visible *before* it fails at
+  3am, not after.
+
+The rule that decides where a tool lives: *could the agent install the app that
+provides it?* `fs_*`, `shell`, `apply_patch`, `tools_search` are core because
+nothing can be installed without them. Integrations are packages.
+
 ## A store package that is a launcher
 
 `starlanes` was the reference case for a launcher app. It is now bundled:
