@@ -205,6 +205,33 @@ if python3 -c "import json,sys;d=json.load(open('/data/ollamamon.settings.json')
     >> /data/logs/whatsapp-autostart.log 2>&1 &
 fi
 
+# ---- StarLanes (bundled game) ---------------------------------------------
+# The game runs as a child process here, not as a second container: one image,
+# one volume, one thing to move. Its own Node 20 runtime is used because the
+# native better-sqlite3 binding is built for that ABI. A restart loop is the
+# whole supervision story - if the game dies the agent must not.
+#   PA_STARLANES=0 switches it off entirely.
+if [ "${PA_STARLANES:-1}" = "1" ] && [ -f /app/games/starlanes/server.js ]; then
+  mkdir -p /data/starlanes
+  export STARLANES_DB="${STARLANES_DB:-/data/starlanes/starlanes.db}"
+  export STARLANES_PORT="${STARLANES_PORT:-3100}"
+  export STARLANES_PROVIDER="${STARLANES_PROVIDER:-ollama}"
+  export STARLANES_LLM_URL="${STARLANES_LLM_URL:-http://host.docker.internal:11434}"
+  export STARLANES_MODEL="${STARLANES_MODEL:-gemma4:e2b-it-qat}"
+  # The dashboard's secret has a PA_ prefix (it belongs to the dashboard); the
+  # game's internal endpoint reads the unprefixed name.
+  export STARLANES_AGENT_TOKEN="${STARLANES_AGENT_TOKEN:-${PA_STARLANES_AGENT_TOKEN:-}}"
+  (
+    while true; do
+      echo "[starlanes] starting $(date -u +%FT%TZ) on port $STARLANES_PORT"
+      PORT="$STARLANES_PORT" /usr/local/node20/bin/node /app/games/starlanes/server.js
+      echo "[starlanes] exited ($?) - restarting in 5s"
+      sleep 5
+    done
+  ) >> /data/logs/starlanes.log 2>&1 &
+  echo "StarLanes: bundled, port $STARLANES_PORT (log: /data/logs/starlanes.log)"
+fi
+
 # ---- HTTPS (optional) -----------------------------------------------------
 # Caddy fronts the dashboard when PA_TLS_DOMAIN is set AND a certificate is in
 # /data/caddy (e.g. from `tailscale cert`). Without both, HTTP on PA_UI_PORT is

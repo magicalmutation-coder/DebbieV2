@@ -14,7 +14,7 @@
     "steps": [
       [
         "Add a name",
-        "Settings > Caddy sites. Each row is a host name, the upstream it forwards to (host.docker.internal:3100 for StarLanes, :3001 for Tap-Tap, or any address), a TLS mode, and whether the player sign-in page is served on that name. Apply writes /data/caddy/sites.json, regenerates the Caddyfile and reloads Caddy - no rebuild."
+        "Settings > Caddy sites. Each row is a host name, the upstream it forwards to (127.0.0.1:3100 for the bundled StarLanes, host.docker.internal:3001 for Tap-Tap, or any address), a TLS mode, and whether the player sign-in page is served on that name. Apply writes /data/caddy/sites.json, regenerates the Caddyfile and reloads Caddy - no rebuild."
       ],
       [
         "TLS modes",

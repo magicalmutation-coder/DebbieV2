@@ -1,0 +1,20 @@
+# Keep the build context small and honest.
+#
+# games/starlanes is a *copy* of the StarLanes repo, synced by
+# scripts/sync-starlanes.sh before a build so the game ships inside the agent
+# image. Its node_modules are rebuilt in the image (better-sqlite3 is a native
+# module), so the synced copy must not carry any, and its saves never belong in
+# a build context.
+games/starlanes/node_modules
+games/starlanes/.git
+games/starlanes/data
+games/starlanes/*.db
+games/starlanes/*.db-wal
+games/starlanes/*.db-shm
+games/starlanes/coverage
+
+# The games compose stacks are run on the host, not baked in.
+games/*.yml
+games/.env
+
+.git

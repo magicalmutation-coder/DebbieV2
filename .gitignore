@@ -48,3 +48,7 @@ app/.playwright-mcp/
 __pycache__/
 *.pyc
 node_modules/
+
+# StarLanes is synced into the build context by scripts/sync-starlanes.sh.
+# The game lives in its own repository; this copy is a build input.
+games/starlanes/

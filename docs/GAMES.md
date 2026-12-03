@@ -1,18 +1,67 @@
-# Games: containers plus thin apps
+# Games: one bundled game, one external
 
-The games are **not** part of the agent container. Each one is a separate Docker
-stack with its own port, saves and restart policy; the dashboard only carries a
-small app that shows it and offers a link.
+**StarLanes ships inside the agent container.** The whole product is one image
+and one volume: `entrypoint.sh` starts the game on `127.0.0.1:3100`, restarts it
+if it exits, and logs to `/data/logs/starlanes.log`. Caddy and the launcher talk
+to it over loopback, so its port is never published.
+
+**Tap-Tap Adventure is still its own stack** (`games/docker-compose.yml`): a
+Next.js client, a socket.io server and MySQL are too much to weld into the agent,
+and its client wants Caddy to split `/socket.io/` off to the game server (see
+"A game can be two processes" below).
 
 ```
-games/docker-compose.yml          the game stacks (StarLanes, Tap-Tap Adventure)
-games/.env(.example)              the game owner account, LLM wiring, host paths
+Dockerfile                        node20 stage + games/starlanes -> /app/games/starlanes
+scripts/sync-starlanes.sh         copies the game repo into the build context
+entrypoint.sh                     starts StarLanes (PA_STARLANES=0 turns it off)
+games/docker-compose.yml          Tap-Tap; the StarLanes service is kept, commented
 app/modules/starlanes/            the launcher app: page, status/telemetry routes, tools
-pas/starlanes/                    the same app, published to the App Store
 ```
 
 The **apps** are documented in `MENUS.md` (where they sit on the bar) and
-`STORE.md` (how the package is published). This file is about the containers.
+`STORE.md` (how the package is published). This file is about the runtime.
+
+## Why StarLanes is bundled and Tap-Tap is not
+
+| | StarLanes | Tap-Tap |
+|---|---|---|
+| runtime | one Node process, sqlite | Next.js + socket.io + MySQL 8 |
+| size | ~0.5 GB | ~3.9 GB across three images |
+| needs | nothing external | a database server beside it |
+
+One container is portable; the deciding question is what has to be inside it. A
+game that is a single process and a single file is cheap to bundle. Three
+services, one of them MySQL, would make the agent image ~10 GB and make every
+game restart an agent restart.
+
+**Node version matters.** The agent image's own Node is 18; `better-sqlite3` is a
+native module and the game's binding is built for Node 20 (ABI 115). The image
+therefore carries a Node 20 binary at `/usr/local/node20/bin/node` and starts the
+game with it. Building the game's `node_modules` in the image (not copying them)
+is what keeps that correct.
+
+### Moving the database in (the WAL trap)
+
+The standalone game ran in WAL mode, so its recent writes - every account,
+password and setting - lived in `starlanes.db-wal`, not in `starlanes.db`.
+Copying only the `.db` file gives you a database from an earlier checkpoint, and
+if a `-wal` from a freshly created database is present, SQLite replays *that*
+over your copy and the data silently vanishes.
+
+Migrate `.db`, `.db-wal` and `.db-shm` **together**, with nothing holding the
+database open:
+
+```
+docker stop debbiev2
+sudo cp /var/lib/docker/volumes/starlanes-data/_data/starlanes.db* /home/operator/migrate/
+docker run --rm --entrypoint sh -v debbiev2_debbiev2-state:/data -v /home/operator/migrate:/src \
+  debbiev2:local -c 'mkdir -p /data/starlanes && cp /src/starlanes.db* /data/starlanes/'
+docker start debbiev2
+```
+
+The old `starlanes-data` volume is left alone as the backup. Note the compose
+project prefix in the volume name: `debbiev2_debbiev2-state`, not
+`debbiev2-state`.
 
 ## What a game costs in inference
 

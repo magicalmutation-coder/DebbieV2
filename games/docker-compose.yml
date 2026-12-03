@@ -12,35 +12,36 @@ name: games
 
 services:
   # --- StarLanes (space trading) -------------------------------------------
-  starlanes:
-    image: starlanes:latest
-    container_name: starlanes
-    restart: unless-stopped
-    ports:
-      - "3100:3100"
-    environment:
-      PORT: "3100"
-      STARLANES_DB: /data/starlanes.db
-      # The owner of the game is the same person who owns the dashboard, not a
-      # second account: STARLANES_ADMIN_USER is seeded as the game's admin.
-      # STARLANES_ADMIN_SYNC=1 pushes the password on boot (password columns
-      # only, so an authenticator on the account survives).
-      STARLANES_ADMIN_USER: ${STARLANES_ADMIN_USER:-owner}
-      STARLANES_ADMIN_PASS: ${STARLANES_ADMIN_PASS:-admin}
-      STARLANES_ADMIN_SYNC: ${STARLANES_ADMIN_SYNC:-1}
-      # Shared secret for POST /api/internal/owner: the dashboard's Settings page
-      # can set the owner password without knowing the current one. Keep it equal
-      # to PA_STARLANES_AGENT_TOKEN in the dashboard's .env.
-      STARLANES_AGENT_TOKEN: ${STARLANES_AGENT_TOKEN:-}
-      # The AI captains need an LLM. Use the Ollama already running on the
-      # host (it has the models); the game's own sidecar is optional.
-      STARLANES_PROVIDER: ${STARLANES_PROVIDER:-ollama}
-      STARLANES_LLM_URL: ${STARLANES_LLM_URL:-http://host.docker.internal:11434}
-      STARLANES_MODEL: ${STARLANES_MODEL:-gemma4:e2b-it-qat}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    volumes:
-      - starlanes-data:/data
+  # NOT RUN HERE ANY MORE. The game is bundled inside the agent image
+  # (entrypoint.sh starts it on 127.0.0.1:3100) so the whole product is one
+  # container and one volume. This service is kept commented so an existing
+  # install can still bring it back as a separate container by uncommenting it -
+  # do not run both at once: two copies share nothing, and the bundled one is
+  # the one Caddy and the launcher talk to.
+  #
+  # The old volume `starlanes-data` still holds the last standalone database and
+  # is the backup taken during the migration.
+  #
+  # starlanes:
+  #   image: starlanes:latest
+  #   container_name: starlanes
+  #   restart: unless-stopped
+  #   ports:
+  #     - "3100:3100"
+  #   environment:
+  #     PORT: "3100"
+  #     STARLANES_DB: /data/starlanes.db
+  #     STARLANES_ADMIN_USER: ${STARLANES_ADMIN_USER:-owner}
+  #     STARLANES_ADMIN_PASS: ${STARLANES_ADMIN_PASS:-admin}
+  #     STARLANES_ADMIN_SYNC: ${STARLANES_ADMIN_SYNC:-1}
+  #     STARLANES_AGENT_TOKEN: ${STARLANES_AGENT_TOKEN:-}
+  #     STARLANES_PROVIDER: ${STARLANES_PROVIDER:-ollama}
+  #     STARLANES_LLM_URL: ${STARLANES_LLM_URL:-http://host.docker.internal:11434}
+  #     STARLANES_MODEL: ${STARLANES_MODEL:-gemma4:e2b-it-qat}
+  #   extra_hosts:
+  #     - "host.docker.internal:host-gateway"
+  #   volumes:
+  #     - starlanes-data:/data
 
   # --- Tap-Tap Adventure ---------------------------------------------------
   # The repository stays at its own path; its data and public/ are mounted so

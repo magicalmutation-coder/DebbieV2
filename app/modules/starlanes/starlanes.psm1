@@ -18,7 +18,7 @@ if (Test-Path -LiteralPath $script:HttpModule) {
     Import-Module $script:HttpModule -Force -DisableNameChecking -WarningAction SilentlyContinue
 }
 
-$script:StatusUrl = 'http://host.docker.internal:3100/'
+$script:StatusUrl = 'http://127.0.0.1:3100/'
 
 # One cached game session: the login cookie lasts 7 days, we refresh at 20 min
 # so a restart of the game (which keeps its users, not its sessions) is picked
@@ -425,16 +425,27 @@ function Invoke-ModuleRoute {
 
     if ($Method -eq 'GET' -and $action -eq 'status') {
         $s = Test-StarLanes
-        # The page needs a URL its own browser can reach; it overrides the host
-        # itself, so the server value is information, not the link.
+        # The page needs a URL its own browser can reach. The game is bundled in
+        # this container now, so its port is not published: the browser must go
+        # through the named site Caddy serves (lanes.<domain>). An install that
+        # still runs the game as its own container gets an empty value here and
+        # the page falls back to hostname:port.
+        $browser = ''
+        $lanesHost = [string]$env:PA_STARLANES_HOST
+        if (-not $lanesHost) {
+            $gamesDomain = [string]$env:PA_GAMES_DOMAIN
+            if ($gamesDomain) { $lanesHost = 'lanes.' + $gamesDomain }
+        }
+        if ($lanesHost) { $browser = 'https://' + $lanesHost }
         Send-JsonResponse $Ctx ([pscustomobject]@{
-            ok     = [bool]$s.ok
-            up     = [bool]$s.up
-            url    = $s.url
-            status = [int]$s.status
-            ms     = [int]$s.ms
-            title  = [string]$s.title
-            error  = [string]$s.error
+            ok         = [bool]$s.ok
+            up         = [bool]$s.up
+            url        = $s.url
+            browserUrl = $browser
+            status     = [int]$s.status
+            ms         = [int]$s.ms
+            title      = [string]$s.title
+            error      = [string]$s.error
         })
         return $true
     }

@@ -3,6 +3,16 @@
 # compat layer. One container, one /data volume — the whole thing is portable.
 FROM ollama/ollama:latest AS ollama-src
 
+# StarLanes runs INSIDE this container (one image, one volume, one thing to
+# move). Its dependencies are built here because better-sqlite3 is a native
+# module: the binding must match the Node major the game is run with (ABI 115 =
+# Node 20), and this image's own Node is 18. The source comes from
+# games/starlanes, synced out of the game repo by scripts/sync-starlanes.sh.
+FROM node:20-bookworm-slim AS starlanes-deps
+WORKDIR /sl
+COPY games/starlanes/package.json games/starlanes/package-lock.json* ./
+RUN npm ci --omit=dev --no-audit --no-fund || npm install --omit=dev --no-audit --no-fund
+
 # Trim the engine to CPU + Vulkan. The CUDA/ROCm trees are 4.4 GB and only help
 # when a GPU is passed through; keeping them out keeps the portable image usable
 # on a NAS or in the cloud. COPY from a stage so the removed files never land in
@@ -74,6 +84,13 @@ COPY --from=ollama-trim /usr/lib/ollama /usr/lib/ollama
 # Sources. app/ is a source-only snapshot of the working PowerAgent; the Copilot
 # bridge is the copy under app/bridges/copilot (the current, refresh-capable one).
 COPY app/ /app/
+
+# The bundled game: its own Node 20 runtime, the source, and the node_modules
+# built above. Kept out of /app's PATH on purpose - nothing else in the app
+# should start using a second Node by accident.
+COPY --from=starlanes-deps /usr/local/bin/node /usr/local/node20/bin/node
+COPY games/starlanes/ /app/games/starlanes/
+COPY --from=starlanes-deps /sl/node_modules /app/games/starlanes/node_modules
 
 # WhatsApp bridge: neonize speaks the phone's own protocol (no Node, no browser).
 # faster-whisper (voice-note transcription) is optional and ~600 MB, so it is left

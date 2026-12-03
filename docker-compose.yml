@@ -64,15 +64,24 @@ services:
       PA_AGENT_EMAIL: ${PA_AGENT_EMAIL:-}
       PA_PLEX_URL: ${PA_PLEX_URL:-}
       PA_UNIFI_URL: ${PA_UNIFI_URL:-}
-      # The StarLanes launcher logs in to the game server-side to read the
-      # galaxy telemetry (the same owner account the game seeds). Keep these
-      # equal to STARLANES_ADMIN_USER / STARLANES_ADMIN_PASS in games/.env.
-      PA_STARLANES_URL: ${PA_STARLANES_URL:-http://host.docker.internal:3100}
+      # --- StarLanes, bundled ------------------------------------------------
+      # The game runs INSIDE this container (entrypoint.sh starts it as a child
+      # process on 127.0.0.1:3100), so the launcher and the agent's tools reach
+      # it over loopback. PA_STARLANES=0 switches it off.
+      PA_STARLANES: ${PA_STARLANES:-1}
+      PA_STARLANES_URL: ${PA_STARLANES_URL:-http://127.0.0.1:3100}
+      PA_STARLANES_PORT: ${PA_STARLANES_PORT:-3100}
+      # The game's own admin identity (seeded on first boot only) and the
+      # service token its internal endpoint checks. SYNC stays 0 so a password
+      # set inside the game is never overwritten by a restart.
+      STARLANES_ADMIN_USER: ${STARLANES_ADMIN_USER:-owner}
+      STARLANES_ADMIN_PASS: ${STARLANES_ADMIN_PASS:-}
+      STARLANES_ADMIN_SYNC: ${STARLANES_ADMIN_SYNC:-0}
+      # The launcher logs in server-side for telemetry; same owner account.
       PA_STARLANES_USER: ${PA_STARLANES_USER:-owner}
       PA_STARLANES_PASS: ${PA_STARLANES_PASS:-}
-      # Service token for the game's internal endpoint: lets Settings > Games
-      # change the owner password without knowing the current one.
       PA_STARLANES_AGENT_TOKEN: ${PA_STARLANES_AGENT_TOKEN:-}
+      PA_TAPTAP_PORT: ${PA_TAPTAP_PORT:-3001}
       # LAN names. Set PA_GAMES_DOMAIN (e.g. example.co.uk) and Caddy serves
       # lanes.<domain> / ttg.<domain> on port 80. Blank disables the block.
       PA_GAMES_DOMAIN: ${PA_GAMES_DOMAIN:-}
