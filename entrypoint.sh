@@ -266,10 +266,41 @@ if [ "${PA_STARLANES:-1}" = "1" ] && [ -f /app/games/starlanes/server.js ]; then
 fi
 
 # ---- HTTPS (optional) -----------------------------------------------------
-# Caddy fronts the dashboard when PA_TLS_DOMAIN is set AND a certificate is in
-# /data/caddy (e.g. from `tailscale cert`). Without both, HTTP on PA_UI_PORT is
-# still served and nothing changes.
+# Names served by this container must resolve to the box, inside the container.
+# Do not rely on the router here: systemd-resolved on the host answers a name
+# that the public zone publishes as a CNAME (lanes -> nas-02...), and the
+# router's own entry for that CNAME points at another machine. Windows takes the
+# A record and works; every Linux resolver follows the alias and lands elsewhere.
+# So each host in the site list gets a hosts entry pointing at the LAN address
+# this container is published on - which is the one the browser uses too.
+if [ -n "${PA_LAN_IP:-}" ] && [ -f /data/caddy/sites.json ]; then
+  python3 - "$PA_LAN_IP" <<'PY' || true
+import json, sys
+ip = sys.argv[1]
+try:
+    sites = json.load(open("/data/caddy/sites.json", encoding="utf-8"))
+except Exception:
+    sites = []
+lines = []
+for s in sites if isinstance(sites, list) else []:
+    host = str(s.get("host") or "").strip().lower()
+    if host and host not in ("localhost",):
+        lines.append(ip + "\t" + host)
+if lines:
+    try:
+        with open("/etc/hosts", "a", encoding="utf-8") as f:
+            f.write("\n# named sites served by this container\n")
+            f.write("\n".join(lines) + "\n")
+        print("[hosts] " + ", ".join(lines).replace(ip, ip + " ->"))
+    except Exception as exc:
+        print("[hosts] could not write /etc/hosts: %s" % exc)
+PY
+fi
+
 if [ -n "${PA_TLS_DOMAIN:-}" ]; then
+  # Caddy fronts the dashboard when PA_TLS_DOMAIN is set AND a certificate is in
+  # /data/caddy; the named LAN sites need only the generated Caddyfile. Without a
+  # domain, HTTP on PA_UI_PORT is still served and nothing changes.
   # Landing page for guests: seeded once, then owned by the operator.
   mkdir -p /data/public
   if [ ! -f /data/public/index.html ]; then

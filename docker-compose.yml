@@ -40,6 +40,7 @@ services:
       PA_COPILOT_PORT: "8100"
       # HTTPS host name. Leave empty for plain HTTP; set it (plus cert.pem and
       # key.pem in /data/caddy) to run Caddy in front of the dashboard.
+      PA_LAN_IP: ${PA_LAN_IP:-}
       PA_TLS_DOMAIN: ${PA_TLS_DOMAIN:-}
       # 1 requires an authenticator code for remote sign-in. Leave 0 until you
       # have set one up in Settings > Security.
