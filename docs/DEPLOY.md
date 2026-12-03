@@ -38,6 +38,29 @@ docker logs -f debbiev2
 The container uses `restart: unless-stopped`, so it returns after a reboot. Unlike
 the old stack, no other container needs to be running for it to work.
 
+### Wait for the app before believing anything is down
+
+A recreate leaves a window of twenty to thirty seconds where **every** route
+fails, including the ones Caddy answers itself. It is not a broken deploy, and
+it is very easy to misread as one:
+
+- the bundled StarLanes starts early, so `:3100` and `:10000` answer 200 while
+  the dashboard behind them is still loading;
+- Caddy serves `:8443`/`:7795` pages from its own config, so a page that looks
+  fine can still have nothing behind it;
+- `GET /api/settings` returning 502 rather than Caddy's own 404 is the tell that
+  Caddy has not started yet, not that the allowlist changed.
+
+The gate that actually means "the app is up" is:
+
+```sh
+docker exec debbiev2 curl -s -o /dev/null -w '%{http_code}\n' \
+  http://127.0.0.1:7795/api/auth/state      # 401 = up and gated, 000 = not yet
+```
+
+`401` is a pass: the route exists and is refusing an anonymous caller. `000`
+means the listener is not there yet, so wait and ask again.
+
 ## QNAP NAS
 
 Clone the repo into a shared folder, then run the same two commands over SSH.
