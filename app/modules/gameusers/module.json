@@ -2,7 +2,7 @@
   "name": "gameusers",
   "label": "Game users",
   "description": "The people who can sign in to the games: one identity per person, separate from the operator account, with contact fields, notes, block and password reset, and a signed session. Games are told who is playing; they never see the password. Player management lives in Settings > Game users.",
-  "version": "1.3",
+  "version": "1.6",
   "enabledByDefault": true,
   "category": "Games",
   "symbol": "contacts",
@@ -21,6 +21,14 @@
         "Each row has its own actions: block stops a sign-in without deleting the record, reset sets a new password (an authenticator already set up is kept), remove deletes the player. Notes are for the operator and never reach the player."
       ],
       [
+        "Let people sign themselves up",
+        "Settings > Games > \"Let people create a player account\" turns on a create-account link on /games/login. The account stays inert until the address given is confirmed by the link in the welcome email, so an account cannot be made for a mailbox someone does not control. \"Only allow these email domains\" narrows who may sign up; blank accepts any address that can receive mail. Leave it off unless the games address is reachable from outside your own network."
+      ],
+      [
+        "Choose what the hub offers",
+        "Settings > Game users > \"Games on the player hub\" is the list a signed-in player sees at /games. A row with no address is resolved from the games domain; a row that cannot resolve is left off the hub rather than shown as a dead link, and is marked \"cannot resolve - hidden\" here so you can see why. Order is low to high."
+      ],
+      [
         "Separate from the agent",
         "A player is not an operator: this directory has no access to the dashboard, settings, jobs or the shell. The operator account in Settings > Security is a different store."
       ]
@@ -28,7 +36,11 @@
     "fixes": [
       [
         "A player cannot sign in",
-        "Check the status (blocked?), the password (reset it here) and whether an authenticator is on - if it is, the six-digit code is required. Five wrong passwords lock the player for five minutes; the lock clears itself or resets."
+        "Check the status (blocked?), the password (reset it here) and whether an authenticator is on - if it is, the six-digit code is required. Five wrong passwords lock the player for five minutes; the lock clears itself or resets. A player who signed up but never opened the confirmation link is 'pending': the sign-in page offers to send the link again."
+      ],
+      [
+        "The welcome email never arrived",
+        "Nothing is sent unless email works: Settings > Agent comms (SMTP) or a signed-in Microsoft 365 account. The account is still created, and the sign-in page can resend once mail works. Check the welcome link's base address too - Settings > Games > \"Address used in welcome emails\" must be an address the person can open, not 127.0.0.1."
       ]
     ],
     "shortcuts": [],

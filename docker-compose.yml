@@ -11,6 +11,11 @@ services:
       # Games-only vhost for Tailscale Funnel. Funnel owns host 443 and
       # terminates TLS there, so the container must NOT publish 443/80.
       - "8443:8443"
+      # The bundled StarLanes, reachable on the host's loopback only, so Tailscale
+      # Funnel can publish it at its own origin (funnel --https=10000). Loopback
+      # because the game must not also be open on the LAN: the only way in should
+      # be the hub's signed hand-off. Nothing else binds this port.
+      - "127.0.0.1:13100:3100"
       # LAN names (lanes./ttg.) bind the LAN address only: Tailscale owns 443
       # on the tailnet address, so publishing 0.0.0.0:443 would collide. Port 80
       # redirects to https; 443 is Caddy's internal-CA TLS vhost (container 8444).
@@ -83,6 +88,10 @@ services:
       PA_STARLANES_PASS: ${PA_STARLANES_PASS:-}
       PA_STARLANES_AGENT_TOKEN: ${PA_STARLANES_AGENT_TOKEN:-}
       PA_TAPTAP_PORT: ${PA_TAPTAP_PORT:-3001}
+      # Closed game sign-up. Players arrive through the hub's signed hand-off
+      # (gameusers bridge), and an open /register would let anyone who finds the
+      # public port make their own account, bypassing the invitation entirely.
+      STARLANES_ALLOW_REGISTER: "false"
       # LAN names. Set PA_GAMES_DOMAIN (e.g. example.co.uk) and Caddy serves
       # lanes.<domain> / ttg.<domain> on port 80. Blank disables the block.
       PA_GAMES_DOMAIN: ${PA_GAMES_DOMAIN:-}

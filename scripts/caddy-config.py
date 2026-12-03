@@ -33,6 +33,35 @@ AUTH_PATHS = (
     "/assets/theme.css /assets/qrcode.js /assets/embed.js"
 )
 
+# The only player routes a guest may reach on the public vhost. Everything else
+# under /api/ is answered 404 there, so the dashboard, settings, jobs and the
+# agent are not merely unauthorised - they are not routed to the app at all.
+#
+# This list is deliberately explicit rather than /api/modules/gameusers/*: the
+# operator routes (list, add, reset, block, catalog) live under the same prefix,
+# and a wildcard would put the decision entirely inside the app. Two gates is
+# the point.
+PUBLIC_PLAYER_PATHS = (
+    "/games /games/* "
+    "/api/modules/gameusers/login "
+    "/api/modules/gameusers/me "
+    "/api/modules/gameusers/logout "
+    "/api/modules/gameusers/bridge "
+    "/api/modules/gameusers/games "
+    "/api/modules/gameusers/signup "
+    "/api/modules/gameusers/verify "
+    "/api/modules/gameusers/verify/resend "
+    "/api/modules/gameusers/totp/*"
+)
+
+# The sign-in page loads the shared theme and the QR library; the hub is
+# self-contained. Nothing here may be framed or used as a form target off-origin.
+PLAYER_CSP = (
+    "default-src 'self'; img-src 'self' data:; "
+    "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+    "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+)
+
 
 def default_sites():
     if not GAMES_DOMAIN:
@@ -74,9 +103,18 @@ def public_block():
 \t\treverse_proxy 127.0.0.1:%(port)s
 \t}
 
-\t# Player sign-in: the one account page a guest may see.
-\t@player path /games/login /api/modules/gameusers/login /api/modules/gameusers/me /api/modules/gameusers/logout /api/modules/gameusers/bridge
+\t# Player sign-in and the player hub: the only account pages a guest may see.
+\t# /games is the hub for a signed-in player and the Game House lobby for the
+\t# dashboard - the app decides, because only it can see the session cookie.
+\t@player path %(player)s
 \thandle @player {
+\t\theader {
+\t\t\tX-Content-Type-Options nosniff
+\t\t\tX-Frame-Options DENY
+\t\t\tReferrer-Policy no-referrer
+\t\t\tX-Robots-Tag noindex
+\t\t\tContent-Security-Policy "%(csp)s"
+\t\t}
 \t\treverse_proxy 127.0.0.1:%(port)s
 \t}
 
@@ -97,7 +135,7 @@ def public_block():
 \t\tfile_server
 \t}
 }
-""" % {"port": UI_PORT}
+""" % {"port": UI_PORT, "player": PUBLIC_PLAYER_PATHS, "csp": PLAYER_CSP}
 
 
 def auth_block(enabled):

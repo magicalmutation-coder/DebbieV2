@@ -74,15 +74,75 @@ to the container's `8443`.
 1. In the tailnet admin, allow Funnel for this node.
 2. On the host: `sudo tailscale funnel --bg 8443`
 3. Set `PA_TLS_DOMAIN=<machine>.<tailnet>.ts.net` (see `.env`) and restart. The
-   entrypoint starts Caddy on 8443 with an allowlist:
-   - `/api/modules/games*`, `/assets/*`, `/favicon.ico` → forwarded
-   - everything else → 404
+   entrypoint starts Caddy on 8443 with an explicit allowlist
+   (`scripts/caddy-config.py`, `PUBLIC_PLAYER_PATHS`):
+   - `/games`, `/games/*` → the player hub and sign-in page
+   - `/api/modules/gameusers/{login,me,logout,bridge,games,signup,verify,verify/resend,totp/*}`
+   - `/api/modules/games*`, `/assets/*` → the Game House API and shared assets
+   - everything else → 404, answered by Caddy itself
 4. Set `games.guestUrl` to `https://<machine>.<tailnet>.ts.net`; invite links are
-   built from it.
+   built from it. Set `games.hubUrl` to the same address, or the confirmation
+   link in a welcome email points at whatever host the sign-up arrived on.
 
 Do **not** publish 443/80 from the container: Tailscale owns 443 on the host.
 The allowlist is what keeps the dashboard, settings and agent private while the
-game board is public. A seat link is a bearer token — hand it only to the guest.
+player hub is public. It is deliberately a list of routes and not
+`/api/modules/gameusers/*`: the operator routes (`list`, `add`, `reset`,
+`block`, `catalog`) live under that same prefix, so a wildcard would move the
+whole decision inside the app. `core/90-auth.ps1` keeps a matching
+`$publicPlayer` allowlist — the same request is checked twice.
+
+A seat link is a bearer token — hand it only to the guest. The player hub is
+different: it needs a signed-in player, and `GET /api/modules/gameusers/games`
+answers 401 to a stranger.
+
+A game can be published at its own origin on a second Funnel port
+(`https://<machine>.<tailnet>.ts.net:10000`). The ports block publishes the
+bundled StarLanes on host loopback for exactly this:
+
+```yaml
+      - "127.0.0.1:13100:3100"     # bundled game, Funnel target, not on the LAN
+```
+
+```sh
+sudo tailscale funnel --bg --https=10000 http://127.0.0.1:13100
+```
+
+The game's own registration stays closed (`STARLANES_ALLOW_REGISTER: "false"` in
+the same compose file) so the hub's signed hand-off is the only way in. See
+`GAMES.md` for the details, including why the target is 13100 and not 3100.
+
+## Shipping a change to a module
+
+`app/modules/` is a **seed**, not the live code. On boot the entrypoint replaces
+`/app/modules` with a symlink to `/data/modules`, and `scripts/modules-sync.py`
+copies a module from the image into the volume only when
+
+- the volume does not have it yet, or
+- the image's `module.json` **version is strictly newer** than the volume's.
+
+So editing `app/modules/<name>/*` and rebuilding changes nothing on an install
+that already has that module: the volume copy keeps winning and the app runs the
+old code. A rebuild that reports `[modules] 0 installed, 0 upgraded` is telling
+you exactly that.
+
+To ship a module change:
+
+1. edit the module;
+2. **bump `version` in that module's `module.json`** (patch level is enough);
+3. `docker compose build debbiev2 && docker compose up -d debbiev2`;
+4. confirm it took — the boot log must say `[modules] <name>: upgraded …`, and
+   the hash inside the container must match the repo:
+
+```sh
+docker logs --since 3m debbiev2 | grep '\[modules\]'
+docker exec debbiev2 sha256sum /data/modules/<name>/<file>
+sha256sum app/modules/<name>/<file>          # must be the same hash
+```
+
+Files outside `app/modules` — `app/core`, `app/config.psm1`, `scripts/*` — are
+baked straight into the image and need only a rebuild.
+
 
 ## Moving between hosts
 

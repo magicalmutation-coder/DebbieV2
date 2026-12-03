@@ -65,8 +65,7 @@
   <h2>Games you can play</h2>
   <div class="grid" id="list"></div>
   <div class="empty" id="none" style="display:none">
-    No games are published for players yet. Ask the person who runs this
-    machine to add one in <b>Settings &gt; Game users</b>.
+    No games have been published for players yet. Check back soon.
   </div>
   <div class="msg" id="msg"></div>
 
@@ -88,7 +87,9 @@ function render(games) {
   for (const g of games) {
     const a = document.createElement('a');
     a.className = 'card';
-    a.href = g.url;
+    // A game with an identity bridge is entered through it, so the player
+    // arrives already signed in; a game without one is linked directly.
+    a.href = g.play || g.url;
     // Same origin or a different host, both are legitimate; a new tab keeps the
     // hub open so a player can come back and pick something else.
     a.target = '_blank';

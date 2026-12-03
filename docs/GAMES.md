@@ -302,10 +302,74 @@ port forwarding, or a tunnel — the subdomain work in `TODO.md`.
 The Game House's invite links (`/play/`, `/api/modules/games/*`) are unchanged
 and still work without an account.
 
+### The player hub at `/games`
+
+A signed-in player lands on `/games`, which lists the games the operator has
+published and nothing else. The list is rows in `hub_games`, edited in
+**Settings > Game users > "Games on the player hub"** — so adding or hiding a
+game needs no code change and no restart.
+
+A card for a game that has an identity bridge links to
+`/api/modules/gameusers/bridge?game=<key>`, so the player arrives in the game
+already signed in. A game without a bridge is linked at its own address and
+keeps its own login. Which is which comes from `Get-BridgePort` — the same
+function the bridge route uses, so the card and the route cannot disagree.
+
+The address a card points at is resolved in this order:
+
+1. the row's own `url`, if the operator typed one;
+2. `games.starlanesUrl` / `games.taptapUrl` from Settings > Games;
+3. `https://<game>.<PA_GAMES_DOMAIN>`.
+
+A row that resolves to nothing is **left off the hub** rather than shown as a
+dead link; Settings shows it as "cannot resolve - hidden" so the operator can
+see why.
+
+The bridge redirect uses the configured `games.<key>Url` as its base. That
+matters behind Funnel: the hub's own host and the loopback port mean nothing to
+a guest, so an operator-set public address is the only one that works.
+
+### Publishing a game to the internet
+
+The Funnel vhost serves the hub, not the games. To let a guest actually play,
+the game needs a public address of its own. StarLanes gets one on a second
+Funnel port, without moving off loopback:
+
+```sh
+# the port publish lives in docker-compose.yml:
+#   - "127.0.0.1:13100:3100"      # bundled StarLanes, host loopback only
+sudo tailscale funnel --bg --https=10000 http://127.0.0.1:13100
+# then Settings > Games > StarLanes address =
+#   https://<machine>.<tailnet>.ts.net:10000
+```
+
+Two details that matter:
+
+- **13100, not 3100.** The bundled game runs *inside the `debbiev2` container*
+  on its own 3100. A standalone `starlanes` compose stack also publishes host
+  `3100`; pointing Funnel at `127.0.0.1:3100` would serve that other instance,
+  which has a different database and no bridge token. The loopback publish of
+  the bundled one is `127.0.0.1:13100`.
+- **Loopback, not `0.0.0.0`.** The game must not also be open on the LAN: the
+  only way in should be the hub's signed hand-off.
+
+Because that address is reachable by anyone who learns it, the game's own
+sign-up is closed in `docker-compose.yml`:
+
+```yaml
+      STARLANES_ALLOW_REGISTER: "false"
+```
+
+With registration closed, `POST /register` answers 403 and the only way in is
+the hub's hand-off. Tap-Tap has no bridge, so publishing it publicly means its
+own login is the front door; leave it hidden on the hub until it has one.
+
 ## Public access
 
-Today the private dashboard and the games are reachable over the tailnet. Making
-the games public needs subdomains; see `TODO.md` item 1.
+Today the private dashboard and the games are reachable over the tailnet. The
+public Funnel host serves the player hub, sign-in and sign-up; making a
+particular game reachable there needs the address above. See `TODO.md` item 1
+for the subdomain work.
 
 ## A game can be two processes (Tap-Tap is)
 

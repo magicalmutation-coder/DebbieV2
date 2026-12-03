@@ -44,6 +44,30 @@ function Get-PeopleNow {
     return ((Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'))
 }
 
+function ConvertTo-PeopleTime {
+    # Compare stored timestamps as real times, never as text.
+    #
+    # PowerShell 7's ConvertFrom-Json turns a "2026-12-03T14:25:00Z" column into a
+    # [datetime], so "[string]$row.verify_exp" is a LOCAL short date such as
+    # "03/12/2026 14:25:00". Comparing that with the ISO text Get-PeopleNow returns
+    # compares '0' with '2' and decides every future timestamp is in the past - the
+    # confirmation link said "expired" the moment it was made, and the five-attempt
+    # lockout never engaged. Convert both sides to UTC and compare those.
+    param($Value)
+
+    if ($null -eq $Value) { return $null }
+    if ($Value -is [datetime]) { return ([datetimeoffset]$Value).UtcDateTime }
+    if ($Value -is [datetimeoffset]) { return $Value.UtcDateTime }
+    $s = ([string]$Value).Trim()
+    if (-not $s) { return $null }
+    $dto = [datetimeoffset]::MinValue
+    if ([datetimeoffset]::TryParse($s, [System.Globalization.CultureInfo]::InvariantCulture,
+            [System.Globalization.DateTimeStyles]::AssumeUniversal, [ref]$dto)) {
+        return $dto.UtcDateTime
+    }
+    return $null
+}
+
 function Invoke-PeopleQuery {
     param([string]$Sql)
     $out = & (Get-PeopleSqlite) -json (Get-PeopleDbPath) $Sql 2>&1
@@ -415,7 +439,8 @@ function Invoke-PersonLogin {
     $fail = { param($why) Write-PeopleLog $Ctx $name 'login-fail' $why; [pscustomobject]@{ ok = $false; error = 'wrong name or password' } }
 
     if (-not $row) { return (& $fail 'no such player') }
-    if ($row.lock_until -and ([string]$row.lock_until) -gt (Get-PeopleNow)) {
+    $lock = ConvertTo-PeopleTime $row.lock_until
+    if ($lock -and $lock -gt [datetime]::UtcNow) {
         return [pscustomobject]@{ ok = $false; error = 'too many attempts - try again later' }
     }
     if (-not (Test-PersonPassword $Password ([string]$row.salt) ([string]$row.hash) ([int]$row.iter))) {
@@ -501,6 +526,12 @@ function Get-HubGames {
             label       = [string]$r.label
             description = [string]$r.description
             url         = $u
+            # What the card actually links to. A game with an identity bridge is
+            # entered through it, so the player arrives already signed in; a game
+            # without one is linked directly and keeps its own login. Get-BridgePort
+            # is the same list the bridge route uses, so the two cannot disagree.
+            play        = $(if (Get-BridgePort ([string]$r.key)) { '/api/modules/gameusers/bridge?game=' + [uri]::EscapeDataString([string]$r.key) } else { $u })
+            bridge      = [bool](Get-BridgePort ([string]$r.key))
             # The stored value, so the editor can show "blank = work it out"
             # instead of a resolved address the operator never typed.
             stored      = [string]$r.url
@@ -756,7 +787,8 @@ function Invoke-PersonVerify {
     $rows = @(Invoke-PeopleQuery ('SELECT id,name,status,email,verify_exp FROM people WHERE verify_token=' + (ConvertTo-PeopleSql $h)))
     if (-not $rows.Count) { return [pscustomobject]@{ ok = $false; error = 'that link is not valid any more' } }
     $r = $rows[0]
-    if ([string]$r.verify_exp -and ([string]$r.verify_exp) -lt (Get-PeopleNow)) {
+    $exp = ConvertTo-PeopleTime $r.verify_exp
+    if ($exp -and $exp -lt [datetime]::UtcNow) {
         return [pscustomobject]@{ ok = $false; error = 'that link has expired' }
     }
     if ([string]$r.status -eq 'blocked') { return [pscustomobject]@{ ok = $false; error = 'this account has been blocked' } }
@@ -864,7 +896,16 @@ function Invoke-ModuleRoute {
             Write-PeopleLog $Ctx ([string]$p.name) ('bridge-' + $game) $(if ([int]$p.is_operator -eq 1) { 'operator' } else { '' })
             $hostName = [string]$Ctx.Request.Url.Host
             $domain = [string]$env:PA_GAMES_DOMAIN
-            if ($domain -and $hostName.EndsWith($domain, [StringComparison]::OrdinalIgnoreCase)) {
+            # Where the game can be reached from THIS browser. An address set by
+            # the operator wins: behind Funnel the game is not on the hub's host
+            # at all, so neither the hub host nor the loopback port means anything
+            # to a guest.
+            $base = ''
+            try { $base = [string](Get-ConfigValue $S ('games.' + $game + 'Url')) } catch { }
+            $base = $base.Trim().TrimEnd('/')
+            if ($base) {
+                $target = $base + '/auth/bridge?token=' + [uri]::EscapeDataString($token)
+            } elseif ($domain -and $hostName.EndsWith($domain, [StringComparison]::OrdinalIgnoreCase)) {
                 # A named game vhost: the game is proxied on the same origin, so
                 # keep the host and let Caddy route /auth/bridge to it. This also
                 # keeps the player's cookie on the same host.

@@ -67,6 +67,87 @@ Direct ports stay closed. A published `0.0.0.0:3100` would let anyone bypass the
 proxy and forge nothing, but it would also let them use the game's own weaker
 login. The gate is the proxy.
 
+## Signing up: an account that proves it owns its mailbox
+
+An operator can always add a player in **Settings > Game users**. The second
+door is open sign-up, and it is off unless someone turns it on:
+
+| Setting (`config.psm1`, Games section) | Meaning |
+|---|---|
+| `games.signup` | offer "create an account" on `/games/login`; default **off** |
+| `games.signupDomains` | comma list of allowed email domains; blank accepts any |
+| `games.verifyHours` | how long a confirmation link stays usable (1–168, default 24) |
+| `games.hubUrl` | the public address used to build the link in the welcome email |
+| `games.starlanesUrl` / `games.taptapUrl` | where the hub sends a player to play |
+
+The account is created **inert**: `people.status` is `pending` and
+`email_verified` is 0 until the link in the welcome email is opened. The link
+carries 32 random bytes; only the SHA-256 is stored in `people.verify_token`, so
+a copy of `jobs/games.db` cannot be turned back into working links. Opening it
+sets `status='active'` and clears the token, so a link works once. Asking for
+another replaces it.
+
+Three properties are deliberate, and each is the reason for a piece of code:
+
+- **An unconfirmed account cannot sign in.** `Get-PersonFromRequest` already
+  filters `status='active'`, so no session exists for a `pending` row even if a
+  cookie were forged. `Invoke-PersonLogin` says "confirm your email address"
+  only after the password was right, so it is not an enumeration oracle.
+- **The form cannot be used to list who has an account.** Signing up with an
+  address that is already on file answers exactly as a successful sign-up does;
+  so does `verify/resend` for a name that does not exist.
+- **One browser cannot hammer the door.** `signup_rate` counts sign-ups and
+  resends per client address per hour (5 each). It is a counter per caller, not
+  per email: an address has no identity until it is proved.
+
+Email reuses the transport the Game House already uses - the agentmail SMTP
+bridge first, then the signed-in Microsoft 365 account, both over loopback
+(`Send-PersonMail` mirrors `Send-GamesCode`). A feature module may not call
+another module's functions, only its HTTP API.
+
+## The player hub: `/games`
+
+`/games` answers two callers with one route. A dashboard session gets the Game
+House lobby it has always got. Anyone else gets `modules/gameusers/hub.html`,
+which lists the games the operator has published and nothing else.
+
+The catalogue is rows, not code (`hub_games`), because the set changes without
+the app changing:
+
+| Column | Use |
+|---|---|
+| `key` | stable id, also selects the fallback address |
+| `label`, `description` | what the card says |
+| `url` | explicit address; blank is resolved from `PA_GAMES_DOMAIN` |
+| `enabled` | hidden rows stay in the table but are not offered |
+| `sort` | low to high |
+
+A row whose address cannot be resolved is **left off the hub** rather than shown
+as a dead link; Settings > Game users shows it with "cannot resolve - hidden" so
+the operator can see why. `GET /api/modules/gameusers/games` is the player view
+(signed-in only); `GET|POST .../catalog` is the operator view and is never
+public.
+
+## The public surface, and the two gates
+
+Only these paths reach the app from the internet (`scripts/caddy-config.py`,
+`PUBLIC_PLAYER_PATHS`):
+
+```
+/games  /games/*
+/api/modules/gameusers/{login,me,logout,bridge,games,signup,verify,verify/resend}
+/api/modules/gameusers/totp/*
+/assets/*
+```
+
+Everything else under `/api/` is answered `404` by Caddy itself - the dashboard,
+settings, jobs and the agent are not merely unauthorised there, they are not
+routed. The list is explicit rather than `/api/modules/gameusers/*` precisely
+because the operator routes (`list`, `add`, `reset`, `block`, `catalog`) live
+under the same prefix: a wildcard would move the whole decision inside the app.
+`core/90-auth.ps1` keeps a matching `$publicPlayer` allowlist, so the same
+request is checked twice.
+
 ## Data we keep about a person
 
 Minimum, with a purpose for each field:
