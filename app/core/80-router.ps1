@@ -648,12 +648,51 @@ function Invoke-AgentScheduler {
             if ($pinMember -and $pinMember.model -and -not [string]$entry.model) { $model = [string]$pinMember.model }
             $pinDir = ''
             if ($pinMember -and -not $project) { $pinDir = Join-Path (Join-Path $S.Agent.Workspace 'crew') ([string]$pinMember.slug) }
-            $job = New-AgentJob -A $S.Agent -Objective $objective -Model $model -Engine $engineName `
-                -Host_ ([string]$S.Engines[$engineName].host) -ApiKey ([string]$S.Engines[$engineName].apiKey) -System $sys `
-                -MaxSteps 12 -MaxSeconds 600 -AutoApprove ([bool]$S.Yolo) `
-                -SecondEngine $secondEngine -SecondModel $secondModel -Offload $offload `
-                -Tools ([string]$entry.profile) -WorkingFolder $pinDir
-            Set-DeclaredContext $S $job $engineName
+
+            # Scheduled work is ONE run that keeps growing. A routine reopens its
+            # own transcript, so it has the history and context of its previous
+            # runs instead of leaving a new job in jobs/ every tick - the run list
+            # was becoming a wall of "weather" and "check mail" entries that each
+            # knew nothing about the last one.
+            #
+            # A tick that arrives while the previous one is still running is
+            # skipped rather than queued: a slow model must not build a backlog of
+            # the same task.
+            $prevId = ''
+            try {
+                $rs0 = Read-RoutineState $S
+                $pe = $rs0.PSObject.Properties[$key]
+                if ($pe -and $pe.Value) { $prevId = [string]$pe.Value.jobId }
+            } catch { }
+            $prev = $null
+            if ($prevId) { try { $prev = Get-AgentJob $S.Agent $prevId } catch { $prev = $null } }
+
+            if ($prev -and [string]$prev.schedule -eq $key -and [string]$prev.status -in @('running', 'queued')) {
+                try { Write-MonitorLog ('schedule ' + $key + ': still running as ' + $prevId + ' - skipping this tick') } catch { }
+                continue
+            }
+
+            if ($prev -and [string]$prev.schedule -eq $key) {
+                # Reopen: the objective of this tick is one more user turn on the
+                # same transcript. Model and engine follow the current settings, so
+                # changing Models by task still takes effect.
+                [void](Add-AgentJobTurn -A $S.Agent -Job $prev -Objective $objective)
+                $prev.model = $model
+                $prev.engine = $engineName
+                Set-DeclaredContext $S $prev $engineName
+                $job = $prev
+                try { Write-MonitorLog ('schedule ' + $key + ': continuing ' + $job.id + ' (' + (@($job.messages).Count) + ' messages)') } catch { }
+            } else {
+                # A routine runs under the Automated project, so the run list keeps
+                # the operator's own work and the machine's recurring work apart.
+                $autoProject = $(if ($pinMember) { $project } else { 'Automated' })
+                $job = New-AgentJob -A $S.Agent -Objective $objective -Model $model -Engine $engineName `
+                    -Host_ ([string]$S.Engines[$engineName].host) -ApiKey ([string]$S.Engines[$engineName].apiKey) -System $sys `
+                    -MaxSteps 12 -MaxSeconds 600 -AutoApprove ([bool]$S.Yolo) `
+                    -SecondEngine $secondEngine -SecondModel $secondModel -Offload $offload `
+                    -Tools ([string]$entry.profile) -WorkingFolder $pinDir -Project $autoProject
+                Set-DeclaredContext $S $job $engineName
+            }
             if ($pinMember) {
                 $job.crew = [string]$pinMember.slug
                 $job.crewName = [string]$pinMember.name
@@ -753,10 +792,12 @@ $script:AppGroupByName = @{
     'agent'         = 'chat';   'library'       = 'chat'
     'crew'          = 'chat';   'crewmap'       = 'chat'
     'proposals'     = 'chat'
+    # Notes is the notebook the model writes into, so it belongs beside the
+    # conversation, not with the general tools.
+    'notes'         = 'chat'
     'lab'           = 'llm';    'monitor'       = 'llm'
     'modellab'      = 'llm'
-    'editor'        = 'apps';   'notes'         = 'apps'
-    'daybook'       = 'apps';   'media'         = 'apps'
+    'editor'        = 'apps';   'daybook'       = 'apps';   'media'   = 'apps'
     'links'         = 'links';  'browser'       = 'links'
     'webcrawl'      = 'links';  'rss'           = 'links'
     'atlas'         = 'links';  'satellite'     = 'links'
@@ -1283,12 +1324,37 @@ function Invoke-AgentApi {
         $pinDir = ''
         if ($pinMember) { $pinDir = Join-Path (Join-Path $S.Agent.Workspace 'crew') ([string]$pinMember.slug) }
         try {
-            $job = New-AgentJob -A $S.Agent -Objective ([string]$routine.objective) -Model $model -Engine $engineName `
-                -Host_ ([string]$S.Engines[$engineName].host) -ApiKey ([string]$S.Engines[$engineName].apiKey) -System $sys `
-                -MaxSteps 16 -MaxSeconds 900 -AutoApprove ([bool]$S.Yolo) `
-                -SecondEngine '' -SecondModel '' -Offload $false `
-                -Tools ([string]$routine.profile) -WorkingFolder $pinDir
-            Set-DeclaredContext $S $job $engineName
+            # Run now behaves like the timer: it continues the routine's own run,
+            # so a manual test adds a turn to the same transcript instead of
+            # leaving one more job behind. A routine that is already running is
+            # reported, not started twice.
+            $prevId = ''
+            try {
+                $rs0 = Read-RoutineState $S
+                $pe = $rs0.PSObject.Properties[$name]
+                if ($pe -and $pe.Value) { $prevId = [string]$pe.Value.jobId }
+            } catch { }
+            $prev = $null
+            if ($prevId) { try { $prev = Get-AgentJob $S.Agent $prevId } catch { $prev = $null } }
+            if ($prev -and [string]$prev.schedule -eq $name -and [string]$prev.status -in @('running', 'queued')) {
+                Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $true; id = $prev.id; running = $true; note = 'already running - this run was not started twice' })
+                return $true
+            }
+            if ($prev -and [string]$prev.schedule -eq $name) {
+                [void](Add-AgentJobTurn -A $S.Agent -Job $prev -Objective ([string]$routine.objective))
+                $prev.model = $model
+                $prev.engine = $engineName
+                Set-DeclaredContext $S $prev $engineName
+                $job = $prev
+            } else {
+                $autoProject = $(if ($pinMember) { '' } else { 'Automated' })
+                $job = New-AgentJob -A $S.Agent -Objective ([string]$routine.objective) -Model $model -Engine $engineName `
+                    -Host_ ([string]$S.Engines[$engineName].host) -ApiKey ([string]$S.Engines[$engineName].apiKey) -System $sys `
+                    -MaxSteps 16 -MaxSeconds 900 -AutoApprove ([bool]$S.Yolo) `
+                    -SecondEngine '' -SecondModel '' -Offload $false `
+                    -Tools ([string]$routine.profile) -WorkingFolder $pinDir -Project $autoProject
+                Set-DeclaredContext $S $job $engineName
+            }
             if ($pinMember) {
                 $job.crew = [string]$pinMember.slug
                 $job.crewName = [string]$pinMember.name

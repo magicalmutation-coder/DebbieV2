@@ -845,6 +845,28 @@ empty list (invariant 86).
 Both of these are **Settings-tab fields** - the point is that nobody edits JSON
 or deletes files by hand.
 
+### A routine is one run, not one run per tick
+
+Scheduled work continues its own transcript instead of creating a job every
+tick. `Add-AgentJobTurn` (agent\20-jobs.ps1) reopens the finished job belonging
+to that routine, appends this tick's objective as the next user turn, and starts
+the loop again, so the model keeps the history and context of its previous runs.
+
+- The link is `job.schedule` (the routine's key), which is persisted in the
+  transcript - without it, a restart loses the thread and the old behaviour
+  (a new run per tick) comes back.
+- A tick that arrives while the previous one is still running is **skipped**, not
+  queued: a slow local model must not build a backlog of the same task.
+- History is capped at the last 12 user turns, cut at a user boundary so a tool
+  result is never orphaned from the assistant call that produced it. Steps are
+  capped at 300 so the file cannot grow without bound either.
+- Routines run under the **Automated** project (unless they name a crew member,
+  whose own folder wins), so the run list keeps the operator's work and the
+  machine's recurring work apart.
+
+Removing a routine does not delete its transcript: the run is the record of what
+happened, and the Library is where it is read.
+
 ### Runs: transcripts are files, the list is a query
 
 A run has two records, and they answer different questions:

@@ -14,7 +14,7 @@ foreach ($part in @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'agent')
 }
 
 Export-ModuleMember -Function @(
-    'New-AgentState', 'New-AgentJob', 'Get-AgentJob', 'Save-AgentJob',
+    'New-AgentState', 'New-AgentJob', 'Get-AgentJob', 'Save-AgentJob', 'Add-AgentJobTurn',
     'Get-AgentJobView', 'Get-AgentSummary', 'Get-AgentTools', 'Get-ToolByName',
     'Get-AgentToolSchema', 'Invoke-AgentTool', 'Invoke-AgentLoop',
     'Request-Approval', 'Clip-Text',

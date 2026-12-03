@@ -379,6 +379,61 @@ function New-AgentJob {
     return $job
 }
 
+function Add-AgentJobTurn {
+    # Give a finished run another turn, keeping its transcript - and therefore its
+    # context. Scheduled work uses this so a routine is ONE run that grows, not a
+    # new run in jobs/ every five minutes.
+    #
+    # Trimming happens here, not in the loop: keep the system message and the last
+    # $KeepTurns user turns, and cut at a user boundary so a tool result is never
+    # left without the assistant call that produced it (and vice versa).
+    param($A, $Job, [string]$Objective, [int]$KeepTurns = 12)
+
+    if (-not $Job -or -not $Objective.Trim()) { return $false }
+
+    $msgs = $Job.messages
+    if (-not $msgs) { return $false }
+
+    $userIdx = @()
+    for ($i = 0; $i -lt $msgs.Count; $i++) {
+        if ([string]$msgs[$i].role -eq 'user') { $userIdx += $i }
+    }
+    $turns = 0
+    if ($userIdx.Count -gt $KeepTurns) {
+        $start = [int]$userIdx[$userIdx.Count - $KeepTurns]
+        $turns = $start
+        while ($msgs.Count -gt 0 -and $turns -gt 0) { $msgs.RemoveAt(0); $turns-- }
+        $Job.trimmed = [int]$Job.trimmed + 1
+    }
+
+    # Steps are the visible transcript; cap them so one long-lived routine cannot
+    # grow the file without bound either.
+    try {
+        while ($Job.steps.Count -gt 300) { $Job.steps.RemoveAt(0) }
+    } catch { }
+
+    $msgs.Add(@{ role = 'user'; content = $Objective })
+    $Job.objective = $Objective
+    $Job.status = 'queued'
+    $Job.step = 0
+    $Job.started = 0.0
+    $Job.ended = 0.0
+    $Job.finishWhy = ''
+    $Job.error = ''
+    $Job.cancelled = $false
+    $Job.pending = $null
+    $Job.live = ''
+    $Job.liveThink = ''
+    $Job.nudges = 0
+    $Job.goalExtends = 0
+    $Job.verify = @()
+    $Job.verifyResult = $null
+    $Job.verifyTries = 0
+    $Job.secondOpinion = $null
+    $Job.repairUsed = $false
+    return $true
+}
+
 function Get-AgentJob {
     # In memory first. History is not loaded at startup any more (the index is),
     # so a run the operator opens, continues or deletes is read from its own
@@ -425,6 +480,12 @@ function Save-AgentJob {
         # "cannot unmarshal array into ... messages of type openai.Message".
         $disk['messages'] = (To-Array $Job.messages)
         $disk['system'] = [string]$Job.system
+        # The schedule name is what ties a run to the routine that owns it. The
+        # API view does not carry it, and without it a routine that restarts the
+        # server loses its thread and starts a new run per tick again.
+        $disk['schedule'] = [string]$Job.schedule
+        $disk['crew'] = [string]$Job.crew
+        $disk['crewName'] = [string]$Job.crewName
 
         ConvertTo-Json -InputObject $disk -Depth 12 |
             Set-Content -LiteralPath $path -Encoding utf8 -ErrorAction Stop
