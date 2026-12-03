@@ -11297,18 +11297,27 @@ const APPCTX = { app: null, confirm: "" };
 
 function appMenuTargets() {
   // Every menu on the bar a page can be filed under - read from the bar itself,
-  // not a list frozen into this file. The built-in drop-downs and the two
-  // sub-tab strips come first; then every menu the operator made (Games, Brain,
-  // whatever), so a new menu is a target the moment it exists.
+  // not a list frozen into this file. The eight groups come first, so an app can
+  // be filed into an empty menu too; then any menu the operator made.
+  //
+  // A group menu arrives from the server with `generated: true` and its id is
+  // the group itself, not "custom:<id>": filing an app under "custom:games"
+  // would make a second Games menu rather than joining the real one.
   const out = [
     { group: "apps", label: "the Apps menu" },
     { group: "links", label: "the Links menu" },
     { group: "comms", label: "the Comms menu" },
+    { group: "games", label: "the Games menu" },
+    { group: "help", label: "the Help menu" },
+    { group: "config", label: "the Config menu" },
     { group: "chat", label: "Chat (a sub-tab)" },
     { group: "llm", label: "LLM (a sub-tab)" }
   ];
+  const seen = new Set(out.map(x => x.group));
   for (const m of (typeof CUSTOM_MENUS !== "undefined" && CUSTOM_MENUS ? CUSTOM_MENUS : [])) {
-    out.push({ group: "custom:" + m.id, label: "the " + m.label + " menu" });
+    if (seen.has(m.id)) continue;
+    seen.add(m.id);
+    out.push({ group: m.generated ? m.id : "custom:" + m.id, label: "the " + m.label + " menu" });
   }
   return out;
 }
