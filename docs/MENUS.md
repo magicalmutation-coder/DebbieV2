@@ -3,12 +3,45 @@
 Two different things are called "menu" in the dashboard. Keeping them apart is
 most of understanding this code.
 
-- **The tab bar** — the row of buttons at the top. Some are built-in pages
-  (Chat, Monitor, Settings…), some are drop-downs (Apps, Links, Comms), and some
-  are menus the operator made (Games).
-- **The app-actions menu** — the little menu that opens when you right-click an
-  app, or left-click the **⋯** button on its tile. It is how an app is moved
+- **The tab bar** - the row of buttons at the top. Some are built-in pages
+  (Chat, Monitor, Settings...), some are drop-downs (Apps, Links, Comms), and
+  some are **group menus** that fill themselves (Games, Config).
+- **The app-actions menu** - the little menu that opens when you right-click an
+  app, or left-click the **...** button on its tile. It is how an app is moved
   between menus, disabled or deleted.
+
+## Every app has a group, and a group is a menu
+
+There are eight groups, and every app belongs to exactly one:
+
+```
+llm   chat   apps   links   comms   games   help   config
+```
+
+`GET /api/apps` reports it as `group` (the id) and `groupLabel` (what to show).
+The Apps panel files apps by it, and `GET /api/menus` **builds one menu per
+group** from the registry - so installing an app puts it on its menu and in its
+section with no list anywhere to edit. There is no second registry.
+
+The group is resolved once, in `Resolve-AppGroup` (`core\80-router.ps1`), in this
+order:
+
+| Order | Source | Example |
+|---|---|---|
+| 1 | a `group` field in `module.json` | a new manifest naming its home outright |
+| 2 | `tabGroup`, when it names a group | `"tabGroup": "comms"` |
+| 3 | a small name table (`AppGroupByName`) | `terminal` -> links, `tls` -> config |
+| 4 | `category` | `Play` -> games, `Security` -> config |
+| 5 | nothing matched | `apps` |
+
+`"tabGroup": "custom:games"` is read as `games`: naming a custom menu after a
+group is the same filing, not a second one. A custom id that is *not* a group
+stays a custom group, which is how an operator-made menu still collects apps.
+
+If an app is in the wrong place, the fix is its `module.json` - that is the
+app's own opinion, and it is where the truth should live. Nine game packs and
+Game House used to say `"tabGroup": "apps"` while their category said `Play`;
+the manifests were wrong, not the resolver.
 
 ## What a page can be
 
@@ -16,19 +49,18 @@ A module's `module.json` decides:
 
 | Manifest | Result |
 |---|---|
-| `"pane": true` and no `tabGroup` | its own top-level tab |
-| `"pane": true, "tabGroup": "apps"` (or `links`, `comms`) | listed inside that drop-down; no top-level tab |
-| `"pane": true, "tabGroup": "chat"` (or `llm`) | a sub-tab strip inside Chat / LLM |
-| `"pane": true, "tabGroup": "custom:<id>"` | listed inside the operator's menu with that id |
+| `"pane": true` and no group | its own top-level tab |
+| `"pane": true, "group": "apps"` (or `links`, `comms`, `games`, `help`, `config`) | listed inside that drop-down; no top-level tab |
+| `"pane": true, "group": "chat"` (or `llm`) | a sub-tab strip inside Chat / LLM |
+| `"pane": true, "group": "custom:<id>"` | listed inside the operator's menu with that id |
 | `"pane": false` | no tab; the page opens in its own window from Apps |
-
-`custom:<id>` is not a special case bolted on: `id` is a menu in
-`data\menus.json`, and the app is rendered as a member of it.
 
 ## Menus the operator makes
 
-Right-click the tab bar (empty part) for **Add a menu**; right-click a menu
-button for rename, add submenu, delete. Stored in `data\menus.json`:
+A menu in `data\menus.json` may be **curation** of a group menu (an id that
+matches a group: its label, its icon, a hand-made submenu) or a menu of its own
+(any other id). Right-click the tab bar (empty part) for **Add a menu**;
+right-click a menu button for rename, add submenu, delete.
 
 ```json
 [
@@ -45,16 +77,18 @@ button for rename, add submenu, delete. Stored in `data\menus.json`:
 ```
 
 - `items` are **pointers at panes that already exist** (`module-<name>`, `agent`,
-  `monitor`, …). A menu is not a second registry of apps.
+  `monitor`, ...). A menu is not a second registry of apps.
 - One level of submenu. Two is a file manager, not a menu bar.
-- A menu can also carry **filed apps** that are not listed in `items`: any module
-  whose `tabGroup` is `custom:<id>` is merged into the menu at render time.
-  Filed apps appear before the first submenu, so they do not end up under
-  another heading.
+- A stored menu **overrides the generated one with the same id**: its label and
+  icon win, its items come first, and a stored submenu *claims* its children so
+  they are not also listed flat beside it. Everything else filed under the group
+  is appended, so the menu still fills itself as apps are installed.
+- The dashboard does not draw a generated menu for a group that already has a
+  button on the bar (Chat, LLM, Apps, Links, Comms, Help) - those drop-downs fill
+  themselves from `/api/apps`. Games and Config get a bar button of their own.
 
-API: `GET /api/menus`, `POST /api/menus {menus:[…]}`. The POST replaces the
-whole list — read, change, write. `data\menus.json` is the only store.
-
+API: `GET /api/menus`, `POST /api/menus {menus:[...]}`. The POST replaces the
+whole list - read, change, write. `data\menus.json` is the only store.
 ## The app-actions menu
 
 Opened by:

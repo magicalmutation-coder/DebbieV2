@@ -6580,6 +6580,13 @@ function rebuildCustomMenus() {
   tabs.querySelectorAll("[data-custommenu]").forEach(x => x.remove());
   const anchor = tabs.querySelector('button[data-tab="help"]');
   for (const m of CUSTOM_MENUS) {
+    // A generated group menu is a fallback, not a second tab. Chat, LLM, Apps,
+    // Links, Comms and Help already have a button on this bar, and those
+    // dropdowns fill themselves from /api/apps (tabGroupItems filters by
+    // a.group). Drawing the server's group menu too would put the same apps on
+    // the bar twice. Only a group the bar has no button for - games, config -
+    // gets added here, exactly like a menu the operator made.
+    if (document.querySelector('.tabdrop[data-group="' + m.id + '"], button[data-tab="' + m.id + '"]')) continue;
     // A menu is a tab-bar button like the others, so it carries a glyph. The
     // stored icon is one of the dashboard's own wiz- symbols; anything else
     // falls back to the generic apps mark.

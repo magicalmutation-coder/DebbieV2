@@ -5,7 +5,7 @@
   "version": "1.2",
   "enabledByDefault": true,
   "pane": true,
-  "tabGroup": "apps",
+  "tabGroup": "games",
   "routes": false,
   "category": "Play",
   "game": {

@@ -703,6 +703,112 @@ function Invoke-JobRetry {
     return $removed
 }
 
+# --- app groups ---------------------------------------------------------
+#
+# Every app belongs to exactly one of these. It is what the Apps panel groups
+# by, and each group is a tab-bar menu (GET /api/menus builds them from the
+# registry). A new app therefore lands in the right place with no list to edit:
+# the menu that shows it did not exist before it was installed.
+#
+# Order matters - it is the menu order handed to the clients.
+$script:AppGroupDefs = @(
+    [pscustomobject]@{ id = 'llm';    label = 'LLM';    icon = 'lab';      hint = 'models, engines and benchmarks' }
+    [pscustomobject]@{ id = 'chat';   label = 'Chat';   icon = 'agent';    hint = 'conversation, runs and the crew' }
+    [pscustomobject]@{ id = 'apps';   label = 'Apps';   icon = 'apps';     hint = 'general tools' }
+    [pscustomobject]@{ id = 'links';  label = 'Links';  icon = 'links';    hint = 'places to go and things to watch' }
+    [pscustomobject]@{ id = 'comms';  label = 'Comms';  icon = 'mail';     hint = 'mail, messages and people' }
+    [pscustomobject]@{ id = 'games';  label = 'Games';  icon = 'apps';     hint = 'the game house and its packs' }
+    [pscustomobject]@{ id = 'help';   label = 'Help';   icon = 'help';     hint = 'guides, docs and the app creator' }
+    [pscustomobject]@{ id = 'config'; label = 'Config'; icon = 'settings'; hint = 'settings, security and plumbing' }
+)
+
+# A manifest's `category` is what the Apps panel has always shown. These are the
+# categories that mean one particular place; anything unlisted is a general tool
+# and belongs under Apps.
+function Get-AppGroupForCategory {
+    param([string]$Category)
+    switch ($Category.Trim().ToLowerInvariant()) {
+        'play'      { return 'games' }
+        'comms'     { return 'comms' }
+        'mail'      { return 'comms' }
+        'people'    { return 'comms' }
+        'security'  { return 'config' }
+        'settings'  { return 'config' }
+        'workspace' { return 'chat' }
+        'chat'      { return 'chat' }
+        'llm'       { return 'llm' }
+        'links'     { return 'links' }
+        'help'      { return 'help' }
+        'docs'      { return 'help' }
+        'config'    { return 'config' }
+        default     { return 'apps' }
+    }
+}
+
+# Apps whose home is obvious but whose manifest says nothing useful. Keep this
+# small: a new app should not need an entry here. Only names that no category
+# can settle belong in it (the built-in panes, and page-only modules).
+$script:AppGroupByName = @{
+    'agent'         = 'chat';   'library'       = 'chat'
+    'crew'          = 'chat';   'crewmap'       = 'chat'
+    'proposals'     = 'chat'
+    'lab'           = 'llm';    'monitor'       = 'llm'
+    'modellab'      = 'llm'
+    'editor'        = 'apps';   'notes'         = 'apps'
+    'daybook'       = 'apps';   'media'         = 'apps'
+    'links'         = 'links';  'browser'       = 'links'
+    'webcrawl'      = 'links';  'rss'           = 'links'
+    'atlas'         = 'links';  'satellite'     = 'links'
+    'terminal'      = 'links'
+    'docs'          = 'help';   'appcreator'    = 'help'
+    'tls'           = 'config'; 'subscriptions' = 'config'
+    'integrations'  = 'config'; 'profile'       = 'config'
+    'port_owner'    = 'config'; 'netstack'      = 'config'
+    'network'       = 'config'; 'routemon'      = 'config'
+    'devutils'      = 'config'; 'db'            = 'config'
+    'eventlog'      = 'config'; 'vulnscan'      = 'config'
+    'store'         = 'config'
+}
+
+# Order of preference: what the manifest asks for, then what the name settles,
+# then its category, and Apps if none of them has an opinion. A manifest may
+# also file an app under a custom menu with tabGroup "custom:<id>"; that is a
+# real home and is left alone.
+function Resolve-AppGroup {
+    param([string]$Declared, [string]$Name, [string]$Category)
+
+    $d = ([string]$Declared).Trim().ToLowerInvariant()
+    if ($d) {
+        # "custom:<id>" files an app under an operator-made menu. When the id is
+        # one of the groups, it is just the group: "custom:games" was how a
+        # manifest could name Games before Games was a first-class place, and it
+        # must not become a second, parallel group.
+        if ($d.StartsWith('custom:')) {
+            $rest = $d.Substring(7)
+            foreach ($g in $script:AppGroupDefs) { if ($g.id -eq $rest) { return $g.id } }
+            return $d
+        }
+        foreach ($g in $script:AppGroupDefs) { if ($g.id -eq $d) { return $g.id } }
+    }
+    $n = ([string]$Name).Trim().ToLowerInvariant()
+    if ($n -and $script:AppGroupByName.ContainsKey($n)) { return $script:AppGroupByName[$n] }
+    if ($Category) { return (Get-AppGroupForCategory $Category) }
+    return 'apps'
+}
+
+function Get-AppGroupLabel {
+    param([string]$Id)
+    foreach ($g in $script:AppGroupDefs) { if ($g.id -eq $Id) { return $g.label } }
+    if ([string]$Id -like 'custom:*') { return 'Custom' }
+    return 'Apps'
+}
+
+function Get-AppGroupDef {
+    param([string]$Id)
+    foreach ($g in $script:AppGroupDefs) { if ($g.id -eq $Id) { return $g } }
+    return $null
+}
+
 function Get-AppRegistry {
     # Everything the Apps tab shows: what is installed, whether it is on, and
     # how to open it. Derived, not stored: a feature module or a bridge appears
@@ -770,6 +876,7 @@ function Get-AppRegistry {
                 }
             }
             if ([bool]$f.pane -and -not $pageUrl) { $status = 'error: pane declared but no ' + $f.name + '.html' }
+            $group = Resolve-AppGroup -Declared ([string]$f.tabGroup) -Name $f.name -Category ([string]$f.category)
             $apps += [pscustomobject]@{
                 name        = ('module:' + $f.name)
                 label       = $f.label
@@ -781,7 +888,8 @@ function Get-AppRegistry {
                 symbol      = [string]$f.symbol
                 tabLabel    = [string]$f.tabLabel
                 tabQuery    = [string]$f.tabQuery
-                group       = [string]$f.tabGroup
+                group       = $group
+                groupLabel  = (Get-AppGroupLabel $group)
                 category    = [string]$f.category
                 folder      = [string]$f.folder
                 # The dashboard offers delete on a module tile unless the app
@@ -826,6 +934,16 @@ function Get-AppRegistry {
         status      = $(if (Test-Path -LiteralPath $bench) { 'installed' } else { 'not found: ' + $bench })
         description = 'The original LLmTest WinForms benchmarker (multi-model, cold-start, live tok/s). Opens in its own window.'
         path        = $bench
+    }
+
+    # Nothing leaves the registry without a group: the built-in panes, the
+    # bridge and the external app are added above without one, and a menu is
+    # built from groups, so an ungrouped app would be reachable only by search.
+    foreach ($a in $apps) {
+        $g = Resolve-AppGroup -Declared ([string]$a.group) -Name ([string]$a.name) -Category ([string]$a.category)
+        $a | Add-Member -NotePropertyName group -NotePropertyValue $g -Force
+        $a | Add-Member -NotePropertyName groupLabel -NotePropertyValue (Get-AppGroupLabel $g) -Force
+        $a | Add-Member -NotePropertyName category -NotePropertyValue ([string]$a.category) -Force
     }
 
     return ,([object[]]$apps)

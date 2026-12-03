@@ -6,7 +6,7 @@
   "enabledByDefault": true,
   "category": "Games",
   "symbol": "game",
-  "tabGroup": "custom:games",
+  "tabGroup": "games",
   "toolsFunction": "Get-StarLanesTools",
   "routes": true,
   "pane": true,

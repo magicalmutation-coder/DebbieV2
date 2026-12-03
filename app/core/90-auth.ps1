@@ -2351,14 +2351,85 @@ function Invoke-HttpRequest {
             # second app registry - a stale id falls back to Chat in showTab().
             $menuPath = Join-Path (Join-Path $script:AppRoot 'data') 'menus.json'
             if ($method -eq 'GET') {
-                $menus = @()
+                $stored = @()
                 try {
                     $raw = @((Get-Content -LiteralPath $menuPath -Raw -ErrorAction Stop | ConvertFrom-Json))
                     # An older writer used -AsArray on an array and produced [[...]];
                     # accept that shape rather than handing the page a menu-of-menus.
-                    if ($raw.Count -eq 1 -and $raw[0] -is [System.Array]) { $menus = @($raw[0]) }
-                    else { $menus = @($raw) }
-                } catch { $menus = @() }
+                    if ($raw.Count -eq 1 -and $raw[0] -is [System.Array]) { $stored = @($raw[0]) }
+                    else { $stored = @($raw) }
+                } catch { $stored = @() }
+
+                # One menu per group, filled from the app registry, so installing
+                # an app puts it on its menu with no list to edit. data\menus.json
+                # is now curation only: a label, an icon, a hand-made submenu, or
+                # a menu of the operator's own that is not one of the groups.
+                $storedById = @{}
+                foreach ($m in $stored) {
+                    if ($m -and $m.id) { $storedById[([string]$m.id).ToLowerInvariant()] = $m }
+                }
+
+                $apps = @()
+                try { $apps = @(Get-AppRegistry $S -Light) } catch { $apps = @() }
+
+                $menus = @()
+                foreach ($g in $script:AppGroupDefs) {
+                    $curated = $storedById[$g.id]
+                    $label = $g.label
+                    $icon = $g.icon
+                    if ($curated) {
+                        if ([string]$curated.label) { $label = [string]$curated.label }
+                        if ([string]$curated.icon) { $icon = [string]$curated.icon }
+                    }
+
+                    # Curated entries first, and a curated submenu claims its
+                    # children so they are not also listed flat beside it.
+                    $items = @()
+                    $have = @{}
+                    $claimed = @{}
+                    foreach ($it in @($curated.items)) {
+                        if (-not $it) { continue }
+                        if ([string]$it.kind -eq 'menu') {
+                            foreach ($c in @($it.items)) {
+                                if ($c -and $c.id) { $claimed[([string]$c.id).ToLowerInvariant()] = $true }
+                            }
+                            $items += $it
+                            continue
+                        }
+                        if ($it.id) { $have[([string]$it.id).ToLowerInvariant()] = $true }
+                        $items += $it
+                    }
+
+                    # Then every app filed under this group that is not there yet.
+                    foreach ($a in $apps) {
+                        if ([string]$a.group -ne $g.id) { continue }
+                        # A pane tab is named module-<name>; a page-only module
+                        # (terminal) has no pane but does have a URL, and clients
+                        # resolve module-<name> to that page themselves.
+                        $id = ''
+                        if ([string]$a.kind -eq 'tab' -and $a.tab) { $id = [string]$a.tab }
+                        elseif ([string]$a.name -like 'module:*' -and $a.url) {
+                            $id = 'module-' + ([string]$a.name).Substring(7)
+                        }
+                        if (-not $id) { continue }
+                        $key = $id.ToLowerInvariant()
+                        if ($have.ContainsKey($key) -or $claimed.ContainsKey($key)) { continue }
+                        $have[$key] = $true
+                        $items += [pscustomobject]@{ kind = 'tab'; id = $id; label = [string]$a.label }
+                    }
+
+                    if ($items.Count) {
+                        $menus += [pscustomobject]@{ id = $g.id; label = $label; icon = $icon; generated = $true; items = [object[]]$items }
+                    }
+                }
+
+                # Anything the operator made that is not a group menu.
+                foreach ($m in $stored) {
+                    if (-not $m -or -not $m.id) { continue }
+                    if (Get-AppGroupDef ([string]$m.id)) { continue }
+                    $menus += $m
+                }
+
                 Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $true; menus = [object[]]$menus })
                 return
             }

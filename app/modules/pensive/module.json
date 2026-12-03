@@ -8,7 +8,7 @@
   "entry": "app.py",
   "health": "/api/health",
   "pane": true,
-  "tabGroup": "apps",
+  "tabGroup": "games",
   "category": "Play",
   "symbol": "quote"
 }

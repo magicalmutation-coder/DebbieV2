@@ -5,7 +5,7 @@
   "version": "1.2",
   "enabledByDefault": true,
   "pane": true,
-  "tabGroup": "apps",
+  "tabGroup": "games",
   "category": "Play",
   "symbol": "game",
   "guidance": "turn-based games between the crew and the operator. Use games_list and games_state to see a table, games_move to play the current seat's move, and create games through the page or the games/create route. The engine validates every move; never invent a move that is not in the legal list.",
