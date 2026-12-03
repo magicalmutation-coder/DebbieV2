@@ -2,11 +2,12 @@
   "name": "csvjson",
   "label": "CSV / JSON",
   "description": "Convert a CSV file to a JSON array, or a JSON array of flat objects to CSV, inside the workspace. Returns a short preview when no output file is named, and reports the row count when one is.",
-  "version": "1.1",
+  "version": "1.2",
   "enabledByDefault": true,
   "runtime": "python",
   "entry": "app.py",
   "health": "/api/health",
   "routes": false,
-  "tools": true
+  "tools": true,
+  "symbol": "table"
 }

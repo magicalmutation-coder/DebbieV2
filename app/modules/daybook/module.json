@@ -2,7 +2,7 @@
   "name": "daybook",
   "label": "Daybook",
   "description": "A page per day: your own lines, plus a Draft the day button that turns what actually happened - runs, notes touched, memories saved - into a short first-person entry you can edit. Entries are plain markdown in daybook\\YYYY-MM-DD.md, so they are yours and searchable outside the app. The page never overwrites without a save.",
-  "version": "2.0",
+  "version": "2.1",
   "enabledByDefault": true,
   "runtime": "python",
   "entry": "app.py",
@@ -14,16 +14,35 @@
   "tools": true,
   "help": {
     "steps": [
-      ["Write a day", "Apps > Daybook is one page per day. Type into the box and press save; the file is daybook\\YYYY-MM-DD.md beside the dashboard, so grep finds it and a backup of the folder is the diary. Nothing is written until you press save."],
-      ["Draft the day", "**draft the day** gathers what actually happened - recent runs, notes touched, memories saved - and asks the agent to write a short first-person entry you can edit. Nothing is saved until you press save."],
-      ["Use it from the agent", "daybook_list (entries, newest first), daybook_read (one date) and daybook_write (create or replace, which asks first)."]
+      [
+        "Write a day",
+        "Apps > Daybook is one page per day. Type into the box and press save; the file is daybook\\YYYY-MM-DD.md beside the dashboard, so grep finds it and a backup of the folder is the diary. Nothing is written until you press save."
+      ],
+      [
+        "Draft the day",
+        "**draft the day** gathers what actually happened - recent runs, notes touched, memories saved - and asks the agent to write a short first-person entry you can edit. Nothing is saved until you press save."
+      ],
+      [
+        "Use it from the agent",
+        "daybook_list (entries, newest first), daybook_read (one date) and daybook_write (create or replace, which asks first)."
+      ]
     ],
     "fixes": [
-      ["the draft button does nothing", "It starts an agent run, so it needs a model: if the header says the engine is down, start one or point Settings > Engines elsewhere. The entries themselves need no model at all."],
-      ["an entry vanished", "daybook_write replaces a day, so a draft you did not save is not recoverable, and a save replaces the file. The folder is plain markdown - restore it from your backup or the trash if you have one."],
-      ["date must be YYYY-MM-DD", "The page uses the day picker; the tools need the literal form, e.g. 2026-11-29."]
+      [
+        "the draft button does nothing",
+        "It starts an agent run, so it needs a model: if the header says the engine is down, start one or point Settings > Engines elsewhere. The entries themselves need no model at all."
+      ],
+      [
+        "an entry vanished",
+        "daybook_write replaces a day, so a draft you did not save is not recoverable, and a save replaces the file. The folder is plain markdown - restore it from your backup or the trash if you have one."
+      ],
+      [
+        "date must be YYYY-MM-DD",
+        "The page uses the day picker; the tools need the literal form, e.g. 2026-11-29."
+      ]
     ],
     "shortcuts": [],
     "slash": []
-  }
+  },
+  "symbol": "journal"
 }

@@ -2,7 +2,7 @@
   "name": "calc",
   "label": "Calculator",
   "description": "Arithmetic without a shell: + - * / % ^, parentheses, unary minus, sqrt/abs/round/floor/ceil, and pi/e. The model calls calc instead of inventing a PowerShell one-liner, so a sum cannot become a command.",
-  "version": "1.1",
+  "version": "1.2",
   "enabledByDefault": true,
   "runtime": "python",
   "entry": "app.py",
@@ -10,7 +10,7 @@
   "pane": true,
   "tabGroup": "apps",
   "category": "Tools",
-  "symbol": "apps",
+  "symbol": "table",
   "routes": false,
   "tools": true
 }

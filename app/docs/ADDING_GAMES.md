@@ -296,3 +296,31 @@ function Get-Winner   { param($State) $null }
 
 That is a game the crew can play. Everything else - a board, charts, teams -
 is optional.
+
+## The identity contract every game must implement
+
+A game that takes players from the dashboard implements one route, `/auth/bridge`,
+and handling the operator claim is **not optional**:
+
+1. **Verify the signature first.** The token is `<base64url payload>.<base64url
+   HMAC-SHA256>` signed with `STARLANES_AGENT_TOKEN` - the same service token the
+   game already holds. Reject anything that does not verify, or that has expired
+   (90 seconds).
+2. **Read `payload.op`.** Present and `true` means the dashboard has marked this
+   person as the operator (Settings > Game users > "make admin"). It is inside the
+   signed payload, so it cannot be forged: only the dashboard holds the key.
+3. **Grant admin when `op` is true**, and only then. An existing account is
+   *promoted* (`UPDATE users SET is_admin=1`) rather than replaced, so it keeps
+   its password and authenticator. A missing account is created as admin.
+4. **Never let a plain hand-off reach admin.** Without `op`, an existing admin
+   account must be refused and a new account created as a player. That rule is
+   what stops a player sign-in becoming a way into the admin account.
+5. **Admin must survive a reinstall.** It is a flag on the game's local mirror, so
+   a fresh database has no admin but the seeded owner. The person record in
+   `/data/jobs/games.db` is what persists, and the next hand-off restores admin
+   from `op`.
+
+StarLanes is the reference implementation (`/auth/bridge` in `server.js`, the `op`
+handling is commented there). Tap-Tap has no bridge yet; when it moves into the
+container it must implement these five points in the same shape, so that "admin in
+every game" stays true rather than true-for-one-game.

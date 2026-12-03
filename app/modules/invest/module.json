@@ -2,25 +2,46 @@
   "name": "invest",
   "label": "Trading",
   "description": "Trading 121: the real Trading 212 account read-only, a paper book that costs nothing to be wrong in, and every live order behind a kill switch, a per-order cap, a daily cap, a ticker allowlist and a concentration limit - each checked in code and written to an audit row whether it was allowed or refused. A read-only telemetry routine it creates for itself records value and cash on the interval set in Settings, and nothing ever trades on its own.",
-  "version": "1.1",
+  "version": "1.2",
   "enabledByDefault": true,
   "pane": true,
   "tabGroup": "apps",
   "category": "Money",
-  "symbol": "apps",
+  "symbol": "chart",
   "syncFunction": "Sync-InvestSetup",
   "guidance": "portfolio, positions, paper trades and order limits. Use invest_account, invest_positions and invest_risk to read; invest_paper_order for practice; invest_live_order only when the operator has explicitly asked for that trade and the kill switch is off. Never suggest an order by inventing a price - invest_risk says what is known.",
   "help": {
     "steps": [
-      ["Open it", "Apps > Money > Trading, or /invest. The page shows the real account, the paper book, the risk gates, positions and the order log."],
-      ["Set the limits first", "Settings > Trading: API key and secret, then the ticker allowlist and both caps. A blank cap is a refusal, not 'no limit', and the kill switch is the last word."],
-      ["Choose how often it reads", "Settings > Trading > Telemetry interval. The app creates its own 'trading check' routine at that cadence (hourly by default, 0 off). It is read-only and never orders."]
+      [
+        "Open it",
+        "Apps > Money > Trading, or /invest. The page shows the real account, the paper book, the risk gates, positions and the order log."
+      ],
+      [
+        "Set the limits first",
+        "Settings > Trading: API key and secret, then the ticker allowlist and both caps. A blank cap is a refusal, not 'no limit', and the kill switch is the last word."
+      ],
+      [
+        "Choose how often it reads",
+        "Settings > Trading > Telemetry interval. The app creates its own 'trading check' routine at that cadence (hourly by default, 0 off). It is read-only and never orders."
+      ]
     ],
     "fixes": [
-      ["A live order is refused", "Read the reason on the page - kill switch, paper mode, allowlist, a cap, no known price, or the concentration limit. A refusal is a rule working, not a fault."],
-      ["It cannot buy a share it does not hold", "There is no quote source, so the cap cannot be sized in account currency. Buying a new ticker needs a price feed - see docs/TODO.md under Trading."],
-      ["The account will not read", "Trading 212 allows one summary call per five seconds; wait a moment and reload. Check the key is an Invest or ISA key - not a CFD key."],
-      ["It is not in the top tab bar", "It is under Apps > Money, at /invest, and in Ctrl+K. That is the manifest's tabGroup setting, not a missing install."]
+      [
+        "A live order is refused",
+        "Read the reason on the page - kill switch, paper mode, allowlist, a cap, no known price, or the concentration limit. A refusal is a rule working, not a fault."
+      ],
+      [
+        "It cannot buy a share it does not hold",
+        "There is no quote source, so the cap cannot be sized in account currency. Buying a new ticker needs a price feed - see docs/TODO.md under Trading."
+      ],
+      [
+        "The account will not read",
+        "Trading 212 allows one summary call per five seconds; wait a moment and reload. Check the key is an Invest or ISA key - not a CFD key."
+      ],
+      [
+        "It is not in the top tab bar",
+        "It is under Apps > Money, at /invest, and in Ctrl+K. That is the manifest's tabGroup setting, not a missing install."
+      ]
     ]
   },
   "toolsFunction": "Get-InvestTools",

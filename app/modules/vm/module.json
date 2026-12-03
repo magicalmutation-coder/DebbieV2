@@ -2,10 +2,10 @@
   "name": "vm",
   "label": "Sandboxes and VMs",
   "description": "Spin up isolated environments to run code and tests: throwaway containers (alpine, python, node, debian, dotnet, go, rust, ...) and long-lived sessions, all unprivileged, no host filesystem and no network unless asked. The agent can try a build or a test suite without touching the machine.",
-  "version": "1.0",
+  "version": "1.1",
   "enabledByDefault": true,
   "category": "Tools",
-  "symbol": "apps",
+  "symbol": "vm",
   "toolsFunction": "Get-VmTools",
   "routes": false,
   "help": {

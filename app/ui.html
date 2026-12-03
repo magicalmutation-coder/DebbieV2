@@ -1471,6 +1471,10 @@ section.card.agent.drop{outline:2px dashed rgba(167,139,250,.6);outline-offset:3
   font-size:28px;line-height:1;filter:drop-shadow(0 3px 7px rgba(0,0,0,.55));
   transition:transform .22s cubic-bezier(.2,.9,.3,1.5);
 }
+/* A sprite glyph in an app tile: size it like the emoji it replaces, and let the
+   tile's colour drive the line art (the symbols use currentColor). */
+.apptile .atIco svg.appico{width:1em;height:1em;display:block;fill:none;color:inherit}
+.appmega .megaapp .mico svg.appico{width:16px;height:16px;display:block;fill:none;color:inherit}
 .apptile .atName{
   font-size:11.5px;font-weight:600;line-height:1.2;word-break:break-word;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
@@ -1657,6 +1661,104 @@ details.thinkbox .think{margin-top:0;max-height:340px;overflow:auto}
 
   <!-- Settings: a rune-cut cog. -->
   <symbol id="wiz-settings" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"><circle cx="53" cy="37" r="6.2"/><path d="M53 32.2v-4.2M53 41.8v4.2M48.2 37H44M57.8 37H62M49.6 33.6l-3-3M56.4 40.4l3 3M56.4 33.6l3-3M49.6 40.4l-3 3"/></g></symbol>
+
+  <!-- App glyphs: same wizard body, a different badge per kind of app. The app
+       tiles used to be emoji (🗂 🧩 🧠), which read as placeholders next to the
+       hand-drawn tab icons; these are the same visual language as the tabs. -->
+
+  <!-- Home: a roof and a door. -->
+  <symbol id="wiz-home" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><path d="M45 36.5 54 29l9 7.5"/><path d="M47 35.5V50h14V35.5"/><path d="M52 50v-7h4v7"/></g></symbol>
+
+  <!-- Map: a folded chart. -->
+  <symbol id="wiz-map" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><path d="M45 32.5 51 29.5 57 32.5 63 29.5V47.5L57 50.5 51 47.5 45 50.5z"/><path d="M51 29.5v18M57 32.5v18"/></g></symbol>
+
+  <!-- Chart: bars on a baseline. -->
+  <symbol id="wiz-chart" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"><path d="M45 49h18"/><path d="M48.5 49V38M53.5 49V30.5M58.5 49V41.5"/></g></symbol>
+
+  <!-- Chess: a pawn. -->
+  <symbol id="wiz-chess" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"><circle cx="54" cy="30.5" r="3.4"/><path d="M50 37c0-2.1 1.7-3.6 4-3.6s4 1.5 4 3.6l-1.4 8.4h-5.2z"/><path d="M48.5 49h11"/></g></symbol>
+
+  <!-- Board: a grid, for the table games. -->
+  <symbol id="wiz-board" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><rect x="46" y="30" width="16" height="16" rx="2"/><path d="M54 30v16M46 38h16"/></g></symbol>
+
+  <!-- Browser: a window with a title bar. -->
+  <symbol id="wiz-browser" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><rect x="45.5" y="30" width="17" height="16" rx="2"/><path d="M45.5 35h17"/></g><circle cx="48.6" cy="32.6" r="1.1" fill="currentColor"/></symbol>
+
+  <!-- Contacts: head and shoulders. -->
+  <symbol id="wiz-contacts" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"><circle cx="54" cy="32" r="3.6"/><path d="M47.5 47c0-4.2 2.9-7 6.5-7s6.5 2.8 6.5 7"/></g></symbol>
+
+  <!-- Database: stacked discs. -->
+  <symbol id="wiz-db" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" fill="none"><ellipse cx="54" cy="31.5" rx="7.5" ry="3"/><path d="M46.5 31.5v12c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-12"/><path d="M46.5 37.5c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3"/></g></symbol>
+
+  <!-- Documents: a page with a folded corner. -->
+  <symbol id="wiz-docs" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><path d="M48 28h8l4 4v18H48z"/><path d="M56 28v4h4"/><path d="M51 38h9M51 43h9"/></g></symbol>
+
+  <!-- Journal: a bound book with a ribbon. -->
+  <symbol id="wiz-journal" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><path d="M47 30h13v19H47z"/><path d="M50.5 30v19"/><path d="M56 30v8l1.6-2.2L59 38v-8"/></g></symbol>
+
+  <!-- Event: a clock. -->
+  <symbol id="wiz-event" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"><circle cx="54" cy="39" r="8"/><path d="M54 34.5V39l3.6 2.1"/></g></symbol>
+
+  <!-- Network: three nodes. -->
+  <symbol id="wiz-network" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" fill="none"><circle cx="54" cy="30" r="3"/><circle cx="47" cy="46" r="3"/><circle cx="61" cy="46" r="3"/><path d="M52.4 32.6 48.5 43.4M55.6 32.6 59.5 43.4M50 46h8"/></g></symbol>
+
+  <!-- Robot: a head with an aerial. -->
+  <symbol id="wiz-robot" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><rect x="46" y="32" width="16" height="13" rx="3"/><path d="M54 32v-4"/></g><circle cx="54" cy="26.5" r="1.6" fill="currentColor"/><circle cx="50.6" cy="38" r="1.3" fill="currentColor"/><circle cx="57.4" cy="38" r="1.3" fill="currentColor"/></symbol>
+
+  <!-- Game: a controller. -->
+  <symbol id="wiz-game" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"><rect x="45" y="33" width="18" height="12" rx="5"/><path d="M50 36.5v5M47.5 39h5"/></g><circle cx="58" cy="37.4" r="1.3" fill="currentColor"/><circle cx="60.2" cy="41" r="1.3" fill="currentColor"/></symbol>
+
+  <!-- Music: a note. -->
+  <symbol id="wiz-music" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"><path d="M57 28v14"/><circle cx="54.4" cy="43.6" r="3"/><path d="M57 28c3.2 1 5.2 3.2 5.2 6.4"/></g></symbol>
+
+  <!-- Camera: a lens. -->
+  <symbol id="wiz-camera" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><rect x="45" y="32.5" width="18" height="13" rx="2"/><circle cx="54" cy="39" r="4"/><path d="M50 32.5l1.6-3h4.8l1.6 3"/></g></symbol>
+
+  <!-- Store: a shop front. -->
+  <symbol id="wiz-store" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><path d="M45 32h18l-1.6 5.4H46.6z"/><path d="M47 37.4V49h14V37.4"/><path d="M52 49v-6.4h4V49"/></g></symbol>
+
+  <!-- Security: a shield with a tick. -->
+  <symbol id="wiz-security" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><path d="M54 27l8 3v7c0 6-4 10-8 12-4-2-8-6-8-12v-7z"/><path d="M50.6 38.6l3 3 5-5.6"/></g></symbol>
+
+  <!-- Book: an open book. -->
+  <symbol id="wiz-book" viewBox="0 0 64 64"><use href="#wizbody"/><path d="M46 31c4-1.6 6-1.6 8 0 2-1.6 4-1.6 8 0v16c-4-1.6-6-1.6-8 0-2-1.6-4-1.6-8 0z" fill="currentColor"/><path d="M54 31v16" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+
+  <!-- Spark: a four-point star, for the playful apps. -->
+  <symbol id="wiz-spark" viewBox="0 0 64 64"><use href="#wizbody"/><path d="M54 27l2.3 6.7L63 36l-6.7 2.3L54 45l-2.3-6.7L45 36l6.7-2.3z" fill="currentColor"/></symbol>
+
+  <!-- Radar: a sweep. -->
+  <symbol id="wiz-radar" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"><circle cx="54" cy="39" r="2"/><path d="M54 39 61 32"/><path d="M54 31a8 8 0 0 1 8 8"/><path d="M54 24a15 15 0 0 1 15 15"/></g></symbol>
+
+  <!-- Table: rows and columns. -->
+  <symbol id="wiz-table" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><rect x="46" y="30" width="16" height="16" rx="2"/><path d="M46 35.5h16M46 41h16M52 30v16"/></g></symbol>
+
+  <!-- News: a front page. -->
+  <symbol id="wiz-news" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><rect x="45" y="30" width="18" height="16" rx="2"/><path d="M48 34.5h7M48 38.5h7M48 42.5h7"/></g><rect x="57" y="34.5" width="3.6" height="3.6" fill="currentColor"/></symbol>
+
+  <!-- Terminal: a prompt. -->
+  <symbol id="wiz-terminal" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"><rect x="45" y="30" width="18" height="16" rx="2"/><path d="M48.4 35.2l4 3-4 3"/><path d="M54.6 41.4h5"/></g></symbol>
+
+  <!-- Weather: sun behind a cloud. -->
+  <symbol id="wiz-weather" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"><circle cx="51" cy="33" r="3.6"/><path d="M51 27.4v-1.4M56.8 33h1.4M45.2 33h-1.4"/><path d="M47.5 45h11.5a4 4 0 0 0 0-8 5.4 5.4 0 0 0-10.2-1.2"/></g></symbol>
+
+  <!-- Satellite: a dish on an arm. -->
+  <symbol id="wiz-satellite" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"><path d="M46 45l7-7"/><path d="M53.5 37.5 60 31"/><path d="M50.5 28.5l6 6"/><path d="M57 27l-3.5-3.5"/></g></symbol>
+
+  <!-- Aquarium: a fish. -->
+  <symbol id="wiz-tank" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><path d="M46 39c4-4 9-4 12 0-3 4-8 4-12 0z"/><path d="M58 39l4-3v6z"/></g><circle cx="49.5" cy="38" r="1" fill="currentColor"/></symbol>
+
+  <!-- Quote: speech marks. -->
+  <symbol id="wiz-quote" viewBox="0 0 64 64"><use href="#wizbody"/><path d="M49 33h4.6v4.6c0 4-2 6.4-5.4 7.4zM56.4 33H61v4.6c0 4-2 6.4-5.4 7.4z" fill="currentColor"/></symbol>
+
+  <!-- Lock: a padlock. -->
+  <symbol id="wiz-lock" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><rect x="47" y="36" width="14" height="11" rx="2"/><path d="M50 36v-3a4 4 0 0 1 8 0v3"/></g></symbol>
+
+  <!-- Skills: a hexagon of capability. -->
+  <symbol id="wiz-skills" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><path d="M54 27l7 4v8l-7 4-7-4v-8z"/><path d="M47 31l7 4 7-4M54 35v8"/></g></symbol>
+
+  <!-- VM: a cube. -->
+  <symbol id="wiz-vm" viewBox="0 0 64 64"><use href="#wizbody"/><g stroke="currentColor" stroke-width="3" stroke-linejoin="round" fill="none"><path d="M54 28l8 4.5v9L54 46l-8-4.5v-9z"/><path d="M46 32.5l8 4.5 8-4.5M54 37v9"/></g></symbol>
+
 </svg>
 
 <header>
@@ -10840,9 +10942,15 @@ function segToggle(key, header) {
 }
 
 function appIcon(a) {
-  // A manifest icon is a single glyph chosen when the app was made (appcreator
-  // writes one); it wins over the hand-maintained label table.
+  // A manifest symbol names one of the hand-drawn sprite glyphs (#wiz-<symbol>).
+  // Those are the same drawings the tabs use, so an app looks like part of this
+  // app rather than a placeholder emoji. An explicit icon still wins, and an
+  // unknown symbol falls through to the label table.
   if (a.icon) return a.icon;
+  const sym = String(a.symbol || "").trim().toLowerCase();
+  if (/^[a-z0-9-]{1,24}$/.test(sym) && document.getElementById("wiz-" + sym)) {
+    return '<svg class="appico" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><use href="#wiz-' + sym + '"/></svg>';
+  }
   const key = String(a.label || "").toLowerCase().trim();
   if (APP_ICONS[key]) return APP_ICONS[key];
   const kind = { tab: "🗂", module: "🧩", bridge: "🧠", external: "🛠" }[a.kind] || "🔗";

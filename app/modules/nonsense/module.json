@@ -2,7 +2,7 @@
   "name": "nonsense",
   "label": "Absolute Nonsense",
   "description": "The AI-hosted comedy card RPG: two to six seats, two actions a turn, absurd cards, a sarcastic narrator line under every play, personal quests, duels, and a boss that leans on whoever is winning. Reach 25 Fame, or be the most famous when every boss is down. The card library is data (60 cards across Mischief, Items, Monsters, Events and Chaos) and the monsters are Karen the Eternal, the Tax Dragon and friends. Hands are in the table state, so the board only draws your own - secrecy is courtesy, not a guarantee.",
-  "version": "1.0",
+  "version": "1.1",
   "enabledByDefault": true,
   "pane": true,
   "tabGroup": "apps",
@@ -14,5 +14,6 @@
     "maxPlayers": 6,
     "teams": false,
     "turnSteps": 4
-  }
+  },
+  "symbol": "spark"
 }

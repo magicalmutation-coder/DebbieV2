@@ -2,12 +2,12 @@
   "name": "people",
   "label": "People",
   "description": "One card per person, assembled from what the machine already knows: the next meetings with them, recent mail, the WhatsApp thread, notes that mention them, open proposals and retrieval hits. A Suggest agenda button turns that into three lines for the meeting. People are gathered from Contacts, WhatsApp chats and recent mail senders, so it works before anyone fills in an address book.",
-  "version": "1.1",
+  "version": "1.2",
   "enabledByDefault": true,
   "pane": true,
   "tabGroup": "apps",
   "category": "Tools",
-  "symbol": "apps",
+  "symbol": "contacts",
   "help": {
     "steps": [
       [

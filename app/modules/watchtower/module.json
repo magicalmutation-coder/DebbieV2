@@ -2,7 +2,7 @@
   "name": "watchtower",
   "label": "Watchtower",
   "description": "Tell me when a page changes. Give it a URL, an optional regex to pull one value out of the page, and how often to look: when the text changes it raises a notice (and the header ticker) with the old and new value. For price drops, council bin days, release notes or a booking slot opening. Checks run on the app's own ten-second loop, and nothing is stored outside watches.json.",
-  "version": "2.0",
+  "version": "2.1",
   "enabledByDefault": true,
   "runtime": "python",
   "entry": "app.py",
@@ -43,5 +43,6 @@
     ],
     "shortcuts": [],
     "slash": []
-  }
+  },
+  "symbol": "monitor"
 }

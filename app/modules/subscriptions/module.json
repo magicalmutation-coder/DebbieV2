@@ -2,7 +2,7 @@
   "name": "subscriptions",
   "label": "Subscriptions",
   "description": "What gets sent to you, and how. A subscription is a prompt plus a channel - WhatsApp, email, both, or the header ticker - and it becomes a routine, so quiet hours and the timer already apply. Every message goes to the primary user from the profile and nowhere else. Managed in Settings > Subscriptions; each app can offer a ready-made one.",
-  "version": "1.0",
+  "version": "1.1",
   "enabledByDefault": true,
   "pane": false,
   "settings": true,
@@ -52,5 +52,6 @@
     ],
     "shortcuts": [],
     "slash": []
-  }
+  },
+  "symbol": "store"
 }

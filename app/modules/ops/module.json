@@ -2,7 +2,7 @@
   "name": "ops",
   "label": "Ops",
   "description": "One screen for 'is the machine all right?': what the crew ran in the last 24 hours and what failed, token spend, routine health, the WhatsApp and Copilot bridges, the Python apps, free disk, the size of jobs/logs/trash/media, the settings file's age and the last backup. It reads; it does not change anything.",
-  "version": "2.0",
+  "version": "2.1",
   "enabledByDefault": true,
   "runtime": "python",
   "entry": "app.py",
@@ -10,19 +10,37 @@
   "pane": true,
   "tabGroup": "apps",
   "category": "Apps",
-  "symbol": "apps",
+  "symbol": "monitor",
   "routes": false,
   "tools": true,
   "help": {
     "steps": [
-      ["Read the machine", "Apps > Ops is one page: what ran in the last day and what failed, token spend, routine health, the bridges, the Python apps, disk per drive, the size of jobs/logs/trash/media, the settings file's age and the newest backup. Nothing on it changes anything."],
-      ["Ask instead", "ops_status gives the same storage and backup facts in one answer, which is worth calling before blaming a full disk or a stale settings file."],
-      ["What the numbers mean", "jobs grows with transcripts (the sweep keeps the newest 500 as job_*.json and moves the rest to jobs\\archive), trash is what was deleted and not emptied, media is the WhatsApp download folder, and notes counts the markdown files."]
+      [
+        "Read the machine",
+        "Apps > Ops is one page: what ran in the last day and what failed, token spend, routine health, the bridges, the Python apps, disk per drive, the size of jobs/logs/trash/media, the settings file's age and the newest backup. Nothing on it changes anything."
+      ],
+      [
+        "Ask instead",
+        "ops_status gives the same storage and backup facts in one answer, which is worth calling before blaming a full disk or a stale settings file."
+      ],
+      [
+        "What the numbers mean",
+        "jobs grows with transcripts (the sweep keeps the newest 500 as job_*.json and moves the rest to jobs\\archive), trash is what was deleted and not emptied, media is the WhatsApp download folder, and notes counts the markdown files."
+      ]
     ],
     "fixes": [
-      ["backups: 0", "Nothing has been written to backups\\ on this machine. That folder is filled by whatever backup you run - a scheduled task, a script, or nothing at all. Zero is a fact, not an error."],
-      ["a drive is missing", "Mapped network drives are skipped on purpose: a disconnected mapping makes a size walk hang for minutes. Only local fixed drives are listed."],
-      ["the uptime looks wrong", "It is the dashboard's uptime from jobs\\server.json, not this app's - the app is started by the dashboard and would always look a minute old."]
+      [
+        "backups: 0",
+        "Nothing has been written to backups\\ on this machine. That folder is filled by whatever backup you run - a scheduled task, a script, or nothing at all. Zero is a fact, not an error."
+      ],
+      [
+        "a drive is missing",
+        "Mapped network drives are skipped on purpose: a disconnected mapping makes a size walk hang for minutes. Only local fixed drives are listed."
+      ],
+      [
+        "the uptime looks wrong",
+        "It is the dashboard's uptime from jobs\\server.json, not this app's - the app is started by the dashboard and would always look a minute old."
+      ]
     ],
     "shortcuts": [],
     "slash": []

@@ -2,7 +2,7 @@
   "name": "agentmail",
   "label": "Agent comms",
   "description": "The agent's own email address: it reads and sends as itself, so it can hold conversations without using the operator's address. Provider is either IMAP/SMTP (Gmail with an app password, Fastmail, a hosting company) or the agent's own Microsoft 365 account signed in on /graph. Who it may answer is a per-address list - the operator's own addresses from the profile are always conversational. Configured in Settings > Agent comms.",
-  "version": "1.3",
+  "version": "1.4",
   "enabledByDefault": true,
   "pane": false,
   "settings": true,
@@ -60,5 +60,6 @@
     ],
     "shortcuts": [],
     "slash": []
-  }
+  },
+  "symbol": "mail"
 }

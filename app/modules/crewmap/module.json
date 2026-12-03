@@ -2,10 +2,11 @@
   "name": "crewmap",
   "label": "Crew Map",
   "description": "A live map of the crew: the foreman in the middle, the bots around it, their workers in orbit, and the lines they have been talking on.",
-  "version": "1.0",
+  "version": "1.1",
   "enabledByDefault": true,
   "routes": false,
   "icon": "🕸",
   "pane": true,
-  "tabGroup": "llm"
+  "tabGroup": "llm",
+  "symbol": "map"
 }

@@ -1,48 +1,44 @@
 {
-    "name":  "weather",
-    "label":  "Weather",
-    "description":  "Current conditions and a multi-day forecast from Open-Meteo, resolved from a place name. Ported from modules\\weather\\weather.psm1; the tools keep the names the agent already knows.",
-    "version":  "2.0",
-    "enabledByDefault":  true,
-    "runtime":  "python",
-    "entry":  "app.py",
-    "health":  "/api/health",
-    "pane":  true,
-    "category":  "Tools",
-    "routes":  false,
-    "tools":  true,
-    "help":  {
-                 "steps":  [
-                               [
-                                   "Ask about the weather",
-                                   "The agent has weather_now (conditions now) and weather_forecast (up to sixteen days). Ask \u0027what is the weather in Bristol\u0027 or \u0027will it rain in Leeds on Saturday\u0027. A place is resolved through Open-Meteo\u0027s geocoder, so a town name is enough; a wrong one (two places with the same name) is answered with the first match and its country."
-                               ],
-                               [
-                                   "Read it",
-                                   "GET /api/modules/weather/now?place=Bristol and GET /api/modules/weather/forecast?place=Bristol\u0026days=5 are the same answers as JSON; /places?q=Bristol shows what a name resolved to."
-                               ]
-                           ],
-                 "fixes":  [
-                               [
-                                   "no place called X",
-                                   "The geocoder found nothing. Try the plain town name without a postcode, or add the country (\u0027Bristol, UK\u0027). A building name will not resolve."
-                               ],
-                               [
-                                   "the wrong Bristol",
-                                   "There are two; the answer names the country and region it used. Ask with a qualifier to pick the other one."
-                               ],
-                               [
-                                   "the numbers look stale",
-                                   "Open-Meteo is asked on every call - there is no cache except the place lookup, which is kept for a month. If they look stale, the request failed and the error says so."
-                               ]
-                           ],
-                 "shortcuts":  [
-
-                               ],
-                 "slash":  [
-
-                           ]
-             },
-    "tabGroup":  "apps",
-    "symbol":  "apps"
+  "name": "weather",
+  "label": "Weather",
+  "description": "Current conditions and a multi-day forecast from Open-Meteo, resolved from a place name. Ported from modules\\weather\\weather.psm1; the tools keep the names the agent already knows.",
+  "version": "2.1",
+  "enabledByDefault": true,
+  "runtime": "python",
+  "entry": "app.py",
+  "health": "/api/health",
+  "pane": true,
+  "category": "Tools",
+  "routes": false,
+  "tools": true,
+  "help": {
+    "steps": [
+      [
+        "Ask about the weather",
+        "The agent has weather_now (conditions now) and weather_forecast (up to sixteen days). Ask 'what is the weather in Bristol' or 'will it rain in Leeds on Saturday'. A place is resolved through Open-Meteo's geocoder, so a town name is enough; a wrong one (two places with the same name) is answered with the first match and its country."
+      ],
+      [
+        "Read it",
+        "GET /api/modules/weather/now?place=Bristol and GET /api/modules/weather/forecast?place=Bristol&days=5 are the same answers as JSON; /places?q=Bristol shows what a name resolved to."
+      ]
+    ],
+    "fixes": [
+      [
+        "no place called X",
+        "The geocoder found nothing. Try the plain town name without a postcode, or add the country ('Bristol, UK'). A building name will not resolve."
+      ],
+      [
+        "the wrong Bristol",
+        "There are two; the answer names the country and region it used. Ask with a qualifier to pick the other one."
+      ],
+      [
+        "the numbers look stale",
+        "Open-Meteo is asked on every call - there is no cache except the place lookup, which is kept for a month. If they look stale, the request failed and the error says so."
+      ]
+    ],
+    "shortcuts": [],
+    "slash": []
+  },
+  "tabGroup": "apps",
+  "symbol": "weather"
 }

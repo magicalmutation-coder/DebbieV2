@@ -2,7 +2,7 @@
   "name": "uno",
   "label": "Uno",
   "description": "Two to six seats, one card per turn, and a hand you click. Reverse, skip, +2 and +4 change who moves next; a drawn card can be played at once; a wild +4 may be played at any time. Hidden information: hands are in the table state, so a guest who reads the raw JSON can see them - the board only draws your own hand.",
-  "version": "1.0",
+  "version": "1.1",
   "enabledByDefault": true,
   "pane": true,
   "tabGroup": "apps",
@@ -14,5 +14,6 @@
     "maxPlayers": 6,
     "teams": false,
     "turnSteps": 2
-  }
+  },
+  "symbol": "board"
 }

@@ -2,12 +2,12 @@
   "name": "network",
   "label": "Network",
   "description": "A living view of the UniFi network: WAN state, speed and latency, every device with its uplink, every client with its band, signal and current traffic, new devices first seen recently, and the issues worth fixing - plus a 3D map you can turn, with traffic flowing along the links. The data comes from the UniFi connector (Settings > Integrations) and is sampled every 30 seconds in the background.",
-  "version": "1.1",
+  "version": "1.2",
   "enabledByDefault": true,
   "pane": true,
   "tabGroup": "apps",
   "category": "Tools",
-  "symbol": "apps",
+  "symbol": "network",
   "help": {
     "steps": [
       [
