@@ -2052,7 +2052,7 @@ function Invoke-HttpRequest {
             try {
                 $gone = Remove-FeatureApp -Root $script:AppRoot -Name $name
                 Send-JsonResponse $Ctx ([pscustomobject]@{
-                    ok = $true; name = $gone.name; trash = $gone.trash
+                    ok = $true; name = $gone.name; trash = $gone.trash; hook = $gone.hook
                 })
             } catch {
                 Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = $_.Exception.Message }) 400

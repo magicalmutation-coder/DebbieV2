@@ -113,17 +113,56 @@ Apps → App Store → pull the store → install. The flow:
 
 Removal moves the folder to trash; the manifest is the only registry.
 
+## Apps live on the volume, not in the image
+
+`modules/` is a symlink to `/data/modules` (`entrypoint.sh`). The image ships a
+starting set and seeds it once; after that the volume is the truth. This is what
+makes the store authoritative:
+
+- an app removed by the operator stays removed across rebuilds - the entrypoint
+  will not restore a name listed in `/data/apps-removed.txt`;
+- an app installed from a store survives an image change, because it was never
+  in the image to begin with;
+- a **new** module that a new image ships is copied in on boot, unless the
+  operator had removed that name.
+
+`appstore.psm1` writes the marker on removal and clears it on install. Before
+this, removal only touched the running container's writable layer, so the next
+`docker compose build` quietly resurrected the app - a removal that does not
+survive a rebuild is not a removal.
+
+## Cleaning up what the folder does not own
+
+Moving `modules/<name>` and sweeping its routines is the whole story only for a
+page-and-tools app. Others reach outside:
+
+| reaches outside | example | handled by |
+|---|---|---|
+| a child process | StarLanes' game server | manifest `removeFunction` |
+| `assets/avatars/` | avatar packs | the store, generically |
+| settings lists | personality packs | manifest `removeFunction` (not yet written) |
+
+A manifest may name a **`removeFunction`** - a function the module exports. The
+store calls it *before* the folder moves, records what it returned in the removal
+result, and does not fail the removal if it throws (a half-removed app is worse
+than an untidy one). `starlanes` uses it to stop its game and delete
+`/data/starlanes`.
+
+Avatar packs are handled without a hook: the store removes the SVGs the app
+shipped from `assets/avatars`, skipping any filename another installed app also
+ships, so uninstalling one pack cannot take an avatar from the pack that stays.
+
 ## A store package that is a launcher
 
-`starlanes` is the reference case:
+`starlanes` was the reference case for a launcher app. It is now bundled:
 
-- the **app** is the launcher (`module.json`, page, status/telemetry routes, two
-  tools);
-- the **game** is a separate Docker stack (`games/docker-compose.yml` or the
-  package's `starlanes.compose.yml`);
-- the package **documents** the container step and ships the compose file, but
-  cannot start it.
+- the **app** is still a launcher (`module.json`, page, status/telemetry routes,
+  two tools);
+- the **game** ships inside the agent image and runs as a child process,
+  supervised by `entrypoint.sh`, which idles while the app is absent;
+- removing the app therefore stops the game and deletes its database, and
+  reinstalling it starts a fresh galaxy - the data is disposable by design.
 
-That split is deliberate: mounting `docker.sock` into the agent would hand it
-root-equivalent host control, and a game restart would then be able to touch the
-dashboard. See `GAMES.md`.
+That is still the shape to copy for another game: the store moves folders, so
+anything with a process or a data directory needs a `removeFunction`. See
+`GAMES.md` for why Tap-Tap stays external.

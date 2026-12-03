@@ -471,7 +471,43 @@ function Invoke-ModuleRoute {
     return $true
 }
 
+function Remove-StarLanesApp {
+    # Called by the App Store when this app is removed (module.json
+    # "removeFunction"). A folder can be moved and its routines swept, but this
+    # app also owns a running server and a database outside its folder:
+    #   * the game is a child of the container, started by entrypoint.sh, which
+    #     idles while /app/modules/starlanes is absent - so stopping the process
+    #     here is what actually ends it;
+    #   * /data/starlanes is disposable (a fresh install seeds a new galaxy), and
+    #     leaving it behind would give the next install a half-removed world.
+    # Returns a short sentence for the removal log; never throws.
+    $note = @()
+
+    $stopped = 0
+    try {
+        # The game runs on /usr/local/node20/bin/node - nothing else in this
+        # container does - so the path identifies it without guessing at cmdlines.
+        Get-Process -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -like '*/node20/*' } |
+            ForEach-Object {
+                $stopped++
+                Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+            }
+    } catch { }
+    $note += ('stopped ' + $stopped + ' game process(es)')
+
+    try {
+        if (Test-Path -LiteralPath '/data/starlanes') {
+            Remove-Item -LiteralPath '/data/starlanes' -Recurse -Force -ErrorAction SilentlyContinue
+            $note += 'deleted /data/starlanes'
+        }
+    } catch { $note += 'could not delete /data/starlanes' }
+
+    return ($note -join '; ')
+}
+
 Export-ModuleMember -Function @(
     'Get-StarLanesTools', 'Invoke-StarLanesStatusTool', 'Invoke-StarLanesCaptainTool',
-    'Invoke-ModuleRoute', 'Test-StarLanes', 'Get-StarLanesTelemetry', 'Connect-StarLanes'
+    'Invoke-ModuleRoute', 'Test-StarLanes', 'Get-StarLanesTelemetry', 'Connect-StarLanes',
+    'Remove-StarLanesApp'
 )

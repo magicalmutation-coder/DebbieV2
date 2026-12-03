@@ -195,6 +195,34 @@ function Remove-AppOwnedRoutines {
     return $removed
 }
 
+function Get-AppRemovedFile {
+    # Removals are permanent across rebuilds: feature apps live in /data/modules
+    # (entrypoint.sh seeds them from the image once), and this file is what stops
+    # the entrypoint restoring a name the operator deleted. An install clears it.
+    param([string]$Root)
+    $p = [string]$env:PA_APPS_REMOVED
+    if ($p) { return $p }
+    return (Join-Path (Join-Path $Root 'data') 'apps-removed.txt')
+}
+
+function Set-AppRemovedMark {
+    param([string]$Root, [string]$Name, [bool]$Removed = $true)
+    $file = Get-AppRemovedFile $Root
+    try {
+        $names = @()
+        if (Test-Path -LiteralPath $file) {
+            $names = @(Get-Content -LiteralPath $file -ErrorAction SilentlyContinue |
+                Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })
+        }
+        $names = @($names | Where-Object { $_ -ne $Name })
+        if ($Removed) { $names += $Name }
+        $dir = Split-Path -Parent $file
+        if ($dir -and -not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+        [System.IO.File]::WriteAllLines($file, [string[]]$names, (New-Object System.Text.UTF8Encoding($false)))
+        return $true
+    } catch { return $false }
+}
+
 function Remove-FeatureApp {
     # Moves the folder to the trash the rest of the app uses, never deletes in
     # place. Refuses a name that could climb out and refuses to remove the app
@@ -222,7 +250,82 @@ function Remove-FeatureApp {
     $dest = Join-Path $TrashRoot ('appstore-' + $stamp)
     New-Item -ItemType Directory -Path $dest -Force | Out-Null
     $target = Join-Path $dest $name
+
+    # An app folder cannot clean up what it does not own: the bundled game's
+    # server is a child of the container, an avatar pack puts files in
+    # assets/avatars, a personality pack merges into settings. So a manifest may
+    # name a removeFunction, which this calls BEFORE the folder moves (the
+    # function is still resolvable then). A hook that throws is reported, not
+    # fatal - a half-removed app is worse than an untidy one.
+    $hookNote = ''
+    $hook = ''
+    try {
+        $manifest = Join-Path $folder 'module.json'
+        if (Test-Path -LiteralPath $manifest) {
+            $m = Get-Content -LiteralPath $manifest -Raw -ErrorAction Stop | ConvertFrom-Json
+            $hook = [string]$m.removeFunction
+        }
+    } catch { }
+    if ($hook) {
+        try {
+            # A feature module is imported under its folder name, so its functions
+            # live in that module's scope, not in this one - Get-Command here finds
+            # nothing. Ask the module itself, the same way features.psm1 runs a
+            # syncFunction. If it was never loaded, import it from the folder
+            # before the folder moves.
+            $fmod = Get-Module -Name $name -ErrorAction SilentlyContinue | Select-Object -Last 1
+            if (-not $fmod) {
+                $candidate = Join-Path $folder ($name + '.psm1')
+                if (-not (Test-Path -LiteralPath $candidate)) { $candidate = Join-Path $folder 'module.psm1' }
+                if (Test-Path -LiteralPath $candidate) {
+                    Import-Module $candidate -Force -DisableNameChecking -WarningAction SilentlyContinue
+                    $fmod = Get-Module -Name $name -ErrorAction SilentlyContinue | Select-Object -Last 1
+                }
+            }
+            if ($fmod) {
+                $hookNote = [string](& $fmod { param($fn) & (Get-Command $fn -CommandType Function -ErrorAction Stop) } $hook)
+            }
+            if (-not $hookNote) { $hookNote = $hook + ' ran' }
+        } catch {
+            $hookNote = $hook + ' failed: ' + $_.Exception.Message
+        }
+    }
+
+    # An avatar pack copies its SVGs into assets/avatars when it installs, so
+    # moving the folder alone leaves those files behind. Remove only the files
+    # this app shipped, and only if no other installed app also ships that name -
+    # two packs may share an avatar, and an uninstall must not take it from the
+    # one that stays.
+    try {
+        $avSrc = Join-Path $folder 'avatars'
+        if (Test-Path -LiteralPath $avSrc -PathType Container) {
+            $avDest = Join-Path (Join-Path $Root 'assets') 'avatars'
+            $mine = @(Get-ChildItem -LiteralPath $avSrc -Filter '*.svg' -File -ErrorAction SilentlyContinue |
+                Select-Object -ExpandProperty Name)
+            $others = @(Get-ChildItem -LiteralPath (Join-Path $Root 'modules') -Directory -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -ne $name } |
+                ForEach-Object { Get-ChildItem -LiteralPath (Join-Path $_.FullName 'avatars') -Filter '*.svg' -File -ErrorAction SilentlyContinue } |
+                Select-Object -ExpandProperty Name)
+            $gone = 0
+            foreach ($f in $mine) {
+                if ($others -contains $f) { continue }
+                $p = Join-Path $avDest $f
+                if (Test-Path -LiteralPath $p) {
+                    Remove-Item -LiteralPath $p -Force -ErrorAction SilentlyContinue
+                    $gone++
+                }
+            }
+            if ($gone) {
+                $note = 'removed ' + $gone + ' avatar file(s)'
+                $hookNote = $(if ($hookNote) { $hookNote + '; ' + $note } else { $note })
+            }
+        }
+    } catch { }
+
     Move-Item -LiteralPath $folder -Destination $target -Force -ErrorAction Stop
+
+    # Remember the removal so a rebuild does not restore the app from the image.
+    [void](Set-AppRemovedMark -Root $Root -Name $name -Removed $true)
 
     # The bot goes on the next roster read (agent\63-crew.ps1 removes a bot whose
     # "from" app folder is gone). A routine has no such sweep, so it is done here.
@@ -234,6 +337,7 @@ function Remove-FeatureApp {
         folder   = $folder
         trash    = $target
         routines = $routines
+        hook     = $hookNote
         at       = (Get-Date).ToString('s')
     }
 }
@@ -520,6 +624,11 @@ function Import-FeatureAppPackage {
         if ($page -and -not (Test-Path -LiteralPath $canon) -and (Test-Path -LiteralPath $page)) {
             Copy-Item -LiteralPath $page -Destination $canon -Force
         }
+
+        # An install undoes a removal: the entrypoint refuses to restore a name
+        # listed in apps-removed.txt, so if that line were left behind the app
+        # would disappear again the next time the volume is reseeded from the image.
+        [void](Set-AppRemovedMark -Root $Root -Name $name -Removed $false)
 
         return [pscustomobject]@{
             name   = $name

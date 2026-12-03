@@ -57,6 +57,39 @@ if [ -d /app/assets/avatars ]; then
   ln -s /data/assets/avatars /app/assets/avatars
 fi
 
+# ---- Feature apps live on the volume ------------------------------------
+# The App Store has to be the authority: an app the operator removed must not
+# come back with the next rebuild, and an app installed from the store must not
+# vanish when the image is replaced. So modules/ is a symlink to the volume.
+#
+# Seeding rules, in order:
+#   1. First boot: copy the image's modules wholesale.
+#   2. Every boot: copy any module folder the image has and the volume does not
+#      (a new app in a new image), unless the operator removed that name -
+#      /data/apps-removed.txt is written by appstore.psm1 on removal and cleared
+#      by an install, so "removed" survives rebuilds and "install" undoes it.
+export PA_APPS_REMOVED=/data/apps-removed.txt
+touch "$PA_APPS_REMOVED"
+if [ -d /app/modules ] && [ ! -L /app/modules ]; then
+  if [ ! -d /data/modules ]; then
+    mkdir -p /data/modules
+    cp -a /app/modules/. /data/modules/ 2>/dev/null || true
+  else
+    for d in /app/modules/*/; do
+      [ -d "$d" ] || continue
+      name="$(basename "$d")"
+      [ -e "/data/modules/$name" ] && continue
+      if grep -qxF "$name" "$PA_APPS_REMOVED" 2>/dev/null; then
+        echo "[modules] $name was removed - not restoring it"
+        continue
+      fi
+      cp -a "$d" "/data/modules/$name" 2>/dev/null || true
+    done
+  fi
+  rm -rf /app/modules
+  ln -s /data/modules /app/modules
+fi
+
 # Module-private state (modules/<name>/data).
 for md in /app/modules/*/data; do
   [ -d "$md" ] || continue
@@ -222,10 +255,24 @@ if [ "${PA_STARLANES:-1}" = "1" ] && [ -f /app/games/starlanes/server.js ]; then
   # game's internal endpoint reads the unprefixed name.
   export STARLANES_AGENT_TOKEN="${STARLANES_AGENT_TOKEN:-${PA_STARLANES_AGENT_TOKEN:-}}"
   (
+    # set +e: the loop MUST survive the game exiting. The entrypoint runs with
+    # set -e, and without this the first non-zero exit (a crash, or the app's
+    # removeFunction stopping the game) kills the supervisor itself - after which
+    # a reinstall silently has nothing to start it.
+    set +e
     while true; do
-      echo "[starlanes] starting $(date -u +%FT%TZ) on port $STARLANES_PORT"
-      PORT="$STARLANES_PORT" /usr/local/node20/bin/node /app/games/starlanes/server.js
-      echo "[starlanes] exited ($?) - restarting in 5s"
+      # The game belongs to the app: if the app is not installed, the server
+      # stays down. Removing the app therefore stops the game within a few
+      # seconds, and installing it again brings it back without a restart.
+      if [ -d /app/modules/starlanes ]; then
+        # The app's removeFunction deletes /data/starlanes, so a reinstall has to
+        # recreate the folder before the game opens its database - better-sqlite3
+        # will not create a missing directory.
+        mkdir -p /data/starlanes
+        echo "[starlanes] starting $(date -u +%FT%TZ) on port $STARLANES_PORT"
+        PORT="$STARLANES_PORT" /usr/local/node20/bin/node /app/games/starlanes/server.js
+        echo "[starlanes] exited ($?) - restarting in 5s"
+      fi
       sleep 5
     done
   ) >> /data/logs/starlanes.log 2>&1 &
