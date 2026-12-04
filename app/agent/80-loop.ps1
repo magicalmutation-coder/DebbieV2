@@ -718,7 +718,11 @@ function Invoke-CodeDelegate {
     param($A, $Job, $ArgsObj)
 
     $pick = $null
-    try { $pick = Get-TaskModel -A $A -Task 'code' -FallbackModel ([string]$Job.model) -FallbackEngine ([string]$Job.engine) } catch { }
+    # A private run may not use the cloud coding model, but it should still be
+    # able to write code: ask for a local one rather than letting the call fail
+    # further down with nothing to show for it.
+    $localOnly = [string]$Job.privacy -ne 'any'
+    try { $pick = Get-TaskModel -A $A -Task 'code' -FallbackModel ([string]$Job.model) -FallbackEngine ([string]$Job.engine) -LocalOnly:$localOnly } catch { }
     if (-not $pick -or -not $pick.model) {
         return 'no coding model is available: name one in Settings > Models by task > Coding and app generation'
     }
