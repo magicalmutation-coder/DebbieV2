@@ -70,11 +70,14 @@ prompt detail — and the rest is here, in the order it should be done.
 - [ ] `agentcomms.replyModel` is `qwen2.5:7b`, installed on neither machine.
 - [ ] `Get-ModelLimit` caps a non-resident window at 32768. Raise only with a
       reason: the guard exists because a guessed 85k overflowed a 16k window.
-- [ ] The local comparison instance (`D:\debbiev2-test`, `127.0.0.1:17797`) is
-      behind by the last two commits. Rebuild it or stop it.
-- [ ] Four uncommitted files in the working tree belong to the store-integrity
-      work, not this thread: `core/76-store.ps1`, `core/80-router.ps1`,
-      `modules/store/store.html`, `docs/STORE.md`. Commit deliberately.
+- [x] The local comparison instance (`D:\debbiev2-test`, `127.0.0.1:17797`) was
+      behind; rebuilt and used to prove the capability table (it picked
+      `gemma4:12b` from blank seats). Login `owner`, password in `README` of that
+      folder if it is still there; stop with `docker compose stop`.
+- [x] The store-integrity work that was uncommitted (`core/76-store.ps1`,
+      `core/80-router.ps1`, `modules/store/store.html`, `docs/STORE.md`) landed as
+      `3ae28b7` from the other session. Nothing of it was swept into the commits
+      here.
 - [ ] `docs/PRIVACY.md` says what is enforced; keep it true when the canvas lands
       (a tool branch assigned to nobody is a privacy question as well as a
       capability one).
