@@ -80,16 +80,29 @@ a screenshot that goes stale.
 
 On the dashboard it does two things, and only if the active theme asks:
 
-- **rails** — two columns of small tubes down the edges. `pointer-events:none`,
-  beneath the panels, hidden below 1280px, and they never pad the app's layout
-  (the home page's version pads the body; that would fight the dashboard's grid).
+- **rails** — two columns of small tubes at the very edges. They live in a gutter
+  of their own: `mutants.js` puts `mm-rails` on the body and the stylesheet insets
+  `.wrap` by one rail, so a tube can never land on top of the thing being worked
+  on. `pointer-events:none`, hidden below 1280px.
 - **CRT lines** — an element, not a pseudo-element. The dashboard already uses
   `body::before` and `body::after`; a theme must not take one of those away.
 
-Both are off under `prefers-reduced-motion: reduce`, and off in print.
+`mutants.css` is not linked by `ui.html`. The theme stylesheet `@import`s it when
+a theme sets `mutants` **or** `crt` — the CRT rules live in that file too, so a
+theme with lines but no tubes still needs it. That keeps the dependency with the
+theme rather than in the dashboard, at the cost of one rule worth remembering:
+
+> **A tube without `mutants.css` is an unstyled SVG** — 104 px wide, stacked in
+> normal flow at the bottom of the page. That is not a hypothetical; it is what
+> shipped in the first cut. The `<svg>` also carries explicit `width`/`height`
+> attributes now, so even that failure looks small rather than enormous.
+
+Both the rails and the lines are off under `prefers-reduced-motion: reduce`, and
+off in print.
 
 Fizz: a bubble rises out of a random tube every ~1.4 s, capped at three per tube,
-each removing itself when its animation ends.
+each removing itself when its animation ends. One interval per container, so the
+picker re-rendering its preview does not leak a timer per click.
 
 ## Adding a theme
 

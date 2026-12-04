@@ -86,6 +86,13 @@ function Get-ThemeCss {
 
     $t = Get-ThemeActive $S
     $sb = New-Object System.Text.StringBuilder
+    # The flourishes live in assets\mutants.css, so the theme that asks for them
+    # has to bring the stylesheet - ui.html links only this file. An @import has to
+    # come before any rule, so it is the first line. Without it the tubes are
+    # unstyled SVG: full size, stacked in normal flow at the bottom of the page.
+    if ($t.mutants -or $t.crt) {
+        [void]$sb.AppendLine('@import url("/assets/mutants.css");')
+    }
     [void]$sb.AppendLine('/* theme: ' + $t.id + ' - built from modules/theme/themes.json */')
 
     $vars = @{}

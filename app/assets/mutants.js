@@ -240,7 +240,7 @@
       : ' aria-hidden="true"';
 
     var html = '<' + tag + " class=\"mm-tube" + sizeClass + "\" data-mutant=\"" + esc(name) + '"' + attrs + style + '>' +
-      '<svg viewBox="0 0 120 170" aria-hidden="true">' +
+      '<svg viewBox="0 0 120 170" width="104" height="147" aria-hidden="true">' +
         '<defs><clipPath id="' + clip + '"><rect x="38" y="16" width="44" height="132" rx="20"/></clipPath></defs>' +
         '<g clip-path="url(#' + clip + ')">' +
           '<rect x="38" y="72" width="44" height="76" fill="' + body + '" opacity="0.32"/>' +
@@ -371,6 +371,9 @@
       });
       wrap.appendChild(col);
     });
+    // A class on the body, so the stylesheet can give the page a gutter for them
+    // without ui.html having to know that rails exist.
+    document.body.classList.add('mm-rails');
     return wrap;
   }
 

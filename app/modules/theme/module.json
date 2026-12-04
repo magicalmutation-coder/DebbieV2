@@ -2,7 +2,7 @@
   "name": "theme",
   "label": "Theme",
   "description": "The dashboard's look as data: Midnight, Mutant Lab, Brass Tome and Amber Terminal, each one entry in themes.json. Choosing a theme sets the colour tokens and can add the CRT lines and the test-tube mutants down the edges - the same mutants as example.com, drawn as inline SVG so there is no image to keep in step.",
-  "version": "1.1",
+  "version": "1.2",
   "enabledByDefault": true,
   "category": "Look",
   "symbol": "spark",
