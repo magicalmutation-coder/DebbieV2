@@ -32,6 +32,7 @@ echo "compose, settings and the scripts the new host needs"
 cp "$REPO/docker-compose.yml" "$OUT/docker-compose.yml"
 [ -f "$REPO/.env" ] && cp "$REPO/.env" "$OUT/env.original"
 cp "$REPO/scripts/import-portable.sh" "$OUT/" 2>/dev/null || true
+cp "$REPO/scripts/preflight-target.sh" "$OUT/" 2>/dev/null || true
 cp "$REPO/scripts/backup-data.sh" "$OUT/" 2>/dev/null || true
 cp "$REPO/scripts/sandbox-service.py" "$OUT/" 2>/dev/null || true
 cp "$REPO/docs/PORTABLE.md" "$OUT/" 2>/dev/null || true
