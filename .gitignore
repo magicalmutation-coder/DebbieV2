@@ -52,3 +52,7 @@ node_modules/
 # StarLanes is synced into the build context by scripts/sync-starlanes.sh.
 # The game lives in its own repository; this copy is a build input.
 games/starlanes/
+
+# Tap-Tap is synced into the build context by scripts/sync-taptap.sh, the same way
+# StarLanes is: the game lives in its own repository, this is a build input.
+games/taptap/

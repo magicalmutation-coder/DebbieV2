@@ -18,3 +18,7 @@ games/*.yml
 games/.env
 
 .git
+
+games/taptap/node_modules
+games/taptap/.next
+games/taptap/server/node_modules

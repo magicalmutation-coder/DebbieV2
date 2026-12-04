@@ -12,6 +12,14 @@
 #
 # SQLite is copied with `.backup`, not tarred: a live database tarred mid-write
 # is a database that fails to open. That is the whole reason this is a script.
+# MariaDB (Tap-Tap's database) is the same story at a larger scale: its datadir is
+# skipped entirely and the data comes from mariadb-dump instead, because a copied
+# InnoDB datadir is not a backup, it is a directory that will not start.
+#
+# The staging block is fed to the container on stdin (`sh -s`), not passed as a
+# quoted argument: it contains quotes, $( ) and a case statement, and quoting that
+# through `sh -c '...'` is one escaping mistake away from a tar that cannot find
+# its own tree.
 set -euo pipefail
 
 OUT="${1:-/home/operator/backups/debbiev2}"
@@ -22,10 +30,12 @@ STAMP="$(date -u +%Y%m%d-%H%M%S)"
 mkdir -p "$OUT"
 
 # Build a staging tree inside the container, then one tarball.
-docker exec "$CONT" sh -c '
+docker exec -i "$CONT" sh -s <<'EOS'
 set -e
-rm -rf /tmp/bk && mkdir -p /tmp/bk
+rm -rf /tmp/bk
+mkdir -p /tmp/bk
 cd /data
+
 for item in *; do
   case "$item" in
     ollama) continue ;;                 # model weights: re-downloadable
@@ -36,6 +46,14 @@ for item in *; do
              cp -a "$m" /tmp/bk/media/ 2>/dev/null || true
            done
            continue ;;
+    # Tap-Tap: everything except the live database, which is dumped below. The
+    # sprites and the game's editable data are state and are kept.
+    taptap) mkdir -p /tmp/bk/taptap
+            for t in taptap/*; do
+              case "$t" in taptap/mysql) continue ;; esac
+              cp -a "$t" /tmp/bk/taptap/ 2>/dev/null || true
+            done
+            continue ;;
   esac
   cp -a "$item" /tmp/bk/ 2>/dev/null || true
 done
@@ -47,8 +65,24 @@ for db in jobs/runs.db jobs/games.db jobs/memories.db starlanes/starlanes.db; do
 done
 rm -f /tmp/bk/jobs/*.db-wal /tmp/bk/jobs/*.db-shm /tmp/bk/starlanes/*.db-wal /tmp/bk/starlanes/*.db-shm
 
+# Tap-Tap's database, dumped rather than copied. --single-transaction gives a
+# consistent snapshot without locking the game out; --databases puts the CREATE
+# DATABASE in the file so a restore does not depend on it existing first.
+if [ -S /run/mysqld/mysqld.sock ]; then
+  mkdir -p /tmp/bk/taptap
+  if mariadb-dump --socket=/run/mysqld/mysqld.sock -uroot \
+       --single-transaction --routines --databases wtfadventure 2>/dev/null \
+       | gzip -9 > /tmp/bk/taptap/wtfadventure.sql.gz; then
+    echo "[backup] wtfadventure: $(du -h /tmp/bk/taptap/wtfadventure.sql.gz | cut -f1)"
+  else
+    rm -f /tmp/bk/taptap/wtfadventure.sql.gz
+    echo "[backup] WARNING: could not dump wtfadventure" >&2
+  fi
+fi
+
+[ -d /tmp/bk ] || { echo "[backup] staging tree missing" >&2; exit 1; }
 tar -czf /tmp/bk.tar.gz -C /tmp/bk .
-'
+EOS
 
 docker cp "$CONT:/tmp/bk.tar.gz" "$OUT/state-$STAMP.tar.gz" >/dev/null
 docker exec "$CONT" sh -c 'rm -rf /tmp/bk /tmp/bk.tar.gz'

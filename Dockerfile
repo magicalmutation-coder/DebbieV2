@@ -13,6 +13,28 @@ WORKDIR /sl
 COPY games/starlanes/package.json games/starlanes/package-lock.json* ./
 RUN npm ci --omit=dev --no-audit --no-fund || npm install --omit=dev --no-audit --no-fund
 
+# Tap-Tap is two applications: a Next.js UI and a socket.io game server. Both are
+# built here so the image ships compiled output rather than a toolchain, and so
+# the runtime is this image's Node 20 rather than a second interpreter.
+# Source comes from games/taptap, synced out of its repo by scripts/sync-taptap.sh.
+FROM node:20-bookworm-slim AS taptap-client
+WORKDIR /tt
+COPY games/taptap/package.json games/taptap/package-lock.json* ./
+RUN npm ci --no-audit --no-fund
+COPY games/taptap/ ./
+# Build, then drop the build-only dependencies: `next start` needs next + react,
+# not jest, esdoc or the coverage tools.
+RUN npm run build && npm prune --omit=dev --no-audit --no-fund
+
+FROM node:20-bookworm-slim AS taptap-server
+WORKDIR /ts
+COPY games/taptap/server/package.json games/taptap/server/package-lock.json* ./
+# Dev dependencies included on purpose: the server starts through babel-node,
+# which is a devDependency upstream. Changing how it starts is a change to their
+# code, not a packaging decision for this image.
+RUN npm install --no-audit --no-fund
+COPY games/taptap/server/ ./
+
 # Trim the engine to CPU + Vulkan. The CUDA/ROCm trees are 4.4 GB and only help
 # when a GPU is passed through; keeping them out keeps the portable image usable
 # on a NAS or in the cloud. COPY from a stage so the removed files never land in
@@ -98,6 +120,32 @@ COPY --from=starlanes-deps /usr/local/bin/node /usr/local/node20/bin/node
 COPY games/starlanes/ /app/games/starlanes/
 COPY --from=starlanes-deps /sl/node_modules /app/games/starlanes/node_modules
 
+# Tap-Tap, inside this container: the built UI, the game server, the game's
+# public assets, and MariaDB. One container, one volume, one thing to move - the
+# same arrangement as StarLanes, and the reason the three separate wtf-* services
+# are being retired.
+#
+# MariaDB is a package here rather than a second container because the game was
+# written against MySQL and its data layer is 33 KB of hand-written SQL: running
+# the database in-process is a packaging change, porting the queries is a rewrite.
+# policy-rc.d stops the package trying to start a service during the build.
+RUN printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends mariadb-server mariadb-client \
+ && rm -rf /var/lib/apt/lists/* /var/lib/mysql /etc/mysql/mariadb.conf.d/50-server.cnf \
+ && rm -f /usr/sbin/policy-rc.d \
+ && mkdir -p /run/mysqld /var/log/mysql \
+ && chown -R mysql:mysql /run/mysqld /var/log/mysql
+
+COPY --from=taptap-client /tt/.next /app/games/taptap/client/.next
+COPY --from=taptap-client /tt/node_modules /app/games/taptap/client/node_modules
+COPY --from=taptap-client /tt/package.json /tt/next.config.js /app/games/taptap/client/
+COPY games/taptap/public /app/games/taptap/client/public
+COPY --from=taptap-server /ts /app/games/taptap/server
+# A stable seed of the game's own assets, so an install can put them on the volume
+# the first time and the admin panel's edits then live there instead.
+COPY games/taptap/public /opt/taptap-public/
+
 # WhatsApp bridge: neonize speaks the phone's own protocol (no Node, no browser).
 # faster-whisper (voice-note transcription) is optional and ~600 MB, so it is left
 # out; the bridge still links, reads and sends, it just does not transcribe.
@@ -116,10 +164,12 @@ COPY scripts/caddy-config.py /usr/local/bin/caddy-config.py
 COPY scripts/modules-sync.py /usr/local/bin/modules-sync.py
 COPY scripts/code-tools.py /usr/local/bin/code-tools.py
 COPY scripts/vnc-up.sh scripts/vnc-watch.sh scripts/vnc-down.sh /usr/local/bin/
+COPY scripts/taptap-start.sh /usr/local/bin/taptap-start.sh
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/*.sh /usr/local/bin/entrypoint.sh \
  && chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/apply-env.py \
              /usr/local/bin/caddy-config.py /usr/local/bin/modules-sync.py /usr/local/bin/code-tools.py \
+             /usr/local/bin/taptap-start.sh \
              /usr/local/bin/vnc-up.sh /usr/local/bin/vnc-watch.sh /usr/local/bin/vnc-down.sh
 
 ENV COPILOT_BROWSER_CHANNEL=bundled \

@@ -393,17 +393,34 @@ public Funnel host serves the player hub, sign-in and sign-up; making a
 particular game reachable there needs the address above. See `TODO.md` item 1
 for the subdomain work.
 
-## A game can be two processes (Tap-Tap is)
+## Tap-Tap: three processes, one container
 
-StarLanes is one HTTP server on one port. **Tap-Tap Adventure is two**: a Next.js
-web page on `3001` and the socket.io game server on `8081`. Its client connects
-to `wss://<page host>` when the page is served over https
-(`client/network/socket.js`), so the proxy has to split them:
+StarLanes is one HTTP server on one port. **Tap-Tap is three**: MariaDB, a
+socket.io game server on `8081`, and a Next.js UI on `3001`. All three now run
+*inside the `debbiev2` container*, started by `scripts/taptap-start.sh` and gated
+on the app being installed — the same arrangement as StarLanes, and the reason
+the old `wtf-mysql`/`wtf-server`/`wtf-client` trio is retired.
+
+The database is MariaDB **in this container**, not a second one, because Tap-Tap
+was written against MySQL and its data layer is 33 KB of hand-written SQL:
+bundling the engine is a packaging decision, porting the queries would be a
+rewrite of a working game. It listens on loopback only.
+
+Everything the game owns lives in `/data/taptap`: `mysql/` (the database),
+`server/` (the server tree, *including* its `data/`), `public/` (sprites and map),
+`config.json` and `secrets.env`. The server tree has to live there whole rather
+than being symlinked piecemeal: the game loads its item, quest and monster
+definitions as JavaScript modules with relative imports, and Node resolves
+through a symlink to the real path — so `data/` moved to another directory depth
+breaks every one with `ERR_MODULE_NOT_FOUND`.
+
+Its client connects to `wss://<page host>` when the page is served over https
+(`client/network/socket.js`), so the proxy still splits the two ports:
 
 ```json
 {"host": "ttg.example.co.uk",
- "upstream": "host.docker.internal:3001",
- "api": "host.docker.internal:8081",
+ "upstream": "127.0.0.1:3001",
+ "api": "127.0.0.1:8081",
  "api_paths": ["/socket.io/*", "/api/*"],
  "tls": "internal", "auth": true}
 ```

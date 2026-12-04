@@ -314,6 +314,32 @@ if [ "${PA_STARLANES:-1}" = "1" ] && [ -f /app/games/starlanes/server.js ]; then
   echo "StarLanes: bundled, port $STARLANES_PORT (log: /data/logs/starlanes.log)"
 fi
 
+# ---- Tap-Tap (bundled game, with its database) -----------------------------
+# Three processes, one container: MariaDB, the game server and the Next UI, all
+# started by scripts/taptap-start.sh. This is the point of bundling it - the game
+# was three services (wtf-mysql, wtf-server, wtf-client) and one image is one
+# thing to move.
+#
+# The database is inside this container rather than a second one because Tap-Tap
+# was written against MySQL and its data layer is 33 KB of hand-written SQL:
+# running the engine here is a packaging decision, porting the queries would be a
+# rewrite of a working game. PA_TAPTAP=0 switches it off entirely.
+if [ "${PA_TAPTAP:-1}" = "1" ] && [ -f /app/games/taptap/client/package.json ]; then
+  (
+    set +e
+    while true; do
+      # The game belongs to the app, exactly like StarLanes: if the app is not
+      # installed the processes stay down, and installing it brings it back.
+      if [ -d /app/modules/taptap ]; then
+        /usr/local/bin/taptap-start.sh
+        echo "[taptap] exited ($?) - restarting in 10s"
+      fi
+      sleep 10
+    done
+  ) >> /data/logs/taptap.log 2>&1 &
+  echo "Tap-Tap: bundled (ui ${PA_TAPTAP_PORT:-3001}, game ${PA_TAPTAP_API_PORT:-8081}, MariaDB local)"
+fi
+
 # ---- HTTPS (optional) -----------------------------------------------------
 # Names served by this container must resolve to the box, inside the container.
 # Do not rely on the router here: systemd-resolved on the host answers a name
