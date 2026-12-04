@@ -30,6 +30,7 @@ on the container, the games and the store.
 | the model StarLanes' captains use | `games/.env` (`STARLANES_MODEL`) | `docker compose up -d --force-recreate starlanes` |
 | the game's owner account | `games/.env` **and** `.env` (both `*ADMIN_USER` / `*USER`, `*PASS`) | restart the game; the sync rewrites the row |
 | which menu an app sits under | right-click the app (or its **⋯** button) → **Under …** | nothing — it writes `module.json` |
+| the dashboard's look | `app/modules/theme/themes.json` (see `app/docs/THEMES.md`) | reload; Settings > Theme picks it |
 | a menu on the tab bar | right-click the bar → add/rename/delete | nothing — `data/menus.json` |
 | what the agent can see of StarLanes | `app/modules/starlanes/starlanes.psm1` (`Get-StarLanesTelemetry`) | rebuild the dashboard |
 | a published app | bump `version` in `app/modules/<name>/module.json` | republish (see `STORE.md`) |

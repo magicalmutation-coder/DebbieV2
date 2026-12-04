@@ -55,11 +55,13 @@ The gate that actually means "the app is up" is:
 
 ```sh
 docker exec debbiev2 curl -s -o /dev/null -w '%{http_code}\n' \
-  http://127.0.0.1:7795/api/auth/state      # 401 = up and gated, 000 = not yet
+  http://127.0.0.1:7795/api/auth/state
 ```
 
-`401` is a pass: the route exists and is refusing an anonymous caller. `000`
-means the listener is not there yet, so wait and ask again.
+`000` means the listener is not there yet — wait and ask again. Anything else
+means up: `401` for a caller that is not signed in, `200` from loopback, because
+loopback is the operator. Reading this from the host as a stranger gives 401; the
+check above runs inside the container, so it gives 200.
 
 ## QNAP NAS
 
@@ -165,6 +167,25 @@ sha256sum app/modules/<name>/<file>          # must be the same hash
 
 Files outside `app/modules` — `app/core`, `app/config.psm1`, `scripts/*` — are
 baked straight into the image and need only a rebuild.
+
+### When a rebuild reports CACHED after an edit
+
+The working tree lives on a network share, and the Docker daemon's view of a
+file's metadata can lag the share by a moment. The symptom is a build where
+`COPY app/ /app/` says CACHED even though the file on disk plainly changed, and
+the new container then runs the old code — which looks exactly like a code bug.
+
+Flush and re-stamp, then check the **image** rather than the running container:
+
+```sh
+sync; touch app/modules/<name>/*; sync
+docker compose build debbiev2
+docker run --rm --entrypoint sh debbiev2:local -c \
+  'grep -m1 version /app/modules/<name>/module.json'
+```
+
+If that prints the version you just wrote, the image is right; only then
+`docker compose up -d`.
 
 
 ## Moving between hosts

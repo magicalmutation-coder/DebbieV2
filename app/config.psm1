@@ -242,6 +242,12 @@ function Get-ConfigSchema {
     $personalities = @(Get-BuiltInPersonalities)
 
     return @(
+        # ---- look ---------------------------------------------------------
+        # Written by Settings > Theme (modules\theme). Listed here so it rides in
+        # the settings file with everything else, is backed up with it, and can be
+        # set from the API - the picker is a nicer face on the same key, not a
+        # second store.
+        [pscustomobject]@{ key = 'ui.theme'; section = 'Look'; label = 'Theme'; type = 'string'; default = 'midnight'; help = 'The dashboard''s look: midnight, lab, brass or amber. Settings > Theme picks one with a live preview and writes this key; editing it here does the same thing. The names are the ids in modules\theme\themes.json, so a theme you add there can be set here too. Midnight overrides nothing and is the way back.' }
         # ---- identity -----------------------------------------------------
         [pscustomobject]@{ key = 'agent.name';   section = 'Identity'; label = 'Agent name';  type = 'string'; default = 'poweragent'; help = 'Shown in the header and used when the agent refers to itself.' }
         [pscustomobject]@{ key = 'agent.personality'; section = 'Identity'; label = 'Personality'; type = 'people-select'; default = 'operator'; help = 'Which voice the agent writes in. The prompt is appended to every run.' }

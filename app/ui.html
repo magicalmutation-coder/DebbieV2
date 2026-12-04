@@ -1603,6 +1603,14 @@ details.thinkbox[open] > summary{margin-bottom:4px}
 details.thinkbox .think{margin-top:0;max-height:340px;overflow:auto}
 </style>
 <script src="/assets/qrcode.js"></script>
+<!-- The active theme, last in the head on purpose: it must be able to override
+     the tokens and the body background declared above, and a stylesheet is
+     render-blocking, so nothing flashes in the default look first. Served by
+     modules\theme from themes.json; no theme is baked into this file. -->
+<link rel="stylesheet" href="/api/modules/theme/theme.css">
+<!-- Mutants and CRT lines, but only when the active theme asks for them; it
+     reads /api/modules/theme/state and adds nothing otherwise. -->
+<script src="/assets/mutants.js" defer></script>
 </head>
 <body>
 <div class="wrap">
