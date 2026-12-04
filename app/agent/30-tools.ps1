@@ -1131,7 +1131,7 @@ function Get-AgentToolSchema {
     # NB the internal choice must not be called $profile: PowerShell is
     # case-insensitive, so `$profile` IS `$Profile`, and assigning it wiped the
     # parameter before it was read - the override silently did nothing.
-    param($A, [string]$ToolProfile = '', [switch]$NoMcp)
+    param($A, [string]$ToolProfile = '', [switch]$NoMcp, [string]$Privacy = 'any')
 
     $choice = 'full'
     if ($A -and $A.Profile) { $choice = [string]$A.Profile }
@@ -1163,6 +1163,15 @@ function Get-AgentToolSchema {
                 }
             }
         }
+    }
+    # A private run must not be offered a tool that reaches another provider.
+    # Leaving it in the list only costs a step: the model calls ask_copilot, the
+    # guard refuses, and on a 3 GB card that wasted call is about 100 seconds -
+    # and the refusal text tempts a small model into echoing "[written by
+    # ask_copilot]" in its answer. The dispatch guard still enforces the rule if
+    # something calls anyway; this only stops the pointless attempt.
+    if ($Privacy -ne 'any') {
+        $out = @($out | Where-Object { [string]$_.function.name -ne 'ask_copilot' })
     }
     return $out
 }

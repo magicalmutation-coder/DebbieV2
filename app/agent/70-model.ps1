@@ -225,8 +225,8 @@ function Invoke-ModelTurn {
     # reply routine stays inside a 16k window. Otherwise the global Tool set applies.
     $runProfile = ''
     try { $runProfile = [string]$Job.tools } catch { }
-    if ($runProfile) { $tools = Get-AgentToolSchema $A -ToolProfile $runProfile }
-    else { $tools = Get-AgentToolSchema $A }
+    if ($runProfile) { $tools = Get-AgentToolSchema $A -ToolProfile $runProfile -Privacy ([string]$Job.privacy) }
+    else { $tools = Get-AgentToolSchema $A -Privacy ([string]$Job.privacy) }
     $toolTokens = 0
     try {
         $toolTokens = [int][math]::Ceiling((ConvertTo-Json -InputObject ([object[]]$tools) -Depth 12 -Compress).Length / 3.2)
@@ -270,7 +270,7 @@ function Invoke-ModelTurn {
         $small = $null
         $smallTokens = 0
         try {
-            $small = @(Get-AgentToolSchema $A -ToolProfile 'minimal')
+            $small = @(Get-AgentToolSchema $A -ToolProfile 'minimal' -Privacy ([string]$Job.privacy))
                 # The core ten, plus the tools this task is actually about. A match
                 # on the tool's NAME or its DESCRIPTION, scored by how many of the
                 # objective's distinctive words it contains: "check my email" has

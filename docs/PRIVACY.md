@@ -35,6 +35,10 @@ explicitly. A provider nobody has vouched for is treated as off-device.
    `ask_copilot` and `ask_coder` together. A private run gets a refusal back
    instead of a second opinion, and the refusal is written into the transcript
    so the model knows it has to do the work itself.
+
+   It is also **not offered**: `Get-AgentToolSchema` drops `ask_copilot` from a
+   private run's tool list, because a small model that sees the tool will call
+   it, and on a slow card that wasted step costs more than the refusal saves.
 3. **Review** (`Invoke-SecondOpinion`, same file). A private run may only be
    checked by a model on this machine; otherwise the reviewer is skipped and
    `secondError` says why.

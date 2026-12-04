@@ -10,7 +10,30 @@ function Get-DiscoveryTools {
     $all = @(Get-AgentTools -A $A -Profile 'full')
     if ($A.FeatureTools) { $all += @(To-Array $A.FeatureTools) }
     try { $all += @(Get-McpToolDefinitions $A) } catch { }
-    return $all
+    # Flatten. A nested array used to arrive at tools_search as a single entry, and
+    # PowerShell member enumeration then turned `$t.name` into every tool name at
+    # once: the reply began with a blob of ~150 names and a second blob of their
+    # policies, which is the entire saving the discovery set exists to make.
+    #
+    # De-duplicate too. Get-AgentTools already carries the feature and MCP tools,
+    # so adding them again listed every one of them twice - and a doubled hit scores
+    # twice, which quietly reorders the results.
+    $flat = @()
+    foreach ($x in @($all)) {
+        if ($null -eq $x) { continue }
+        if ($x -is [array]) { foreach ($y in $x) { if ($y) { $flat += $y } } }
+        else { $flat += $x }
+    }
+    $seen = @{}
+    $out = @()
+    foreach ($t in $flat) {
+        if ($t.name -is [array]) { continue }
+        $n = [string]$t.name
+        if (-not $n -or $seen.ContainsKey($n)) { continue }
+        $seen[$n] = 1
+        $out += $t
+    }
+    return $out
 }
 
 function Invoke-ToolsSearch {
@@ -25,6 +48,9 @@ function Invoke-ToolsSearch {
     $hits = @()
     foreach ($t in @(Get-DiscoveryTools $A)) {
         if (-not $t -or -not $t.name) { continue }
+        # A list that is meant to be flat can arrive nested; member enumeration would
+        # then join every name into one, which is worse than no result at all.
+        if ($t.name -is [array]) { continue }
         $name = [string]$t.name
         if ($name -in @('tools_search', 'tools_run')) { continue }
         $hay = ($name + ' ' + [string]$t.description).ToLowerInvariant()
@@ -41,7 +67,27 @@ function Invoke-ToolsSearch {
 
     $top = @($hits | Sort-Object -Property @{ Expression = { $_.score }; Descending = $true }, @{ Expression = { $_.name } } |
         Select-Object -First $limit)
-    return (($top | ForEach-Object { '{0} [{1}] - {2}' -f $_.name, $_.policy, $_.desc }) -join "`n")
+    # The best hit gets its argument schema, the rest get a name and a line. The
+    # gateway was search-then-guess: a model told only "fs_read [allow] - reads a
+    # file" has to invent the parameter names, and a 4B invents them wrong. One
+    # schema is ~150 tokens and turns the guess into a call; twenty would defeat
+    # the point of the small set.
+    $lines = @()
+    $first = $true
+    foreach ($t in $top) {
+        $line = '{0} [{1}] - {2}' -f $t.name, $t.policy, $t.desc
+        if ($first) {
+            $first = $false
+            try {
+                $tool = Find-ToolForDiscovery $A $t.name
+                if ($tool -and $tool.parameters) {
+                    $line += "`n  arguments: " + (ConvertTo-Json -InputObject $tool.parameters -Depth 8 -Compress)
+                }
+            } catch { }
+        }
+        $lines += $line
+    }
+    return ($lines -join "`n")
 }
 
 function Find-ToolForDiscovery {
