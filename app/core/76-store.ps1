@@ -286,6 +286,96 @@ function Get-StoreApps {
     return @($out)
 }
 
+function Test-StoreIntegrity {
+    # What index.json promises, checked against the folders that are actually there.
+    #
+    # The store is a working git clone, so a published folder stays writable: a file
+    # can land after the hash was written, and the entry then refuses to install for a
+    # reason nobody sees until they try. `starlanes` was in exactly that state - a
+    # README and a compose file added days after the index was written - and nothing
+    # said so. This is the check that says so, cheap enough to run after every pull,
+    # which is precisely when new files arrive.
+    #
+    # It reports four kinds of trouble, because they need different answers:
+    #   drifted       the folder changed after publishing; recompute and republish
+    #   missing       the index lists a folder that is not there
+    #   not-in-index  a package nobody published; it exists but is never offered
+    #   no-hash       published without a sha256, so nothing can be verified
+    # The last two only make sense for a store with a url - a local folder store is
+    # not promising anything.
+    param($S, $Store)
+
+    $path = Resolve-StorePath $S $Store
+    $result = [pscustomobject]@{
+        ok        = $true
+        store     = [string]$Store.name
+        root      = $path
+        verified  = 0
+        drifted   = 0
+        missing   = 0
+        unhashed  = 0
+        untracked = 0
+        problems  = @()
+    }
+    if (-not (Test-Path -LiteralPath $path)) {
+        $result.ok = $false
+        $result.problems = @([pscustomobject]@{ name = ''; problem = 'no-store'; detail = ('nothing at ' + $path) })
+        return $result
+    }
+
+    $problems = @()
+    # A local store is a folder you drop packages into, not a published catalogue:
+    # an app with no hash and no index entry is the normal case there, and saying so
+    # would put a permanent warning on screen for something that is not wrong. Only
+    # a store with a url is promising hashes.
+    $published = [bool]([string]$Store.url)
+    $index = Read-StoreIndex $path
+    $indexed = @{}
+    if ($index -and $index.apps) {
+        foreach ($a in @($index.apps)) {
+            if (-not $a -or -not $a.name) { continue }
+            $name = [string]$a.name
+            $indexed[$name.ToLowerInvariant()] = $true
+            $folder = Join-Path $path $name
+            if (-not (Test-Path -LiteralPath $folder)) {
+                $result.missing++
+                $problems += [pscustomobject]@{ name = $name; problem = 'missing'; detail = 'the index lists it but the folder is not in the store' }
+                continue
+            }
+            $want = ([string]$a.sha256).Trim().ToLowerInvariant()
+            if (-not $want) {
+                if ($published) {
+                    $result.unhashed++
+                    $problems += [pscustomobject]@{ name = $name; problem = 'no-hash'; detail = 'published without a sha256, so an install can only be unverified' }
+                }
+                continue
+            }
+            $got = Get-AppPackageDigest $folder
+            if ($got -eq $want) { $result.verified++; continue }
+            $result.drifted++
+            $problems += [pscustomobject]@{
+                name    = $name
+                problem = 'drifted'
+                detail  = ('index says ' + $want.Substring(0, [Math]::Min(12, $want.Length)) +
+                    ', the folder hashes to ' + $got.Substring(0, [Math]::Min(12, $got.Length)) +
+                    ' - installing it will be refused until the entry is rewritten')
+            }
+        }
+    }
+    foreach ($dir in @(Get-ChildItem -LiteralPath $path -Directory -ErrorAction SilentlyContinue)) {
+        if ($dir.Name -eq '.git') { continue }
+        if (-not (Test-Path -LiteralPath (Join-Path $dir.FullName 'module.json'))) { continue }
+        if ($indexed.ContainsKey($dir.Name.ToLowerInvariant())) { continue }
+        if (-not $published) { continue }
+        $result.untracked++
+        $problems += [pscustomobject]@{ name = $dir.Name; problem = 'not-in-index'; detail = 'the folder is in the store but index.json has no entry for it, so it is never offered' }
+    }
+
+    $result.problems = [object[]]$problems
+    if ($result.drifted -or $result.missing -or $result.untracked -or $result.unhashed) { $result.ok = $false }
+    return $result
+}
+
 function Invoke-StorePull {
     # git pull (or clone) one store. A store with no url is just a folder; it is
     # rescanned, which is the point of the local store.
@@ -297,7 +387,9 @@ function Invoke-StorePull {
     $git = Get-Command git -ErrorAction SilentlyContinue
     if (-not $url) {
         if (-not (Test-Path -LiteralPath $path)) { New-Item -ItemType Directory -Path $path -Force | Out-Null }
-        return [pscustomobject]@{ ok = $true; store = [string]$Store.name; note = 'local folder rescanned'; output = '' }
+        $int = $null
+        try { $int = Test-StoreIntegrity $S $Store } catch { }
+        return [pscustomobject]@{ ok = $true; store = [string]$Store.name; note = 'local folder rescanned'; output = ''; integrity = $int }
     }
     if (-not $git) { return [pscustomobject]@{ ok = $false; store = [string]$Store.name; error = 'git is not installed on this machine' } }
     try {
@@ -307,7 +399,12 @@ function Invoke-StorePull {
         } else {
             $out = (& git -C $path pull --ff-only 2>&1 | Out-String)
         }
-        return [pscustomobject]@{ ok = $true; store = [string]$Store.name; output = $out.Trim() }
+        # A pull is exactly when new files arrive, so this is where the promise in
+        # index.json can quietly stop matching the folder. Check now, not the first
+        # time somebody tries to install.
+        $int = $null
+        try { $int = Test-StoreIntegrity $S $Store } catch { }
+        return [pscustomobject]@{ ok = $true; store = [string]$Store.name; output = $out.Trim(); integrity = $int }
     } catch {
         return [pscustomobject]@{ ok = $false; store = [string]$Store.name; error = $_.Exception.Message }
     }

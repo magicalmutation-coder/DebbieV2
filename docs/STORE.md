@@ -136,9 +136,41 @@ The durable fix is process, not code: **publish from a separate checkout and
 treat a published folder as immutable.** Change the app in its source, re-export
 the package, bump the version, recompute the hash, then commit all of it
 together. Editing a published folder in place re-breaks the hash every time.
-Enforcing it (read-only files, a pre-commit digest check, a CI check that the
-index matches every folder) is a larger change because the store is a working
-clone; until then this is a known hazard.
+
+### What the app does about it now
+
+The guard used to fire only at the point of use, as a refused install with no
+explanation. `Test-StoreIntegrity` (`core/76-store.ps1`) now compares every
+folder against the entry that describes it and names four different problems,
+because they need four different answers:
+
+| Problem | Meaning | Answer |
+|---|---|---|
+| `drifted` | the folder changed after publishing | recompute the hash and republish |
+| `not-in-index` | a package folder nobody published | publish it, or remove it |
+| `missing` | the index lists a folder that is not there | restore it or drop the entry |
+| `no-hash` | published without a `sha256` | republish; an install can only be unverified |
+
+It runs in two places:
+
+- **after every pull** — the result rides on `/api/store/pull`, because a pull is
+  precisely when new files arrive;
+- **`POST /api/store/verify`** — the App Store page calls it on load and shows a
+  warning naming the packages that are out of step.
+
+That converts "the install was refused and I do not know why" into a sentence
+before anyone clicks. It does not stop a folder being edited — the store is still
+a working clone — so the process rule above still stands.
+
+A store with **no url** is a folder you drop packages into, not a published
+catalogue, so `no-hash` and `not-in-index` are not reported for it: an app with
+no hash there is the normal case, and saying so would put a permanent warning on
+screen for something that is not wrong. `drifted` and `missing` still are,
+because those are wrong in any store.
+
+Enforcing immutability (read-only files, a pre-commit digest check, a CI job that
+runs the same comparison on push) remains a larger change; the check above is the
+part that can live in the dashboard without changing how the store works.
 
 ## Installing
 

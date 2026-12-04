@@ -2029,6 +2029,28 @@ function Invoke-AgentApi {
         return $true
     }
 
+    if ($path -eq '/api/store/verify' -and ($method -eq 'POST' -or $method -eq 'GET')) {
+        # Every store, every package: what index.json promises against what the
+        # folder is now. Run after a pull, and from the App Store page, so a folder
+        # that drifted after publishing is a sentence on screen rather than a
+        # refused install with no explanation.
+        $body = $null
+        if ($method -eq 'POST') { $body = Read-JsonBody $Ctx }
+        $want = ''
+        if ($body -and $body.name) { $want = [string]$body.name }
+        $doc = Read-StoreConfig $S
+        $results = @()
+        foreach ($st in @($doc.stores)) {
+            if ($want -and $st.name -ne $want) { continue }
+            try { $results += (Test-StoreIntegrity $S $st) } catch {
+                $results += [pscustomobject]@{ ok = $false; store = [string]$st.name; problems = @([pscustomobject]@{ name = ''; problem = 'error'; detail = $_.Exception.Message }) }
+            }
+        }
+        $bad = @($results | Where-Object { -not $_.ok }).Count
+        Send-JsonResponse $Ctx ([pscustomobject]@{ ok = [bool]($bad -eq 0); stores = [object[]]$results })
+        return $true
+    }
+
     if ($path -eq '/api/store/publish' -and $method -eq 'POST') {
         $body = Read-JsonBody $Ctx
         $store = ''

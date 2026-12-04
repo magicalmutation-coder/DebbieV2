@@ -19,6 +19,9 @@ button.ghost{background:transparent;border-color:var(--line);color:var(--dim)}
 button.danger{background:rgba(248,113,113,.1);border-color:rgba(248,113,113,.4);color:#fecaca}
 #status{color:var(--dim2);font-size:11px;margin-left:auto}
 .good{color:var(--green)} .bad{color:var(--red)}
+/* Shown when a package in the store no longer matches its published hash. */
+.warn{border:1px solid rgba(251,191,36,.45);background:rgba(251,191,36,.07);border-radius:10px;padding:10px 12px;margin:0 0 14px;font-size:12px;color:var(--txt);line-height:1.55}
+.warn ul li{margin:3px 0}
 main{padding:12px;display:flex;flex-direction:column;gap:14px}
 section{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px}
 section h2{font:600 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);margin:2px 4px 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -57,6 +60,7 @@ section h2{font:600 10px var(--mono);letter-spacing:.14em;text-transform:upperca
   <span id="status"></span>
 </header>
 <main>
+  <div id="integrity"></div>
   <section>
     <h2>Available</h2>
     <div id="stores"><div class="hint">loading…</div></div>
@@ -98,7 +102,26 @@ async function loadApps(){
   const installed = APPS.filter(a => a.kind === "module");
   sel.innerHTML = installed.map(a => '<option value="' + esc(String(a.name).replace(/^module:/,"")) + '">' + esc(a.label) + "</option>").join("") || '<option value="">no installed apps</option>';
 }
+async function checkIntegrity(){
+  // The store is a working clone, so a published folder stays writable and its
+  // files can stop matching the hash in index.json. That shows up as an install
+  // that is refused with no visible reason, so say it here instead.
+  let r = null;
+  try { r = await api("/api/store/verify", {}); } catch(e){ $("integrity").innerHTML = ""; return; }
+  const stores = (r && r.stores) || [];
+  const bad = stores.filter(s => !s.ok);
+  if(!bad.length){ $("integrity").innerHTML = ""; return; }
+  const rows = [];
+  bad.forEach(s => (s.problems || []).forEach(p => {
+    rows.push('<li><b>' + esc(p.name || s.store) + '</b> <span class="hint">' + esc(p.problem) + '</span> - ' + esc(p.detail) + '</li>');
+  }));
+  $("integrity").innerHTML = '<div class="warn"><b>' +
+    (rows.length === 1 ? "one package is" : rows.length + " packages are") +
+    ' out of step with the store catalogue.</b>' +
+    '<ul style="margin:6px 0 0 18px;padding:0">' + rows.join("") + '</ul></div>';
+}
 async function load(){
+  checkIntegrity();
   setStatus("loading…");
   try {
     const r = await api("/api/store");
