@@ -236,6 +236,13 @@ function Start-AgentJob {
     $project = ''
     if ($Body -and $Body.project) { $project = [string]$Body.project }
 
+    # Privacy. The request may name 'any' for throwaway work; everything else is
+    # private, and New-AgentJob (the one place every run is created) holds the
+    # boundary. See docs/PRIVACY.md.
+    $privacy = 'local'
+    if ($Body -and $Body.privacy) { $privacy = ([string]$Body.privacy).ToLowerInvariant() }
+    if ($privacy -notin @('local', 'any')) { $privacy = 'local' }
+
     # A second model, asked to check the work. Off unless named: a run must not
     # silently cost two models.
     $secondEngine = ''
@@ -278,10 +285,14 @@ function Start-AgentJob {
     if ($offload -and $secondModel) {
         $system += "`n`n## Offload`nYour own tokens are for decisions and tool calls, not prose. Write any text the operator will read by calling ask_copilot, then save or return its answer. If you answer in your own words, Copilot rewrites it at the end."
     }
-    if (-not $secondModel) {
+    if (-not $secondModel -and $privacy -eq 'any') {
         # You are a small model: the bridge is the big one. Naming it explicitly is
-        # what makes escalation a decision rather than a guess.
+        # what makes escalation a decision rather than a guess. Private runs are
+        # told the opposite, below: there is nothing to escalate to.
         $system += "`n`n## Big model`nYou are a small, fast model. For a hard question, careful reasoning or a long piece of writing, call ask_copilot with one self-contained prompt: it reaches a much larger model and returns its text. It cannot touch the machine, so keep the tool work yourself, and keep your own turns short."
+    }
+    if ($privacy -ne 'any') {
+        $system += "`n`n## No cloud on this run`nThis run is private: only a model on this machine or the operator's local network may answer it, so ask_copilot, ask_coder and second_opinion are off. Do the work yourself rather than trying them. If a step genuinely needs a bigger model, finish what you can and say so in one line."
     }
 
     # A skill is a markdown procedure appended to the system prompt for this run.
@@ -342,8 +353,8 @@ function Start-AgentJob {
         -Host_ $host_ -ApiKey ([string]$S.Engines[$engineName].apiKey) -System $system -MaxSteps $maxSteps -MaxSeconds $maxSeconds `
         -Attachments $attachments -AutoApprove $autoApprove -Goal $goal -Project $project `
         -SecondEngine $secondEngine -SecondModel $secondModel -SecondMode $secondMode -Offload $offload `
-        -Crew $pinnedSlug -WorkingFolder $pinnedWorkDir
-    Set-DeclaredContext $S $job $engineName
+        -Crew $pinnedSlug -WorkingFolder $pinnedWorkDir -Privacy $privacy
+    Set-DeclaredContext $S $job ([string]$job.engine)
 
     if ($pinnedMember) {
         $job.crew = [string]$pinnedMember.slug
@@ -468,7 +479,7 @@ function Invoke-AgentWatcher {
             $job = New-AgentJob -A $S.Agent -Objective $objective -Model $model -Engine $engineName `
                 -Host_ ([string]$S.Engines[$engineName].host) -ApiKey ([string]$S.Engines[$engineName].apiKey) -System (Get-DefaultAgentSystem $S.Agent.Workspace ([string](Get-ConfigValue $S 'agent.name'))) `
                 -MaxSteps 12 -MaxSeconds 600 -AutoApprove ([bool]$S.Yolo)
-            Set-DeclaredContext $S $job $engineName
+            Set-DeclaredContext $S $job ([string]$job.engine)
             Start-AgentJobRun $S $job
             Move-Item -LiteralPath $f.FullName -Destination (Join-Path $done $f.Name) -Force
         } catch {
@@ -705,7 +716,7 @@ function Invoke-AgentScheduler {
                 [void](Add-AgentJobTurn -A $S.Agent -Job $prev -Objective $objective)
                 $prev.model = $model
                 $prev.engine = $engineName
-                Set-DeclaredContext $S $prev $engineName
+                Set-DeclaredContext $S $prev ([string]$prev.engine)
                 $job = $prev
                 try { Write-MonitorLog ('schedule ' + $key + ': continuing ' + $job.id + ' (' + (@($job.messages).Count) + ' messages)') } catch { }
             } else {
@@ -717,7 +728,7 @@ function Invoke-AgentScheduler {
                     -MaxSteps 12 -MaxSeconds 600 -AutoApprove ([bool]$S.Yolo) `
                     -SecondEngine $secondEngine -SecondModel $secondModel -Offload $offload `
                     -Tools ([string]$entry.profile) -WorkingFolder $pinDir -Project $autoProject
-                Set-DeclaredContext $S $job $engineName
+                Set-DeclaredContext $S $job ([string]$job.engine)
             }
             if ($pinMember) {
                 $job.crew = [string]$pinMember.slug
@@ -1527,7 +1538,7 @@ function Invoke-AgentApi {
                 [void](Add-AgentJobTurn -A $S.Agent -Job $prev -Objective ([string]$routine.objective))
                 $prev.model = $model
                 $prev.engine = $engineName
-                Set-DeclaredContext $S $prev $engineName
+                Set-DeclaredContext $S $prev ([string]$prev.engine)
                 $job = $prev
             } else {
                 $autoProject = $(if ($pinMember) { '' } else { 'Automated' })
@@ -1536,7 +1547,7 @@ function Invoke-AgentApi {
                     -MaxSteps 16 -MaxSeconds 900 -AutoApprove ([bool]$S.Yolo) `
                     -SecondEngine '' -SecondModel '' -Offload $false `
                     -Tools ([string]$routine.profile) -WorkingFolder $pinDir -Project $autoProject
-                Set-DeclaredContext $S $job $engineName
+                Set-DeclaredContext $S $job ([string]$job.engine)
             }
             if ($pinMember) {
                 $job.crew = [string]$pinMember.slug

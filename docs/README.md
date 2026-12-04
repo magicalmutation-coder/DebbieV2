@@ -12,6 +12,7 @@ something and cannot find it here, that is a documentation bug — add the entry
 | `MENUS.md` | the tab bar, custom menus, and the app-actions menu |
 | `STORE.md` | how an app is packaged, hashed, published and installed |
 | `SECRETS.md` | what must never be committed, where secrets live, how to audit |
+| `PRIVACY.md` | what a run may send off this machine, and how to mark a project public |
 | `M365.md` | Microsoft 365 / Graph setup for a new install |
 | `PORTING.md` | Windows-only call sites and their Linux replacements |
 | `CODER.md` | the coding loop: search, repo map, apply-patch, tests, plan gate |
@@ -37,6 +38,7 @@ on the container, the games and the store.
 | the public host name | `.env` (`PA_TLS_DOMAIN`) | restart; re-run `tailscale funnel` if the name changed |
 | an install-specific value (email, place, URLs) | `.env`, not settings or code | restart; `apply-env.py` writes it |
 | anything secret | never the repo — see `SECRETS.md` | rotate, then audit |
+| what may leave the machine | `app/agent/20-jobs.ps1` (`New-AgentJob`), `app/agent/10-helpers.ps1` (`Test-EngineOffDevice`) — see `PRIVACY.md` | rebuild the image |
 
 ## House rules
 

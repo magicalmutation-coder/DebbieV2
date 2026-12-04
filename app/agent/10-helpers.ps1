@@ -20,6 +20,32 @@ function Get-AgentDisplayName {
     return $n.Trim()
 }
 
+function Test-EngineOffDevice {
+    # Does traffic to this engine leave the machine and the operator's own
+    # network? Privacy is decided by this, not by the address: the Copilot
+    # bridge listens on 127.0.0.1 and still reaches Microsoft, so loopback
+    # proves nothing. Conservative by default - an OpenAI-compatible provider
+    # nobody has vouched for is treated as off-device.
+    param($A, [string]$Engine)
+
+    if (-not $Engine) { return $true }
+    $kind = ''
+    $host_ = ''
+    try {
+        if ($A -and $A.Settings -and $A.Settings.Engines -and $A.Settings.Engines.ContainsKey($Engine)) {
+            $kind = [string]$A.Settings.Engines[$Engine].kind
+            $host_ = [string]$A.Settings.Engines[$Engine].host
+        }
+    } catch { }
+    # Ollama and LM Studio are the operator's own servers, here or on their LAN.
+    if ($kind -in @('ollama', 'lmstudio')) { return $false }
+    # The Copilot bridge is Microsoft however local its socket looks.
+    if ($Engine -eq 'copilot') { return $true }
+    # A local llama.cpp (Colibri) or any loopback OpenAI server is on this machine.
+    if ($host_ -match '^(https?://)?(127\.0\.0\.1|localhost|\[::1\])(:|/|$)') { return $false }
+    return $true
+}
+
 function Get-TaskModel {
     # Which model should do this kind of work? Settings > Models by task maps a task
     # ('chat', 'tools', 'vision', 'image') to a model name; blank means "whatever the
@@ -33,7 +59,10 @@ function Get-TaskModel {
         [string]$Task,
         [string]$FallbackModel = '',
         [string]$FallbackEngine = '',
-        [string]$FallbackHost = ''
+        [string]$FallbackHost = '',
+        # Pick only from engines on this machine or the operator's LAN. A private
+        # run uses this: the same seats, but nothing off-device may answer.
+        [switch]$LocalOnly
     )
 
     $out = [pscustomobject]@{
@@ -51,9 +80,9 @@ function Get-TaskModel {
     } catch { }
     $want = $want.Trim()
 
-    $localOnly = $true
+    $localOnly = [bool]$LocalOnly
     try {
-        if ($A.Settings.Config.Contains('model.localOnly')) { $localOnly = [bool]$A.Settings.Config['model.localOnly'] }
+        if (-not $localOnly -and $A.Settings.Config.Contains('model.localOnly')) { $localOnly = [bool]$A.Settings.Config['model.localOnly'] }
     } catch { }
 
     # The stack: an ordered fallback list, used when this task has no model of its
@@ -88,6 +117,7 @@ function Get-TaskModel {
     function Find-Installed {
         param([string]$Name)
         foreach ($e in $engines) {
+            if ($LocalOnly -and (Test-EngineOffDevice -A $A -Engine $e.name)) { continue }
             $names = @()
             try { $names += @($e.models | ForEach-Object { [string]$_.name }) } catch { }
             try { $names += @($e.installed | ForEach-Object { [string]$_.name }) } catch { }

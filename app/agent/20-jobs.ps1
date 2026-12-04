@@ -245,6 +245,11 @@ function New-AgentJob {
         [string]$SecondMode = 'off',
         [bool]$Offload = $false,
         [string]$Tools = '',
+        # 'local' (the default) confines this run to engines on this machine or the
+        # operator's LAN; 'any' lets it reach a cloud provider. Private is the
+        # default because what reaches a run - mail, WhatsApp, the operator's own
+        # repositories - is usually not ours to send anywhere. See docs/PRIVACY.md.
+        [string]$Privacy = 'local',
         # An explicit working folder. A crew member gets its own scratch folder this
         # way (workspace\crew\<slug>), so its files never mix with the operator's or
         # with another bot's. Empty means the usual project/workspace rule applies.
@@ -255,6 +260,44 @@ function New-AgentJob {
     )
 
     $now = Now-Unix
+
+    # The privacy boundary. Every path that creates a run comes through here - the
+    # dashboard, a schedule, the crawler, a child run - so this is the one place it
+    # has to hold rather than four callers remembering. A private run may only be
+    # answered by an engine on this machine or the operator's LAN; if none can, the
+    # run fails with an explanation instead of sending the prompt out. See
+    # docs/PRIVACY.md.
+    $Privacy = $(if ([string]$Privacy -eq 'any') { 'any' } else { 'local' })
+    if ($Privacy -eq 'local' -and $Project) {
+        # A project whose content is public - released code, a published app - may
+        # reach a cloud provider. This is a settings change, not a code change.
+        try {
+            $open = @(([string](Get-ConfigValue $A.Settings 'agent.openProjects')) -split ',' |
+                ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
+            if ($open -contains $Project.Trim().ToLowerInvariant()) { $Privacy = 'any' }
+        } catch { }
+    }
+    if ($Privacy -eq 'local') {
+        $offDevice = $true
+        try { $offDevice = Test-EngineOffDevice -A $A -Engine $Engine } catch { }
+        if ($offDevice) {
+            $wanted = $Engine
+            # Same seats, but only an engine on this machine or the LAN may answer.
+            $pick = $null
+            try { $pick = Get-TaskModel -A $A -Task 'chat' -FallbackModel $Model -FallbackEngine $Engine -LocalOnly } catch { }
+            $localEngine = ''
+            if ($pick -and $pick.engine) { $localEngine = [string]$pick.engine }
+            if ($localEngine -and -not (Test-EngineOffDevice -A $A -Engine $localEngine)) {
+                $Model = [string]$pick.model
+                $Engine = $localEngine
+                $Host_ = [string]$A.Settings.Engines[$localEngine].host
+                $ApiKey = [string]$A.Settings.Engines[$localEngine].apiKey
+            } else {
+                throw ("this run is private, so it cannot use the '" + $wanted + "' engine: that traffic leaves this machine. " +
+                    "Pick a local model, or list the project under Settings > Agent defaults > Projects that may use a cloud model.")
+            }
+        }
+    }
 
     # A project gets its own folder under the workspace, and every relative path
     # in the run resolves there. If the project value is an absolute path, that
@@ -331,6 +374,7 @@ function New-AgentJob {
         crewName    = ''
         ephemeral   = $false
         project     = $Project
+        privacy     = $Privacy
         secondEngine = $SecondEngine
         secondModel  = $SecondModel
         secondMode   = $SecondMode
@@ -714,6 +758,7 @@ function Get-AgentJobView {
         goal        = [bool]$Job.goal
         nudges      = [int]$Job.nudges
         project     = [string]$Job.project
+        privacy     = [string]$Job.privacy
         persona     = [string]$Job.persona
         workDir     = [string]$Job.workDir
         offload     = [bool]$Job.offload

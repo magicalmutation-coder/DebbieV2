@@ -336,6 +336,17 @@ function Invoke-SecondOpinion {
         return $null
     }
 
+    # The reviewer is another model, so the same boundary applies: a private run
+    # may only be checked by something on this machine or the operator's LAN.
+    if ([string]$Job.privacy -ne 'any') {
+        $off = $true
+        try { $off = Test-EngineOffDevice -A $A -Engine ([string]$Job.secondEngine) } catch { }
+        if ($off) {
+            try { $Job.secondError = "this run is private and '$($Job.secondEngine)' is off-device" } catch { }
+            return 'second_opinion is off for this run: it is private, so only a model on this machine or your LAN may review it'
+        }
+    }
+
     # What the run actually delivered, as evidence a reviewer can judge:
     #   - the answer it is about to give (or one passed in)
     #   - every file the run wrote, patched, moved or created, with whether it
@@ -604,6 +615,19 @@ function Invoke-DelegateText {
     }
     if (-not $engine -or -not $model) {
         return 'no second model is configured for this run: pick one in the 2nd model list on the Agent bar'
+    }
+
+    # A private run may only talk to this machine or the operator's LAN. Refusing
+    # here covers ask_copilot and ask_coder together, because both come through
+    # this function. Silence would be worse than a refusal: the worker would think
+    # it had a second opinion when nothing answered.
+    if ([string]$Job.privacy -ne 'any') {
+        $off = $true
+        try { $off = Test-EngineOffDevice -A $A -Engine $engine } catch { }
+        if ($off) {
+            return ("this run is private, so '$Via' is off: only a model on this machine or your LAN may answer " +
+                "(it wanted the '$engine' engine). Do the work yourself, or set the run to 'any' if the content is public.")
+        }
     }
 
     $host_ = ''
@@ -1248,7 +1272,7 @@ function Invoke-AgentLoop {
                     prompt = "Rewrite this as the final answer to the operator. Keep every fact, fix the wording, add nothing that is not already there:`n`n" + $answer
                     system = 'You rewrite another model final answer. Return only the rewritten answer.'
                 })
-                if ($rewritten -and $rewritten -notmatch '^(asking the other model failed|no second model|no host)') {
+                if ($rewritten -and $rewritten -notmatch '^(asking the other model failed|no second model|no host|this run is private)') {
                     Add-AgentStep $Job ([pscustomobject]@{
                         i    = $Job.step
                         kind = 'note'
