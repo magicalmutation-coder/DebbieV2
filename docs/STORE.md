@@ -124,6 +124,22 @@ what the operator runs from the box.
 - A published app that changes a default (for example moving itself under a
   different menu) is a version bump, not a silent edit.
 
+### A published folder stays writable — treat it as read-only by rule
+
+The store is a working git clone, so nothing physically stops a file being added
+or edited after `index.json`'s hash was written. That is exactly how the
+`starlanes` entry went stale: `README.md` and `starlanes.compose.yml` were added
+to the published folder after the index was recorded, and the digest check then
+refused the install — the guard working, but only at the point of use.
+
+The durable fix is process, not code: **publish from a separate checkout and
+treat a published folder as immutable.** Change the app in its source, re-export
+the package, bump the version, recompute the hash, then commit all of it
+together. Editing a published folder in place re-breaks the hash every time.
+Enforcing it (read-only files, a pre-commit digest check, a CI check that the
+index matches every folder) is a larger change because the store is a working
+clone; until then this is a known hazard.
+
 ## Installing
 
 Apps → App Store → pull the store → install. The flow:
