@@ -105,6 +105,11 @@ services:
       # agent container never gets the Docker socket.
       PA_SANDBOX_URL: ${PA_SANDBOX_URL:-http://host.docker.internal:7799}
       PA_SANDBOX_TOKEN: ${PA_SANDBOX_TOKEN:-}
+      # Host service that builds the portable bundle (docker save + volume tar).
+      # The agent has no Docker socket, so this is the only way the Copy page can
+      # produce one; the token is shared with the systemd unit.
+      PA_PORTABLE_URL: ${PA_PORTABLE_URL:-http://host.docker.internal:7798}
+      PA_PORTABLE_TOKEN: ${PA_PORTABLE_TOKEN:-}
 
     volumes:
       # Single persistent volume: all mutable state is symlinked into /data.

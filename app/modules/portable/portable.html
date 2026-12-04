@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copy to another machine</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<style>
+  body{margin:0;padding:18px 20px 32px;font:13px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+       background:var(--bg,#0b1118);color:var(--ink,#dbe7f3)}
+  h1{font-size:16px;margin:0 0 2px}
+  .sub{color:var(--muted,#8aa0b4);margin-bottom:14px;max-width:70ch}
+  .card{border:1px solid #1d2b38;border-radius:10px;padding:14px 16px;margin-bottom:14px;background:#0f1a24}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .pill{padding:2px 9px;border-radius:999px;font-size:11px;border:1px solid #24333f;color:#9fb4c7}
+  .pill.ok{border-color:#1f6f4a;color:#8ee6b4}
+  .pill.bad{border-color:#7a3b3b;color:#f3a6a6}
+  .pill.warn{border-color:#6b5a20;color:#e7d08a}
+  button{background:#12212e;color:inherit;border:1px solid #23333f;border-radius:8px;padding:7px 12px;
+         font:inherit;cursor:pointer}
+  button:hover{border-color:#2f4a5e;background:#16293a}
+  button.primary{border-color:#1f6f4a;background:#12301f}
+  button:disabled{opacity:.5;cursor:default}
+  table{width:100%;border-collapse:collapse;margin-top:8px}
+  td{padding:6px 8px;border-bottom:1px solid #17232e;font-size:12px}
+  td.n{text-align:right;color:var(--muted,#8aa0b4);white-space:nowrap}
+  a{color:#7fd7ef}
+  pre{background:#0b141c;border:1px solid #1d2b38;border-radius:8px;padding:10px;overflow:auto;
+      font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:#b9c9d8}
+  .muted{color:var(--muted,#8aa0b4)}
+  .err{color:#f3a6a6}
+</style>
+</head>
+<body>
+<h1>Copy to another machine</h1>
+<div class="sub">A bundle of this install: the image, every setting, the run history, the player database,
+the game saves, the installed apps and the models. Take it to a machine with Docker and run the import script.</div>
+
+<div class="card" id="statusCard">
+  <div class="row" style="justify-content:space-between">
+    <div class="row">
+      <span class="pill" id="state">checking…</span>
+      <span class="muted" id="size"></span>
+      <span class="muted" id="when"></span>
+    </div>
+    <div class="row">
+      <button id="refresh">refresh</button>
+      <button class="primary" id="build">build bundle</button>
+    </div>
+  </div>
+  <div id="note" class="muted" style="margin-top:8px"></div>
+  <div id="error" class="err" style="margin-top:8px"></div>
+</div>
+
+<div class="card" id="filesCard" hidden>
+  <div class="row" style="justify-content:space-between">
+    <b>Files</b><span class="muted">download, or copy the folder from the host</span>
+  </div>
+  <table id="files"></table>
+</div>
+
+<div class="card">
+  <b>On the new machine</b>
+  <pre># put the bundle beside the scripts, then:
+cd debbiev2-portable
+./import-portable.sh
+
+# it fixes what a naive copy breaks:
+#   PA_LAN_IP   -> the new host's LAN address (compose binds :80/:443/:3100 on it)
+#   the engine  -> the bundled Ollama if the new host has none
+#   the wait    -> /api/auth/state, not Caddy's 200</pre>
+  <div class="muted">Not carried: the tailnet name, the router's DNS entries, the sandbox service and the
+  backup timer. <a href="/portable" onclick="return false">docs/PORTABLE.md</a> in the repo lists each one.</div>
+</div>
+
+<div class="card" id="logCard" hidden>
+  <b>Last build</b>
+  <pre id="log" style="max-height:220px"></pre>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function bytes(n) {
+  if (!n) return "0 B";
+  const u = ["B", "KB", "MB", "GB", "TB"]; let i = 0; let v = n;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return v.toFixed(v >= 10 || i === 0 ? 0 : 1) + " " + u[i];
+}
+function when(ts) {
+  if (!ts) return "";
+  const d = new Date(ts * 1000);
+  const m = Math.round((Date.now() - d.getTime()) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return m + " min ago";
+  if (m < 1440) return Math.round(m / 60) + " h ago";
+  return d.toLocaleDateString();
+}
+
+async function api(path, body) {
+  const opt = body === undefined ? {} :
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.ok === false) throw new Error(j.error || ("HTTP " + r.status));
+  return j;
+}
+
+function render(st) {
+  $("error").textContent = "";
+  if (!st) { $("state").className = "pill bad"; $("state").textContent = "bundle service unavailable"; return; }
+
+  const building = !!st.building;
+  $("state").className = "pill " + (building ? "warn" : (st.exists ? "ok" : ""));
+  $("state").textContent = building ? "building…" : (st.exists ? "bundle ready" : "no bundle yet");
+  $("size").textContent = st.total ? bytes(st.total) : "";
+  $("when").textContent = st.created ? "built " + when(st.created) : "";
+  $("build").disabled = building;
+  $("build").textContent = building ? "building…" : (st.exists ? "rebuild bundle" : "build bundle");
+
+  $("note").textContent = building
+    ? "the host is running export-portable.sh - about ten minutes for 14 GB"
+    : (st.exists ? "" : "a bundle includes the models, so expect ~14 GB");
+
+  if (st.lastBuildText) {
+    $("logCard").hidden = false;
+    $("log").textContent = st.lastBuildText;
+  }
+
+  const files = st.files || [];
+  $("filesCard").hidden = !files.length;
+  $("files").innerHTML = files.map(f =>
+    '<tr><td><a href="/api/modules/portable/file?name=' + encodeURIComponent(f.name) + '">' +
+      esc(f.name) + "</a></td>" +
+    '<td class="n">' + bytes(f.size) + "</td>" +
+    '<td class="n">' + esc(when(f.mtime)) + "</td></tr>").join("");
+}
+
+async function load() {
+  try {
+    const j = await api("/api/modules/portable/status");
+    if (!j.status) throw new Error("no status");
+    render(j.status);
+    if (j.status.building) setTimeout(load, 5000);
+  } catch (e) {
+    render(null);
+    $("error").textContent = e.message;
+  }
+}
+
+$("build").addEventListener("click", async () => {
+  $("build").disabled = true;
+  try {
+    const r = await api("/api/modules/portable/build", {});
+    if (!r.started) throw new Error(r.error || "did not start");
+    setTimeout(load, 2000);
+  } catch (e) {
+    $("error").textContent = e.message;
+    $("build").disabled = false;
+  }
+});
+
+$("refresh").addEventListener("click", load);
+load();
+</script>
+</body>
+</html>

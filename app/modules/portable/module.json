@@ -1,0 +1,38 @@
+{
+  "name": "portable",
+  "label": "Copy to another machine",
+  "description": "Build a portable bundle of this install - the image, every setting, the run history, the player database, the game saves and the installed apps - and download it. Take it to a machine with Docker, run import-portable.sh, and the agent comes up with its data intact.",
+  "version": "1.1",
+  "enabledByDefault": true,
+  "category": "Config",
+  "symbol": "vm",
+  "tabGroup": "config",
+  "routes": true,
+  "pane": true,
+  "help": {
+    "steps": [
+      [
+        "Build the bundle",
+        "Press Build. The host service pa-portable runs scripts/export-portable.sh: docker save for the image, plus a tar of the whole data volume. About 14 GB and ten minutes - the models are included so the new machine does not re-download 6.7 GB."
+      ],
+      [
+        "Copy it across",
+        "Download image.tar and state.tar.gz (or copy the folder /home/operator/debbiev2-portable). On the new machine, put them beside import-portable.sh and run it - it fixes the two things that break a naive copy: the LAN address the ports bind to, and the engine (host Ollama vs the bundled one)."
+      ],
+      [
+        "What does not travel",
+        "Tailscale (the tailnet name is this device's), the router's DNS entries, the sandbox service and the backup timer. docs/PORTABLE.md lists each one and what it costs."
+      ]
+    ],
+    "fixes": [
+      [
+        "The page says the bundle service is not configured",
+        "PA_PORTABLE_TOKEN is missing. It lives in .env for the container and in the systemd unit for the host; both must be the same value."
+      ],
+      [
+        "Build fails immediately",
+        "Read the last build text on the page - it is the script's output. A full disk is the usual cause: the bundle needs about 14 GB free."
+      ]
+    ]
+  }
+}
