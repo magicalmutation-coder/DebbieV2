@@ -672,10 +672,20 @@ function Get-CrewRosterText {
     # already 150 tokens of roster.
     param($A, [switch]$IncludePersona)
 
+    # Same switch as the app catalogue. The role is what the main agent routes on;
+    # the blurb is a sentence of character that costs ~100 characters per member and
+    # is repeated in every run.
+    $compact = $false
+    try { if ([string]$A.Settings.Config['agent.promptDetail'] -eq 'compact') { $compact = $true } } catch { }
+
     $lines = @()
     foreach ($m in @(Get-Crew -A $A)) {
         if (-not $m.enabled) { continue }
-        $lines += ('- ' + $m.name + ' (' + $m.slug + '), ' + $m.role + ': ' + $m.blurb)
+        $blurb = ([string]$m.blurb).Trim()
+        if ($compact -and $blurb.Length -gt 50) { $blurb = $blurb.Substring(0, 47).TrimEnd() + '...' }
+        $line = '- ' + $m.name + ' (' + $m.slug + '), ' + $m.role
+        if ($blurb) { $line += ': ' + $blurb }
+        $lines += $line
     }
     return ($lines -join "`n")
 }

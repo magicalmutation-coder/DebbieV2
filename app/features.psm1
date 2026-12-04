@@ -435,6 +435,14 @@ function Get-AppContextText {
     # install is visible without editing a prompt by hand.
     param($S, [int]$MaxApps = 16, [int]$MaxChars = 180)
 
+    # A compact catalogue for a slow card or a small window. The page path and the
+    # category are for a human reading a menu, and 180 characters of prose per app
+    # is about a quarter of the whole system prompt. What the agent acts on - which
+    # bot, which tools, the one line saying when to use it - stays in both modes.
+    $compact = $false
+    try { if ([string]$S.Agent.Settings.Config['agent.promptDetail'] -eq 'compact') { $compact = $true } } catch { }
+    if ($compact -and $MaxChars -gt 90) { $MaxChars = 90 }
+
     $tools = @{}
     if ($S -and $S.Agent -and $S.Agent.FeatureTools) {
         foreach ($ft in @($S.Agent.FeatureTools)) {
@@ -467,7 +475,11 @@ function Get-AppContextText {
         if ($desc.Length -gt $MaxChars) { $desc = $desc.Substring(0, $MaxChars).TrimEnd() + '...' }
         $page = $(if ([string]$m.runtime -eq 'python') { '/api/py/' + $m.name + '/' } else { '/' + $m.name })
         $category = $(if ($m.category) { [string]$m.category } else { 'app' })
-        $line = '- ' + $label + ' (' + $m.name + ') [' + $category + '; page ' + $page + ']: ' + $desc
+        if ($compact) {
+            $line = '- ' + $label + ' (' + $m.name + '): ' + $desc
+        } else {
+            $line = '- ' + $label + ' (' + $m.name + ') [' + $category + '; page ' + $page + ']: ' + $desc
+        }
         if ($botSlug) { $line += '  Bot: ' + $botSlug + '.' }
         if ($names.Count) { $line += '  Tools: ' + ($names -join ', ') + '.' }
         if ($guide) { $line += '  Use for: ' + $guide }
