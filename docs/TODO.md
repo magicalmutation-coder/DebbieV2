@@ -15,6 +15,70 @@ per-game profile. Phases:
 2. Proxy identity for StarLanes and Tap-Tap; close direct ports; per-game profiles.
 3. Games hub with one-click start (narrow host helper, not the Docker socket).
 
+## Agent capability, privacy and the canvas (open, 2026-12-04)
+
+The thread that started with "muse.ai looks more capable than DebbieV2". Five
+commits landed — context/caps probes, the privacy boundary, the tool gateway,
+prompt detail — and the rest is here, in the order it should be done.
+
+### 1. Capability table — done when a blank seat picks the right model on any box
+
+- [x] `Get-LocalModelPlan`: detect VRAM / RAM / cores, return ordered candidate
+      model names per task. Candidates are filtered against what is installed, so
+      a wrong guess costs nothing. `Get-LocalCapacity` caches the probe for ten
+      minutes.
+- [x] `agent.autoModels` (default on): a **blank** seat resolves through the plan
+      before the fallback order. A filled seat always wins, so no existing install
+      changes behaviour on upgrade.
+- [x] A blank seat also had to become usable for an interactive run:
+      `Start-AgentJob` read `model.chat` directly and threw "model is required"
+      the moment that seat was left blank — the exact configuration a fresh
+      device ships with. It now asks `Get-TaskModel` first.
+- [x] Verified on the 12 GB card: every seat blank, the plan picked
+      `gemma4:12b` (`job_20261204-172925_2`).
+- [x] Verified on old-host (3 GB): the same blank seats picked
+      `gemma4:e2b-it-qat` (`job_20261204-173408_1`). One settings file, two
+      machines, two right answers.
+- Why: "it should flex to what it has". An agent shipped for other people cannot
+  carry a fallback order that names one machine's models.
+
+### 2. The agent bar should offer Auto
+
+- [ ] `ui.html` agent bar gains `Auto (by task)`, which sends no model, so
+      `Start-AgentJob` falls through to Settings > Models by task.
+- [ ] Until then the bar pins a model, and a private run silently re-picks to the
+      seat model (a log line says so) — which reads as the dropdown lying.
+
+### 3. Canvas — one file, one page (the lego request)
+
+- [ ] `data/agent-canvas.json`: nodes (`llm`, `tools`, `agent`, `skill`) and edges
+      (`brain`, `tools`, `has`, `may-ask`), generated on first load from what is
+      configured now.
+- [ ] Map rendering in the prompt: one line per tool branch, no extra turns.
+      Measure before and after; a *gate* that costs a turn is ~100 s on old-host.
+- [ ] `app/modules/canvas/` page: drag blocks, drag wires, save. Vanilla JS like
+      `ui.html`; `routes: true` runtime so the main router is untouched.
+- [ ] Validation strip: "mira has no brain", "these tools belong to nobody", "this
+      LLM is off-device and the run is private". A mis-drag otherwise removes a
+      capability silently and the model improvises with `shell`.
+- [ ] `gate` mode per branch, once there is something to measure it against.
+- **Not in scope:** control flow. The engine is one agent loop plus `ask_agent`
+  and `crew_meeting`; a general DAG executor is a new `80-loop.ps1`, not a page.
+
+### 4. Loose ends found on the way
+
+- [ ] `agentcomms.replyModel` is `qwen2.5:7b`, installed on neither machine.
+- [ ] `Get-ModelLimit` caps a non-resident window at 32768. Raise only with a
+      reason: the guard exists because a guessed 85k overflowed a 16k window.
+- [ ] The local comparison instance (`D:\debbiev2-test`, `127.0.0.1:17797`) is
+      behind by the last two commits. Rebuild it or stop it.
+- [ ] Four uncommitted files in the working tree belong to the store-integrity
+      work, not this thread: `core/76-store.ps1`, `core/80-router.ps1`,
+      `modules/store/store.html`, `docs/STORE.md`. Commit deliberately.
+- [ ] `docs/PRIVACY.md` says what is enforced; keep it true when the canvas lands
+      (a tool branch assigned to nobody is a privacy question as well as a
+      capability one).
+
 ## Recently done
 
 - **Coding loop**: `code_search` (ripgrep), `repo_map` (symbols), `apply_patch`

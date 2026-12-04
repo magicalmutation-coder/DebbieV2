@@ -206,11 +206,15 @@ function Start-AgentJob {
     $model = ''
     if ($Body -and $null -ne $Body.model) { $model = [string]$Body.model }
     if (-not $model.Trim()) {
-        # An unnamed run means "the default model", not an error: schedules and
-        # scripts should not have to restate Settings > Models by task.
-        try { $model = [string](Get-ConfigValue $S 'model.chat') } catch { }
+        # No model named: ask the routing table, which honours Models by task and, with
+        # agent.autoModels on, this machine's own plan. Reading model.chat directly threw
+        # "model is required" the moment that seat was left blank - which is precisely the
+        # configuration a fresh device should ship with.
+        $pick = $null
+        try { $pick = Get-TaskModel -A $S.Agent -Task 'chat' -FallbackEngine 'ollama' } catch { }
+        if ($pick -and $pick.model) { $model = [string]$pick.model }
     }
-    if (-not $model.Trim()) { throw 'model is required' }
+    if (-not $model.Trim()) { throw 'model is required: name one in Settings > Models by task, or leave the seat blank with Choose models for this machine on' }
 
     $engineName = 'ollama'
     if ($Body -and $Body.engine -and $S.Engines.ContainsKey([string]$Body.engine)) {

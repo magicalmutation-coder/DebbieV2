@@ -27,7 +27,7 @@ Export-ModuleMember -Function @(
     'Get-TeamName', 'Get-TeamRoot', 'Add-TeamMessage', 'Get-TeamMessages', 'Get-TeamChannels',
     'Add-CrewRouteLog', 'Get-CrewRouteLog',
     'Invoke-TrashList', 'Invoke-TrashRestore', 'Get-TrashRoot', 'Get-TrashEntries',
-    'Get-ModelCaps', 'Get-TaskModel', 'Test-EngineOffDevice', 'Get-TokenEstimate', 'Get-AgentSkills', 'Get-AgentSkillText',
+    'Get-ModelCaps', 'Get-TaskModel', 'Test-EngineOffDevice', 'Get-LocalModelPlan', 'Get-LocalCapacity', 'Get-TokenEstimate', 'Get-AgentSkills', 'Get-AgentSkillText',
     'Import-AgentPlugins', 'Get-PluginTools', 'Invoke-AgentReview',
     'Get-PlanProgress', 'Get-JobLibrary', 'Get-JobLibraryPath', 'Save-JobLibrary',
     'Set-JobLibraryEntry', 'Set-AgentJobProject', 'Get-JobProjects', 'Find-SessionFile',

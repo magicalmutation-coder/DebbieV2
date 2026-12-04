@@ -46,6 +46,78 @@ function Test-EngineOffDevice {
     return $true
 }
 
+function Get-LocalCapacity {
+    # Video memory, system memory and cores, in the units the model plan asks in.
+    # Cached for ten minutes: this runs on every model-selection turn, and an
+    # nvidia-smi exec per turn spends the machine the model is about to need.
+    param([switch]$Refresh)
+
+    $now = [DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    if (-not $Refresh -and $script:LocalCapacityAt -and ($now - $script:LocalCapacityAt) -lt 600) {
+        return $script:LocalCapacity
+    }
+
+    $vram = 0
+    try {
+        $out = & nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>$null
+        foreach ($line in @($out)) {
+            $n = 0
+            if ([int]::TryParse(([string]$line).Trim(), [ref]$n) -and $n -gt $vram) { $vram = $n }
+        }
+    } catch { }
+
+    $ramGb = 0
+    try {
+        if (Test-Path '/proc/meminfo') {
+            $kb = 0
+            foreach ($ln in (Get-Content '/proc/meminfo' -TotalCount 3)) {
+                if ($ln -match '^MemTotal:\s+(\d+)') { $kb = [int]$matches[1]; break }
+            }
+            if ($kb -gt 0) { $ramGb = [math]::Round($kb / 1MB) }
+        } else {
+            $os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
+            $ramGb = [math]::Round([double]$os.TotalVisibleMemorySize / 1MB)
+        }
+    } catch { }
+
+    $cap = [pscustomobject]@{ vramMb = $vram; ramGb = $ramGb; cores = [Environment]::ProcessorCount }
+    $script:LocalCapacity = $cap
+    $script:LocalCapacityAt = $now
+    return $cap
+}
+
+function Get-LocalModelPlan {
+    # Which local models this machine can actually run well, best first. This is what
+    # lets one settings file be right on a 3 GB laptop and on a 12 GB card: the seats
+    # stay blank and this fills them from what is here, instead of shipping a fallback
+    # order that names one machine's models.
+    #
+    # The names are candidates, not promises. Get-TaskModel keeps only what an engine
+    # lists, so a device without gemma4 falls through to the next line rather than
+    # failing, and an explicit seat still wins over all of it.
+    param([string]$Task = 'chat')
+
+    $cap = Get-LocalCapacity
+    $vram = [int]$cap.vramMb
+    $ram = [int]$cap.ramGb
+
+    $plan = @()
+    if ($vram -ge 20000) { $plan = @('qwen3:32b', 'gemma4:31b', 'qwen3:14b', 'gemma4:12b') }
+    elseif ($vram -ge 10000) { $plan = @('gemma4:12b', 'qwen3:14b', 'qwen3:8b', 'gemma4:4b') }
+    elseif ($vram -ge 6000) { $plan = @('qwen3:8b', 'gemma4:4b', 'qwen3:4b', 'gemma4:e2b-it-qat') }
+    elseif ($vram -ge 2400) { $plan = @('gemma4:e2b-it-qat', 'qwen3:4b', 'qwen3:1.7b') }
+    elseif ($ram -ge 24) { $plan = @('qwen3:8b', 'gemma4:e2b-it-qat', 'qwen3:1.7b') }
+    else { $plan = @('qwen3:1.7b', 'gemma4:e2b-it-qat') }
+
+    if ($Task -eq 'vision') {
+        # A blind model answers confidently instead of refusing, so the plan leads with
+        # the models that see images. Get-TaskModel still asks the engine and skips any
+        # that cannot.
+        $plan = @('qwen2.5vl:7b', 'lfm3-vl:2b', 'gemma4:12b', 'gemma4:e2b-it-qat') + $plan
+    }
+    return @($plan | Select-Object -Unique)
+}
+
 function Get-TaskModel {
     # Which model should do this kind of work? Settings > Models by task maps a task
     # ('chat', 'tools', 'vision', 'image') to a model name; blank means "whatever the
@@ -141,7 +213,20 @@ function Get-TaskModel {
     }
 
     $candidates = @()
-    if ($want) { $candidates = @($want) } else { $candidates = @($stack) }
+    if ($want) {
+        $candidates = @($want)
+    } else {
+        # A blank seat means "whatever this machine does best", not "whatever the
+        # fallback order says". The order is written once for every device, so on a
+        # small card it names models that do not fit. With agent.autoModels on, this
+        # machine's plan goes first and the written order is the tail.
+        $plan = @()
+        try {
+            $auto = [bool](Get-ConfigValue $A.Settings 'agent.autoModels')
+            if ($auto) { $plan = @(Get-LocalModelPlan -Task $Task) }
+        } catch { }
+        $candidates = @($plan + $stack)
+    }
 
     foreach ($name in $candidates) {
         $e = Find-Installed -Name $name
