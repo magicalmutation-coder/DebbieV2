@@ -18,6 +18,29 @@ pas/
   ...
 ```
 
+## How it reaches a fresh volume
+
+`app/data/store/` is **gitignored**, so it is not a pinned snapshot. Whatever is
+in the build host's working copy at build time is what gets baked into the image,
+and nothing verifies it. Seeding a new volume from that would let a fresh install
+start with an arbitrary — possibly ancient — catalogue, and a wiped `/data` would
+seed from the same arbitrary copy.
+
+So the entrypoint does not trust it. On boot, if the volume has no git clone of
+the remote (`/data/data/store/pas/.git` absent), it reads the `pas` entry from
+`store.json` and `git clone`s it, replacing the baked copy. The baked copy is
+only a fallback for a host with no network. A real clone has `.git`, so this
+happens once; a failed clone leaves no `.git` and is retried on the next boot.
+The log says which path ran (`[store] cloned …` or `[store] clone … failed …`).
+
+Two things follow:
+
+- A rebuilt image whose `app/data/store` is stale no longer matters online: the
+  volume is a clone and the store page pulls from the remote.
+- A **deterministic offline** first boot would require pinning the store in git
+  (a submodule or a committed snapshot). Today the baked copy is best-effort and
+  the entrypoint log says so rather than pretending it is current.
+
 ## What a package is
 
 A package is a **module folder**, the same shape the dashboard loads from

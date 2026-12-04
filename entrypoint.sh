@@ -115,6 +115,49 @@ for f in users.json schedules.json routines-state.json watches.json triggers.jso
   ln -s "/data/$f" "/app/$f"
 done
 
+# ---- The App Store: a remote, not an image artefact -----------------------
+# app/data/store is gitignored, so whatever is baked into the image is simply
+# whatever the build host happened to have checked out - it is not a pinned
+# snapshot and nothing verifies it. Seeding a fresh volume from it means a
+# brand-new install can start with an ancient or arbitrary catalogue.
+#
+# So when the volume has no git clone of the remote store, fetch it. The baked
+# copy stays as the offline fallback. A real clone has .git, so this runs once:
+# after a successful clone every later boot skips it, and a failed clone leaves
+# no .git and is retried on the next boot.
+if [ ! -d /data/data/store/pas/.git ]; then
+  store_url=""
+  store_branch="main"
+  for cfg in /data/store.json /app/store.json; do
+    [ -f "$cfg" ] || continue
+    read -r store_url store_branch < <(python3 - "$cfg" <<'PY' 2>/dev/null || true
+import json, sys
+try:
+    d = json.load(open(sys.argv[1]))
+except Exception:
+    raise SystemExit
+s = next((x for x in d.get("stores", []) if x.get("name") == "pas"), {})
+print((s.get("url") or "").strip(), (s.get("branch") or "main").strip() or "main")
+PY
+)
+    [ -n "$store_url" ] && break
+  done
+  if [ -n "$store_url" ] && command -v git >/dev/null 2>&1; then
+    tmp="/data/data/store/.pas-clone-$$"
+    rm -rf "$tmp"
+    if git clone --quiet --branch "$store_branch" "$store_url" "$tmp" 2>/dev/null; then
+      rm -rf /data/data/store/pas
+      mv "$tmp" /data/data/store/pas
+      echo "[store] cloned $store_url ($store_branch)"
+    else
+      rm -rf "$tmp"
+      echo "[store] clone of $store_url failed - keeping the copy baked into the image (may be out of date)"
+    fi
+  else
+    echo "[store] no store remote configured - keeping the copy baked into the image (may be out of date)"
+  fi
+fi
+
 # ---- Ollama ---------------------------------------------------------------
 if [ "$PA_OLLAMA_IN_CONTAINER" = "1" ]; then
   export OLLAMA_MODELS="${OLLAMA_MODELS:-/data/ollama/models}"
