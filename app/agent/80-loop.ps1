@@ -52,11 +52,18 @@ function Get-ModelContext {
     # maximum, or 8192 as a last resort) must not change what tools are offered.
     $served = $false
 
+    # A provider's base URL carries the OpenAI route (Ollama Cloud is
+    # 'https://ollama.com/v1'), but the native probes below live at the server
+    # root. '/v1/api/ps' is a 404, and the catch turned that into a silent 8192
+    # for every cloud model. Keep the OpenAI base for '/models' and strip the
+    # route for the native calls.
+    $apiRoot = ([string]$Job.host).TrimEnd('/') -replace '/v1$', ''
+
     # What the server actually gave this model, if it is resident.
     try {
         $client = [System.Net.Http.HttpClient]::new()
         $client.Timeout = [TimeSpan]::FromSeconds(4)
-        $json = $client.GetStringAsync($Job.host + '/api/ps').GetAwaiter().GetResult()
+        $json = $client.GetStringAsync($apiRoot + '/api/ps').GetAwaiter().GetResult()
         $o = $json | ConvertFrom-Json
         foreach ($m in (To-Array $o.models)) {
             if ($m.name -eq $Job.model -and $m.context_length) {
@@ -103,12 +110,12 @@ function Get-ModelContext {
             $content = [System.Net.Http.StringContent]::new($body, [System.Text.Encoding]::UTF8, 'application/json')
             $warm = [System.Net.Http.HttpClient]::new()
             $warm.Timeout = [TimeSpan]::FromSeconds(180)
-            try { [void]$warm.PostAsync($Job.host.TrimEnd('/') + '/api/generate', $content).GetAwaiter().GetResult() } finally { $warm.Dispose() }
+            try { [void]$warm.PostAsync($apiRoot + '/api/generate', $content).GetAwaiter().GetResult() } finally { $warm.Dispose() }
             if (-not $client) {
                 $client = [System.Net.Http.HttpClient]::new()
                 $client.Timeout = [TimeSpan]::FromSeconds(5)
             }
-            $json = $client.GetStringAsync($Job.host + '/api/ps').GetAwaiter().GetResult()
+            $json = $client.GetStringAsync($apiRoot + '/api/ps').GetAwaiter().GetResult()
             $o = $json | ConvertFrom-Json
             foreach ($m in (To-Array $o.models)) {
                 if ($m.name -eq $Job.model -and $m.context_length) {
@@ -141,7 +148,7 @@ function Get-ModelContext {
             } else {
                 $body = ConvertTo-Json -InputObject ([ordered]@{ model = $Job.model }) -Compress
                 $content = [System.Net.Http.StringContent]::new($body, [System.Text.Encoding]::UTF8, 'application/json')
-                $resp = $client.PostAsync($Job.host + '/api/show', $content).GetAwaiter().GetResult()
+                $resp = $client.PostAsync($apiRoot + '/api/show', $content).GetAwaiter().GetResult()
                 $json = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
                 $o = $json | ConvertFrom-Json
                 if ($o.model_info) {
@@ -174,6 +181,9 @@ function Get-ModelCaps {
 
     $caps = [pscustomobject]@{ tools = $null; vision = $null; context = 0 }
     $client = $null
+    # Same route stripping as Get-ModelLimit: the base URL is the OpenAI route,
+    # so '/api/show' has to be asked at the server root.
+    $apiRoot = ([string]$Job.host).TrimEnd('/') -replace '/v1$', ''
     try {
         $client = [System.Net.Http.HttpClient]::new()
         $client.Timeout = [TimeSpan]::FromSeconds(5)
@@ -191,7 +201,7 @@ function Get-ModelCaps {
         } else {
             $body = ConvertTo-Json -InputObject ([ordered]@{ model = $Job.model }) -Compress
             $content = [System.Net.Http.StringContent]::new($body, [System.Text.Encoding]::UTF8, 'application/json')
-            $resp = $client.PostAsync($Job.host + '/api/show', $content).GetAwaiter().GetResult()
+            $resp = $client.PostAsync($apiRoot + '/api/show', $content).GetAwaiter().GetResult()
             $o = ($resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()) | ConvertFrom-Json
             if ($o.capabilities) {
                 $caps.tools = (@($o.capabilities) -contains 'tools')
