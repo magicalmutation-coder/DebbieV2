@@ -387,7 +387,11 @@ function Start-AgentJob {
             try { $saved = Get-ChatToolScope $S ([string]$project) } catch { }
             if ($saved) { $job.toolScope = $saved }
         }
-    } catch { }
+    } catch {
+        # A silent catch here is what hid a missing export for a day: the picker
+        # looked fine and did nothing. Say it instead.
+        try { Write-ToolRouteLog ('scope not applied: ' + $_.Exception.Message) } catch { }
+    }
 
     # Objective checks: the model's "done" is not evidence.
     if ($Body -and $Body.verify) { $job.verify = (Snapshot $Body.verify) }

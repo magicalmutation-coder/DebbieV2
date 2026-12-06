@@ -18,6 +18,12 @@ Export-ModuleMember -Function @(
     'Get-EffectiveToolPolicy', 'Get-ToolPolicyTable', 'Get-ToolConfigNote',
     'Get-AgentJobView', 'Get-AgentSummary', 'Get-AgentTools', 'Get-ToolByName',
     'Get-AgentToolSchema', 'Invoke-AgentTool', 'Invoke-AgentLoop',
+    # The router in core\80-router.ps1 is outside this module, so the scope
+    # helpers it calls have to be exported. They were not, and a try/catch in that
+    # route swallowed "term not recognised" - the picker appeared to work and did
+    # nothing at all.
+    'Get-ToolScope', 'Resolve-ToolScope', 'Get-ToolScopeDefault',
+    'Get-ChatToolScope', 'Set-ChatToolScope', 'Write-ToolRouteLog',
     'Request-Approval', 'Clip-Text',
     'Get-AgentJobFile', 'ConvertFrom-AgentJobFile',
     'Get-SqliteExe', 'Get-RunStorePath', 'Invoke-Sqlite', 'Initialize-RunStore',
