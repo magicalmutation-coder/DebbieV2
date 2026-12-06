@@ -51,7 +51,12 @@ PUBLIC_PLAYER_PATHS = (
     "/api/modules/gameusers/signup "
     "/api/modules/gameusers/verify "
     "/api/modules/gameusers/verify/resend "
-    "/api/modules/gameusers/totp/*"
+    "/api/modules/gameusers/totp/* "
+    # The mutant arcade: eleven self-contained pages with no server calls of their
+    # own (a best score lives in localStorage). Listed one by one on purpose - a
+    # wildcard here would also expose every other module page.
+    "/invaders /pong /snake /breakout /whack /asteroids "
+    "/missile /defender /galaga /memory /stacker"
 )
 
 # The sign-in page loads the shared theme and the QR library; the hub is

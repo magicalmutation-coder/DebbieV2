@@ -475,7 +475,14 @@ function Invoke-HttpRequest {
                          $path -eq '/api/modules/gameusers/verify/resend' -or
                          $path -eq '/api/modules/gameusers/totp/start' -or
                          $path -eq '/api/modules/gameusers/totp/confirm' -or
-                         $path -eq '/api/modules/gameusers/totp/off')
+                         $path -eq '/api/modules/gameusers/totp/off' -or
+                         # The mutant arcade. Each is a self-contained page whose only
+                         # "server" is localStorage, so making them public adds no API
+                         # surface - and they are listed by name, not by a pattern,
+                         # so no other module page comes with them.
+                         ($path -in @('/invaders', '/pong', '/snake', '/breakout', '/whack',
+                                      '/asteroids', '/missile', '/defender', '/galaga',
+                                      '/memory', '/stacker')))
         if (-not $guestApi -and -not $publicPlayer -and -not (Test-RequestAuth $Ctx $S)) {
             if ($path -like '/api/*' -or $path -eq '/events') {
                 Send-JsonResponse $Ctx ([pscustomobject]@{ error = 'unauthorised - sign in at /login' }) 401
