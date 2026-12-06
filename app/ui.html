@@ -1925,6 +1925,27 @@ details.thinkbox .think{margin-top:0;max-height:340px;overflow:auto}
       <div class="agctl">
         <div class="selwrap"><select id="agEngine" aria-label="engine"><option value="">loading…</option></select><span class="caret">▾</span></div>
         <div class="selwrap"><select id="agModel" aria-label="agent model"><option value="">loading…</option></select><span class="caret">▾</span></div>
+        <div class="selwrap" title="which tool families this chat may use - the scope is remembered for the project"><select id="agScope" aria-label="tool scope">
+          <option value="auto">auto (routed)</option>
+          <option value="web">web</option>
+          <option value="mail">mail</option>
+          <option value="comms">comms</option>
+          <option value="files">files</option>
+          <option value="code">code</option>
+          <option value="system">system</option>
+          <option value="money">money</option>
+          <option value="home">home</option>
+          <option value="data">data</option>
+          <option value="media">media</option>
+          <option value="memory">memory</option>
+          <option value="games">games</option>
+          <option value="world">world</option>
+          <option value="voice">voice</option>
+          <option value="browser">browser</option>
+          <option value="vm">sandbox</option>
+          <option value="store">store</option>
+          <option value="agent">agent</option>
+        </select><span class="caret">▾</span></div>
         <label class="chk num"><input type="number" id="agSteps" min="0" max="200" value="12" title="0 = no step limit; the time budget still applies"><span>steps</span></label>
         <label class="chk" title="keep working until the plan checklist is finished"><input type="checkbox" id="agGoal"><span>goal</span></label>
         <label class="chk" title="when a 2nd model is picked, the task is told to hand drafting and explanation to it"><input type="checkbox" id="agOffload"><span>offload</span></label>
@@ -5139,6 +5160,11 @@ async function agentStart() {
     secondModel: secondPick[1] || undefined,
     secondMode: secondPick[0] ? "verify" : "off",
     project: $("agProject").value.trim() || undefined,
+    // Which families this chat may use. Blank means auto: the router decides per
+    // turn from the whole catalogue. The server validates the name and remembers
+    // the choice for the project, so a stale option here falls back rather than
+    // erroring.
+    toolScope: ($("agScope") && $("agScope").value) || undefined,
     persona: ($("agPersona") && $("agPersona").value) || undefined,
     skill: pendingSkill || undefined,
     attachments: agAtt.map(f => ({ name: f.name, kind: f.kind, text: f.text, dataUrl: f.dataUrl }))
