@@ -141,6 +141,9 @@ $script:ToolGroupOverrides = @{
     'team_read' = 'agent'; 'team_say' = 'agent'
     'notify_user' = 'comms'
     'csv_to_json' = 'data'; 'json_query' = 'data'; 'json_to_csv' = 'data'
+    # The last three the audit found: the ftp pair is file transfer, and `weather`
+    # is the one tool in that module without the `weather_` prefix.
+    'ftp_fetch' = 'files'; 'ftp_send' = 'files'; 'weather' = 'home'
 }
 
 function Get-ToolGroupSpec {
