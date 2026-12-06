@@ -27,6 +27,23 @@ function Get-RemoteChatToolNames {
 
 function Invoke-AgentTool {
     param($A, $Job, [string]$Name, $ArgsObj)
+    # A ceiling on tool calls inside one run, as a last-resort guard against a loop
+    # that is making progress on paper and none in practice. Deliberately far
+    # higher than a chat turn would ever need: the run's own step budget (Agent
+    # defaults > Steps per run) is the real limit, and this only catches the case
+    # where a model keeps calling a tool inside a single step, or a run with no
+    # step cap set. Refusing with a sentence rather than throwing keeps the
+    # transcript honest, and the model is told what to do next.
+    $cap = 50
+    try { $cap = Get-ToolRoutingLimit -Name 'DEBBIE_MAX_TOOL_CALLS_PER_REQUEST' -Default 50 -Max 1000 } catch { }
+    $used = 0
+    try { $used = [int]$Job.toolCallsUsed } catch { }
+    if ($cap -gt 0 -and $used -ge $cap) {
+        try { Write-ToolRouteLog ('tool call limit reached: ' + $used + ' of ' + $cap) } catch { }
+        return ('Tool call limit reached for this request (' + $cap + '). Do not call another tool: ' +
+            'tell the operator what is done, what is left, and that continuing needs a new request.')
+    }
+    try { $Job.toolCallsUsed = $used + 1 } catch { }
     $tool = Get-ToolByName $Name
     if (-not $tool -and $Name -like 'mcp__*') {
         foreach ($d in (Get-McpToolDefinitions $A)) {
@@ -46,6 +63,19 @@ function Invoke-AgentTool {
         }
     }
     if (-not $tool) { return "unknown tool: $Name" }
+
+    # A scope is enforced here, not only in what the model is offered. tools_search
+    # can find a tool outside the scope and tools_run calls back into this function,
+    # so exposure alone would be a suggestion rather than a boundary. This is the
+    # gate that makes it one.
+    try {
+        $scopeGroups = @($Job.toolScopeGroups)
+        if ($scopeGroups.Count -and -not (Test-ToolInScope $Name $scopeGroups)) {
+            try { Write-ToolRouteLog ('refused out-of-scope tool ' + $Name + ' (scope ' + ($scopeGroups -join ',') + ')') } catch { }
+            return ($Name + ' is outside this chat''s tool scope (' + ($scopeGroups -join ', ') + '), so it was not run. ' +
+                'Say what you need it for - the operator can widen the scope, or run it in a chat that includes it.')
+        }
+    } catch { }
 
     # A person may override any tool's policy in the Tools page (allow/ask/deny).
     # deny refuses before anything runs; ask forces the approval bar even for a

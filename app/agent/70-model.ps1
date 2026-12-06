@@ -225,8 +225,61 @@ function Invoke-ModelTurn {
     # reply routine stays inside a 16k window. Otherwise the global Tool set applies.
     $runProfile = ''
     try { $runProfile = [string]$Job.tools } catch { }
-    if ($runProfile) { $tools = Get-AgentToolSchema $A -ToolProfile $runProfile -Privacy ([string]$Job.privacy) }
-    else { $tools = Get-AgentToolSchema $A -Privacy ([string]$Job.privacy) }
+
+    # ---- scope, then routing ---------------------------------------------
+    # Scope is the chat's declared purpose: a set of families it may see. Routing
+    # then picks at most a couple of families inside it, per turn. A scoped chat
+    # never pays for the router at all, and an `auto` chat pays for a few hundred
+    # tokens of catalogue instead of tens of thousands of schemas.
+    # An explicit per-run profile (schedules.json "tools") is the older escape
+    # hatch and keeps its exact behaviour: it names tools, not families.
+    $scope = $null
+    $scopeName = ''
+    $groups = @()
+    $routeWhy = ''
+    if (-not $runProfile) {
+        try { $scopeName = [string]$Job.toolScope } catch { }
+        $scope = Resolve-ToolScope -Name $scopeName -Surface ([string]$Job.schedule) -Objective ([string]$Job.objective)
+        if ($scope -and @($scope.groups).Count) {
+            $groups = @($scope.groups)
+            $routeWhy = ('scope ' + [string]$scope.id)
+        } elseif (Test-ToolRoutingEnabled) {
+            $catalogTools = @()
+            try { $catalogTools = @(Get-AgentTools -A $A -Profile 'full') } catch { }
+            $pick = Select-ToolGroups -Text ([string]$Job.objective) `
+                -MaxGroups (Get-ToolRoutingLimit -Name 'DEBBIE_MAX_TOOL_GROUPS_PER_REQUEST' -Default 2 -Max 10) `
+                -Tools $catalogTools
+            $groups = @($pick.groups)
+            $routeWhy = [string]$pick.why
+        }
+    }
+    if ($groups.Count) {
+        $tools = Get-AgentToolSchemaCached $A -Groups $groups -Privacy ([string]$Job.privacy)
+        # A scope with nothing in it would otherwise leave the run blind; fall back
+        # to the full set rather than to no tools at all, and say so in the log.
+        if (-not @($tools).Count) {
+            $routeWhy = ($routeWhy + ' (no tools in scope - full set)')
+            $tools = Get-AgentToolSchemaCached $A -Privacy ([string]$Job.privacy)
+        }
+    } elseif ($runProfile) {
+        $tools = Get-AgentToolSchemaCached $A -ToolProfile $runProfile -Privacy ([string]$Job.privacy)
+    } else {
+        $tools = Get-AgentToolSchemaCached $A -Privacy ([string]$Job.privacy)
+    }
+    try {
+        $registered = 0
+        try { $registered = @(Get-AgentTools -A $A -Profile 'full').Count } catch { }
+        Write-ToolRouteLog ('scope=' + $(if ($scope) { [string]$scope.id } else { 'profile:' + $runProfile }) +
+            ' groups=' + ((@($groups) -join ',') -replace '^$', '-') +
+            ' exposedTools=' + @($tools).Count +
+            '/' + $registered +
+            ' promptChars=' + [int]($estimate * 3.2) +
+            ' why=' + $routeWhy)
+    } catch { }
+    # Remembered on the job so the dispatcher can refuse an out-of-scope tool that
+    # the model reached through tools_search. Exposure is the offer; this is the
+    # boundary.
+    try { $Job.toolScopeGroups = @($groups) } catch { }
     $toolTokens = 0
     try {
         $toolTokens = [int][math]::Ceiling((ConvertTo-Json -InputObject ([object[]]$tools) -Depth 12 -Compress).Length / 3.2)

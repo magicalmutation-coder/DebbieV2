@@ -1131,7 +1131,7 @@ function Get-AgentToolSchema {
     # NB the internal choice must not be called $profile: PowerShell is
     # case-insensitive, so `$profile` IS `$Profile`, and assigning it wiped the
     # parameter before it was read - the override silently did nothing.
-    param($A, [string]$ToolProfile = '', [switch]$NoMcp, [string]$Privacy = 'any')
+    param($A, [string]$ToolProfile = '', [switch]$NoMcp, [string]$Privacy = 'any', [string[]]$Groups = @())
 
     $choice = 'full'
     if ($A -and $A.Profile) { $choice = [string]$A.Profile }
@@ -1164,6 +1164,24 @@ function Get-AgentToolSchema {
             }
         }
     }
+    # A routed turn offers one family instead of everything. -Groups is set by the
+    # router in Invoke-ModelTurn; empty means no routing, which is what an explicit
+    # -ToolProfile run still wants.
+    #
+    # tools_search/tools_run always survive the filter. They are how any tool not in
+    # the chosen family is still reachable, so a wrong guess costs one search call
+    # rather than a capability: "preserve all functionality" is a property of this
+    # line, not of the router being right.
+    if (@($Groups).Count) {
+        $want = @{}
+        foreach ($g in @($Groups)) { $want[([string]$g).ToLowerInvariant()] = $true }
+        $keep = @('tools_search', 'tools_run')
+        $out = @($out | Where-Object {
+                $n = [string]$_.function.name
+                ($keep -contains $n) -or $want.ContainsKey((Get-ToolGroup $n))
+            })
+    }
+
     # A private run must not be offered a tool that reaches another provider.
     # Leaving it in the list only costs a step: the model calls ask_copilot, the
     # guard refuses, and on a 3 GB card that wasted call is about 100 seconds -
