@@ -72,6 +72,77 @@ $script:ToolGroupSpecs = @(
 # than as a silently empty family.
 $script:ToolGroupOther = 'other'
 
+# ---- the app families -------------------------------------------------------
+# The table above classifies the core tools by name prefix. The rest come from
+# modules - calc, daybook, tuya, invest, browser - and their names carry the app,
+# not the family: `drive_sync` is files, `market_risk` is trading. This is the
+# second pass, and the audit prints whatever is still in `other` so a gap is always
+# visible rather than silently unreachable.
+#
+# Six more families live here rather than above because they are app-shaped rather
+# than core: money, home, data, security, browser and vm.
+
+$script:ToolGroupSpecs += @(
+    @{ id = 'money';    title = 'Money';    description = 'Trading, investing and market data';
+       keywords = @('trade', 'trading', 'invest', 'investment', 'market', 'markets', 'order', 'orders', 'portfolio', 'position', 'positions', 'stock', 'stocks', 'share', 'shares', 'price', 'risk', 'buy', 'sell')
+       prefixes = @('invest_', 'market_') }
+    @{ id = 'home';     title = 'Home';     description = 'The house: devices, sensors, weather, calendar and contacts';
+       keywords = @('home', 'house', 'light', 'lights', 'heating', 'thermostat', 'sensor', 'sensors', 'tuya', 'unifi', 'wifi', 'weather', 'forecast', 'temperature', 'rain', 'wind', 'calendar', 'appointment', 'contact', 'contacts', 'satellite', 'watch', 'watches')
+       prefixes = @('tuya_', 'unifi_', 'weather_', 'sat_', 'watch_', 'calendar_', 'contact_', 'daybook_') }
+    @{ id = 'data';     title = 'Data';     description = 'Calculate, convert and query structured data';
+       keywords = @('calculate', 'calculator', 'convert', 'conversion', 'json', 'csv', 'sql', 'sqlite', 'query', 'table', 'tables', 'database', 'number', 'sum')
+       prefixes = @('json_', 'csv_', 'sqlite_'); explicit = @('calc') }
+    @{ id = 'security'; title = 'Secrets';  description = 'Credentials, one-time codes and certificates';
+       keywords = @('credential', 'credentials', 'password', 'secret', 'secrets', 'totp', '2fa', 'certificate', 'cert', 'tls', 'vulnerability', 'nmap', 'scan')
+       prefixes = @('cred_', 'tls_', 'vuln_', 'nmap_') }
+    @{ id = 'browser';  title = 'Browser';  description = 'Drive a real browser: open, click, fill, screenshot';
+       keywords = @('browser', 'click', 'fill', 'form', 'screenshot', 'navigate', 'selenium')
+       prefixes = @('browser_') }
+    @{ id = 'vm';       title = 'Sandbox';  description = 'Throwaway containers and virtual machines';
+       keywords = @('vm', 'virtual', 'sandbox', 'throwaway', 'isolated')
+       prefixes = @('vm_') }
+)
+
+# Names whose prefix says nothing useful. Explicit beats prefixes, so these are
+# checked before the prefix table is consulted.
+$script:ToolGroupOverrides = @{
+    'apply_patch' = 'files'; 'find_files' = 'files'; 'grep' = 'files'; 'diff_text' = 'files'
+    'hash_file' = 'files'; 'doc_read' = 'files'; 'code_search' = 'files'; 'repo_map' = 'files'
+    'zip_create' = 'files'; 'zip_extract' = 'files'; 'zip_list' = 'files'
+    'trash_list' = 'files'; 'trash_restore' = 'files'
+    'drive_delete' = 'files'; 'drive_list' = 'files'; 'drive_mkdir' = 'files'; 'drive_read' = 'files'
+    'drive_search' = 'files'; 'drive_sync' = 'files'; 'drive_write' = 'files'
+    'ssh_exec' = 'shell'; 'scp_fetch' = 'shell'; 'scp_send' = 'shell'
+    'run_tests' = 'shell'; 'verify' = 'shell'; 'install_tool' = 'shell'
+    'diagnostics' = 'system'; 'dns_lookup' = 'system'; 'dns_reverse' = 'system'
+    'whois_lookup' = 'system'; 'traceroute' = 'system'; 'eventlog' = 'system'
+    'ops_status' = 'system'; 'port_owner' = 'system'
+    'net_clients' = 'system'; 'net_devices' = 'system'; 'net_info' = 'system'; 'net_new' = 'system'
+    'net_overview' = 'system'; 'net_probe' = 'system'; 'net_scan' = 'system'; 'net_speed' = 'system'
+    'dawn_chat' = 'system'; 'dawn_report' = 'system'; 'dawn_scan' = 'system'; 'dawn_status' = 'system'
+    'http_head' = 'web'; 'http_request' = 'web'; 'http_upload' = 'web'
+    'crawl_site' = 'web'; 'extract_links' = 'web'
+    'link_list' = 'web'; 'link_run' = 'web'; 'link_save' = 'web'
+    'rss_add' = 'web'; 'rss_latest' = 'web'
+    'image_resize' = 'media'; 'screenshot' = 'media'; 'media_list' = 'media'
+    'spotify_next' = 'media'; 'spotify_now' = 'media'; 'spotify_pause' = 'media'
+    'spotify_play' = 'media'; 'spotify_previous' = 'media'; 'spotify_search' = 'media'; 'spotify_status' = 'media'
+    'plex_on_deck' = 'media'; 'plex_recent' = 'media'; 'plex_search' = 'media'; 'plex_status' = 'media'
+    'speak' = 'voice'
+    'project_recall' = 'memory'; 'route_findings' = 'memory'
+    'agent_backup' = 'agent'; 'ask_agent' = 'agent'; 'ask_coder' = 'agent'; 'ask_helper' = 'agent'
+    'crew_list' = 'agent'; 'crew_meeting' = 'agent'
+    'mcp_list' = 'agent'; 'mcp_remove' = 'agent'; 'mcp_save' = 'agent'
+    'me_profile' = 'agent'; 'me_save' = 'agent'
+    'propose' = 'agent'; 'rewind' = 'agent'; 'second_opinion' = 'agent'
+    'session_list' = 'agent'; 'session_read' = 'agent'; 'session_tag' = 'agent'
+    'skill_save' = 'agent'; 'spawn_agent' = 'agent'; 'spawn_agents' = 'agent'
+    'subscribe_add' = 'agent'; 'subscribe_list' = 'agent'; 'subscribe_remove' = 'agent'
+    'team_read' = 'agent'; 'team_say' = 'agent'
+    'notify_user' = 'comms'
+    'csv_to_json' = 'data'; 'json_query' = 'data'; 'json_to_csv' = 'data'
+}
+
 function Get-ToolGroupSpec {
     param([string]$Group)
     foreach ($g in $script:ToolGroupSpecs) { if ($g.id -eq $Group) { return $g } }
@@ -88,6 +159,11 @@ function Get-ToolGroup {
     if (-not $n) { return $script:ToolGroupOther }
     foreach ($g in $script:ToolGroupSpecs) {
         if ($g.explicit -and ($g.explicit -contains $n)) { return $g.id }
+    }
+    # Names the prefix table cannot read: an app's tool is named after its app
+    # (`drive_sync`, `market_risk`), not after its family.
+    if ($script:ToolGroupOverrides -and $script:ToolGroupOverrides.ContainsKey($n)) {
+        return $script:ToolGroupOverrides[$n]
     }
     foreach ($g in $script:ToolGroupSpecs) {
         foreach ($p in @($g.prefixes)) {
@@ -286,6 +362,16 @@ $script:ToolScopes = @(
 # Tools every scope keeps, because they are the escape hatch and cost almost
 # nothing. `time` is here because "what time is it" must never need routing.
 $script:ToolScopeAlways = @('tools_search', 'tools_run', 'time')
+
+# Scopes for the app families. Kept beside the others so a surface can name one
+# without the table above growing another row of unrelated concerns.
+$script:ToolScopes += @(
+    @{ id = 'money';    groups = @('money');                        description = 'Trading and investing only' }
+    @{ id = 'home';     groups = @('home');                         description = 'The house, its sensors and the calendar' }
+    @{ id = 'data';     groups = @('data');                         description = 'Calculators, conversions and SQL' }
+    @{ id = 'browser';  groups = @('browser', 'web');               description = 'Drive a browser, and read the web it fetches' }
+    @{ id = 'vm';       groups = @('vm', 'shell');                  description = 'Throwaway containers and VMs' }
+)
 
 function Get-ToolScope {
     param([string]$Name)
