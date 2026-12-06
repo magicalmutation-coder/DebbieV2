@@ -84,6 +84,31 @@ These live on the host, not in the container, and the installer leaves them alon
 - **Tailscale** and the router's DNS entries — `docs/PORTABLE.md` explains what
   each one is worth.
 
+## Choosing the engine: host GPU vs bundled CPU
+
+The installer prefers a host Ollama when one answers, otherwise it starts the
+bundled engine. That is usually right, but on a GPU too small to hold the model
+the host engine is a *partial* offload, and plain CPU can beat it on part of the
+work.
+
+Measured here on a GTX 1060 **3 GB** with `gemma4:e2b-it-qat` (4.34 GB, Q4_0):
+
+| engine | prompt eval | generation |
+|---|---|---|
+| host engine, partial GPU offload | ~224 tok/s | ~7 tok/s |
+| bundled engine, CPU only (i7-8750H) | ~128 tok/s | ~15 tok/s |
+
+An agent turn is prompt-dominated — roughly 6.4k tokens are processed before the
+first token — so the host engine wins for short replies (about 85–105 s for a
+one-step turn here), while the CPU engine only catches up when the answer is
+long. It is not a free win either way: in testing the CPU engine was fast enough
+in raw terms but the first token arrived too late for the turn budget, so it
+needs a longer client timeout (and cancellation) to be reliable at this prompt
+size.
+
+The bundled engine remains the portable fallback; `--engine local` forces it and
+`--engine host` forces a host engine.
+
 ## Troubleshooting
 
 - **"the app did not answer"** — it prints the last 25 log lines. The usual
