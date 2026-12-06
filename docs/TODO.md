@@ -51,17 +51,25 @@ prompt detail — and the rest is here, in the order it should be done.
 
 ### 3. Canvas — one file, one page (the lego request)
 
-- [ ] `data/agent-canvas.json`: nodes (`llm`, `tools`, `agent`, `skill`) and edges
-      (`brain`, `tools`, `has`, `may-ask`), generated on first load from what is
-      configured now.
-- [ ] Map rendering in the prompt: one line per tool branch, no extra turns.
-      Measure before and after; a *gate* that costs a turn is ~100 s on old-host.
+**Reconciled 2026-12-06.** Another session built the *routing* half while this
+list sat open: `app/agent/29-toolgroups.ps1` (tool families), `docs/tool-routing.md`,
+`docs/tool-inventory.md` (all 260 tools classified), a scope control in the chat
+bar, and `app/tools/audit-tool-scopes.ps1` / `export-tool-inventory.ps1` /
+`test-tool-routing.ps1` (`c8a8173`, `0e8d7ad`, `5623712`, `95f016f`, `90d4cac`).
+That IS the map. So a `data/agent-canvas.json` carrying its own branch list would
+be a second routing layer that drifts from the first — do not build it.
+
+- [x] ~~Map rendering in the prompt~~ — done as tool scopes/families above.
+      Measure it against `docs/tool-routing.md` before adding anything.
+- [ ] The editor, now over the *existing* scopes and families: a page that shows
+      each family, its tools, which runs may reach it, and lets them be moved.
+      Read and write through the scope helpers, never a parallel file.
 - [ ] `app/modules/canvas/` page: drag blocks, drag wires, save. Vanilla JS like
       `ui.html`; `routes: true` runtime so the main router is untouched.
 - [ ] Validation strip: "mira has no brain", "these tools belong to nobody", "this
       LLM is off-device and the run is private". A mis-drag otherwise removes a
       capability silently and the model improvises with `shell`.
-- [ ] `gate` mode per branch, once there is something to measure it against.
+- [ ] `gate` mode per family, once there is something to measure it against.
 - **Not in scope:** control flow. The engine is one agent loop plus `ask_agent`
   and `crew_meeting`; a general DAG executor is a new `80-loop.ps1`, not a page.
 
