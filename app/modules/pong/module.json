@@ -1,0 +1,11 @@
+{
+  "name": "pong",
+  "label": "Mutant Pong",
+  "description": "First to ten against the machine. An arcade game from example.com, ported to run inside the dashboard.",
+  "version": "1.0",
+  "enabledByDefault": true,
+  "category": "Games",
+  "symbol": "game",
+  "pane": true,
+  "tabGroup": "apps"
+}
