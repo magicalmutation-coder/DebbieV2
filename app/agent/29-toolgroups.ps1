@@ -300,6 +300,58 @@ function Select-ToolGroups {
     }
 }
 
+# ---- remembering the choice -------------------------------------------------
+# Per project rather than per run: a chat is continued under its project, so the
+# choice survives every message without the UI resending it. One small JSON file,
+# because this is a preference, not state worth a table.
+
+$script:ToolScopeStorePath = $null
+
+function Get-ToolScopeStorePath {
+    if ($script:ToolScopeStorePath) { return $script:ToolScopeStorePath }
+    $root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+    if (-not (Test-Path -LiteralPath $root)) { $root = '/app' }
+    $dir = Join-Path $root 'jobs'
+    $script:ToolScopeStorePath = Join-Path $dir 'tool-scopes.json'
+    return $script:ToolScopeStorePath
+}
+
+function Read-ToolScopeStore {
+    $p = Get-ToolScopeStorePath
+    try {
+        if (Test-Path -LiteralPath $p -PathType Leaf) {
+            $raw = Get-Content -LiteralPath $p -Raw -ErrorAction Stop
+            $map = @{}
+            foreach ($e in ($raw | ConvertFrom-Json).PSObject.Properties) { $map[$e.Name] = [string]$e.Value }
+            return $map
+        }
+    } catch { }
+    return @{}
+}
+
+function Get-ChatToolScope {
+    param($S, [string]$Key)
+    $k = ([string]$Key).Trim()
+    if (-not $k) { $k = 'default' }
+    $map = Read-ToolScopeStore
+    if ($map.ContainsKey($k)) { return [string]$map[$k] }
+    return ''
+}
+
+function Set-ChatToolScope {
+    param($S, [string]$Key, [string]$Scope)
+    $k = ([string]$Key).Trim()
+    if (-not $k) { $k = 'default' }
+    $p = Get-ToolScopeStorePath
+    $map = Read-ToolScopeStore
+    $map[$k] = [string]$Scope
+    try {
+        $dir = Split-Path $p -Parent
+        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+        Set-Content -LiteralPath $p -Value ($map | ConvertTo-Json -Depth 3) -Encoding utf8
+    } catch { }
+}
+
 # ---- settings and logging ---------------------------------------------------
 # Read from the environment with defaults, so a container can tune this without a
 # settings key for every knob. Every one of them is optional.

@@ -371,6 +371,24 @@ function Start-AgentJob {
     if ($Body -and $Body.parent) { $job.parent = [string]$Body.parent }
     if ($Body -and $null -ne $Body.depth) { $job.depth = [int]$Body.depth }
 
+    # Which families this chat may see. An explicit value wins and is remembered
+    # for the project, so a trading chat does not have to send it on every message;
+    # an unknown name falls back to the surface default rather than erroring, the
+    # same rule the router uses. An explicit run profile ("tools") still outranks
+    # this, because it names tools rather than families.
+    try {
+        $wantScope = ''
+        if ($Body -and $Body.toolScope) { $wantScope = ([string]$Body.toolScope).Trim() }
+        if ($wantScope -and (Get-ToolScope $wantScope)) {
+            $job.toolScope = $wantScope
+            try { Set-ChatToolScope $S ([string]$project) $wantScope } catch { }
+        } elseif (-not $wantScope) {
+            $saved = ''
+            try { $saved = Get-ChatToolScope $S ([string]$project) } catch { }
+            if ($saved) { $job.toolScope = $saved }
+        }
+    } catch { }
+
     # Objective checks: the model's "done" is not evidence.
     if ($Body -and $Body.verify) { $job.verify = (Snapshot $Body.verify) }
 
