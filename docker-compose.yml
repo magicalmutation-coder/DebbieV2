@@ -47,6 +47,11 @@ services:
       OLLAMA_CONTEXT_LENGTH: ${OLLAMA_CONTEXT_LENGTH:-16384}
       # Optional: comma-separated models to pull on first boot.
       PA_OLLAMA_PULL: ${PA_OLLAMA_PULL:-}
+      # Tool routing knobs (docs/TOOL_ROUTING.md). All optional; blank is the
+      # deterministic router, which is the default.
+      DEBBIE_TOOL_ROUTER_MODEL: ${DEBBIE_TOOL_ROUTER_MODEL:-}
+      DEBBIE_TOOL_FULL_ON_NO_MATCH: ${DEBBIE_TOOL_FULL_ON_NO_MATCH:-}
+      DEBBIE_ROUTING_LOG: ${DEBBIE_ROUTING_LOG:-}
       PA_UI_PORT: "7795"
       PA_BIND_ADDRESS: "0.0.0.0"
       PA_COPILOT_PORT: "8100"
