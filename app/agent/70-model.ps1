@@ -246,25 +246,43 @@ function Invoke-ModelTurn {
         } elseif (Test-ToolRoutingEnabled) {
             $catalogTools = @()
             try { $catalogTools = @(Get-AgentTools -A $A -Profile 'full') } catch { }
-            $pick = Select-ToolGroups -Text ([string]$Job.objective) `
-                -MaxGroups (Get-ToolRoutingLimit -Name 'DEBBIE_MAX_TOOL_GROUPS_PER_REQUEST' -Default 2 -Max 10) `
-                -Tools $catalogTools
+            $maxGroups = Get-ToolRoutingLimit -Name 'DEBBIE_MAX_TOOL_GROUPS_PER_REQUEST' -Default 2 -Max 10
+            $pick = $null
+            # Optional second opinion from a small model, when one is configured.
+            # It reads the compact catalogue, not the schemas; any failure falls
+            # through to the deterministic router.
+            try { $pick = Select-ToolGroupsByModel -Text ([string]$Job.objective) -MaxGroups $maxGroups -Tools $catalogTools } catch { $pick = $null }
+            if (-not $pick) {
+                $pick = Select-ToolGroups -Text ([string]$Job.objective) -MaxGroups $maxGroups -Tools $catalogTools
+            }
             $groups = @($pick.groups)
             $routeWhy = [string]$pick.why
         }
     }
     if ($groups.Count) {
         $tools = Get-AgentToolSchemaCached $A -Groups $groups -Privacy ([string]$Job.privacy)
-        # A scope with nothing in it would otherwise leave the run blind; fall back
-        # to the full set rather than to no tools at all, and say so in the log.
+        # A scope with nothing in it would otherwise leave the run blind. Give it
+        # the focused minimal set, not the whole registry: the discovery pair is
+        # in it, so every tool is still one search away.
         if (-not @($tools).Count) {
-            $routeWhy = ($routeWhy + ' (no tools in scope - full set)')
-            $tools = Get-AgentToolSchemaCached $A -Privacy ([string]$Job.privacy)
+            $routeWhy = ($routeWhy + ' (no tools in scope - minimal)')
+            $tools = Get-FocusedToolSchema -A $A -Objective ([string]$Job.objective) -Privacy ([string]$Job.privacy)
         }
     } elseif ($runProfile) {
         $tools = Get-AgentToolSchemaCached $A -ToolProfile $runProfile -Privacy ([string]$Job.privacy)
     } else {
-        $tools = Get-AgentToolSchemaCached $A -Privacy ([string]$Job.privacy)
+        # No group matched. The full registry is never the fallback: on a large
+        # window it costs tens of thousands of tokens for a general question, and
+        # on a small one it is truncated. Minimal plus the tools that match the
+        # objective keeps the discovery pair in front of the model.
+        # DEBBIE_TOOL_FULL_ON_NO_MATCH=1 restores the old behaviour for comparison.
+        if ([string]$env:DEBBIE_TOOL_FULL_ON_NO_MATCH -match '^(1|true|yes|on)$') {
+            $tools = Get-AgentToolSchemaCached $A -Privacy ([string]$Job.privacy)
+            $routeWhy = 'no group matched - full set (opt-in)'
+        } else {
+            $tools = Get-FocusedToolSchema -A $A -Objective ([string]$Job.objective) -Privacy ([string]$Job.privacy)
+            $routeWhy = 'no group matched - minimal + discovery'
+        }
     }
     try {
         $registered = 0
@@ -323,61 +341,12 @@ function Invoke-ModelTurn {
         $small = $null
         $smallTokens = 0
         try {
-            $small = @(Get-AgentToolSchema $A -ToolProfile 'minimal' -Privacy ([string]$Job.privacy))
-                # The core ten, plus the tools this task is actually about. A match
-                # on the tool's NAME or its DESCRIPTION, scored by how many of the
-                # objective's distinctive words it contains: "check my email" has
-                # to bring mail_list even though the objective never says its name.
-                # That was the difference between a mail request that worked and
-                # one that spent twelve steps calling app_list.
-                $have = @{}
-                foreach ($t in $small) { $have[[string]$t.function.name] = $true }
-                $stop = @('with', 'that', 'this', 'from', 'have', 'what', 'your', 'about', 'please', 'check',
-                    'list', 'look', 'into', 'them', 'they', 'then', 'than', 'task', 'will', 'would', 'could',
-                    'should', 'give', 'make', 'take', 'some', 'over', 'last', 'next', 'the', 'and', 'for',
-                    'you', 'can', 'any', 'all', 'out', 'get', 'got', 'just', 'also', 'more', 'most', 'very',
-                    'much', 'many', 'like', 'want', 'need', 'let', 'its', 'use', 'using')
-                $words = @(([string]$Job.objective).ToLowerInvariant() -split '[^a-z0-9]+' |
-                    Where-Object { $_.Length -ge 4 -and $stop -notcontains $_ } |
-                    Select-Object -Unique | Select-Object -First 24)
-                # The tool descriptions say "mail" and "calendar"; people say
-                # "email" and "appointments". A few domain synonyms are the
-                # difference between mail_list being offered and the model
-                # answering "I do not have a tool for that".
-                $syn = @{
-                    email = @('mail', 'mailbox', 'inbox'); mail = @('email', 'mailbox', 'inbox')
-                    appointment = @('calendar', 'event'); appointments = @('calendar', 'event')
-                    calendar = @('event', 'appointment'); meeting = @('calendar', 'event', 'appointment')
-                    meetings = @('calendar', 'event', 'appointment'); schedule = @('calendar', 'event')
-                    file = @('folder', 'path'); files = @('folder', 'path')
-                    image = @('picture', 'media', 'photo'); images = @('picture', 'media', 'photo')
-                    photo = @('image', 'media')
-                }
-                $expanded = @($words)
-                foreach ($w in $words) { if ($syn.ContainsKey($w)) { $expanded += $syn[$w] } }
-                $words = @($expanded | Select-Object -Unique)
-                if ($words.Count) {
-                    $ranked = @()
-                    foreach ($t in @(Get-AgentTools -A $A -Profile 'full')) {
-                        $n = [string]$t.name
-                        if (-not $n -or $have.ContainsKey($n)) { continue }
-                        $hay = ($n + ' ' + [string]$t.description).ToLowerInvariant()
-                        $score = 0
-                        foreach ($w in $words) { if ($hay.Contains($w)) { $score++ } }
-                        if ($score -lt 1) { continue }
-                        $ranked += [pscustomobject]@{ name = $n; score = $score; tool = $t }
-                    }
-                    $top = @($ranked | Sort-Object -Property @{ Expression = { $_.score }; Descending = $true }, @{ Expression = { $_.name } } | Select-Object -First 6)
-                    foreach ($r in $top) {
-                        $small += [pscustomobject]@{
-                            type     = 'function'
-                            function = [pscustomobject]@{ name = $r.name; description = $r.tool.description; parameters = $r.tool.parameters }
-                        }
-                        $have[$r.name] = $true
-                    }
-                }
-                $smallTokens = [int][math]::Ceiling((ConvertTo-Json -InputObject ([object[]]$small) -Depth 12 -Compress).Length / 3.2)
-            } catch { }
+            # The core tools plus the ones this task actually names. One
+            # implementation, shared with the no-match path, so "check my email"
+            # brings mail_list whether the window is small or the router is unsure.
+            $small = @(Get-FocusedToolSchema -A $A -Objective ([string]$Job.objective) -Privacy ([string]$Job.privacy) -Extra 6)
+            $smallTokens = [int][math]::Ceiling((ConvertTo-Json -InputObject ([object[]]$small) -Depth 12 -Compress).Length / 3.2)
+        } catch { }
             if ($smallTokens -gt 0 -and $smallTokens -lt $toolTokens) {
                 $usedMinimal = $true
                 $tools = $small

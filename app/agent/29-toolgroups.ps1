@@ -231,28 +231,52 @@ function Get-ToolRouterText {
     return ($lines -join "`n")
 }
 
+function Get-ToolStem {
+    # A cheap, deterministic stemmer for the vocabulary the catalogue uses. It is
+    # not linguistics; it is enough that "emails", "emailing" and "email" meet, and
+    # "meetings" meets "meeting". Keeping it here means the router and the focused
+    # schema agree on what a word is.
+    param([string]$Word)
+
+    $w = ([string]$Word).Trim().ToLowerInvariant()
+    if ($w.Length -le 3) { return $w }
+    foreach ($s in @('ing', 'edly', 'ed', 'ly', 'es', 's')) {
+        if ($w.EndsWith($s) -and ($w.Length - $s.Length) -ge 3) {
+            return $w.Substring(0, $w.Length - $s.Length)
+        }
+    }
+    return $w
+}
+
 function Select-ToolGroups {
     # Which groups a request needs, decided from its words.
     #
     # Deliberately deterministic. The obvious reading of "let the model choose a
     # group" is a second chat call, and that would add a round-trip to every turn -
-    # the exact latency this work exists to remove, and paid again on every step of
-    # a run. Scoring the objective against the catalogue costs microseconds, needs
-    # no tokens, and the tool names and descriptions already carry the vocabulary
-    # (30-tools.ps1 wrote them to say when to use them). A weak result does not
-    # fall through to "offer everything": it returns `minimal`, which is the core
-    # ten plus tools_search, so a wrong guess costs one search call rather than a
-    # 60k prompt.
+    # the exact latency this work exists to remove. Scoring the objective against
+    # the catalogue costs microseconds and no tokens. Three signals, weakest to
+    # strongest:
+    #
+    #   1. the curated group keywords (what the family is called);
+    #   2. every tool's name and description, weighted by how rare the word is -
+    #      this is what lets "where can I buy socks" reach web_search even though
+    #      no group keyword says "socks";
+    #   3. a few intent phrases ("where to buy", "near me") that should lean web.
+    #
+    # A weak result does not fall through to "offer everything": the caller turns
+    # an empty result into minimal + discovery, so a wrong guess costs one search
+    # call rather than a 60k prompt.
     param([string]$Text, [int]$MaxGroups = 2, $Tools = $null)
 
     $t = ([string]$Text).Trim().ToLowerInvariant()
-    if (-not $t) { return [pscustomobject]@{ groups = @(); why = 'empty request' } }
+    if (-not $t) { return [pscustomobject]@{ groups = @(); tools = @(); why = 'empty request' } }
 
-    $words = @($t -split '[^a-z0-9]+' | Where-Object { $_.Length -ge 2 } | Select-Object -Unique)
+    $words = @($t -split '[^a-z0-9]+' | Where-Object { $_.Length -ge 2 } |
+            ForEach-Object { Get-ToolStem $_ } | Select-Object -Unique)
     # Domain synonyms, because people say "email" and the tool says "mail", and
-    # say "container" when the family is called docker.
+    # say "socks near me" when the family is called web.
     $syn = @{
-        email = @('mail'); emails = @('mail'); mailbox = @('mail'); inbox = @('mail')
+        email = @('mail', 'mailbox', 'inbox'); emails = @('mail'); mailbox = @('mail', 'email'); inbox = @('mail', 'email')
         container = @('docker'); containers = @('docker'); compose = @('docker')
         repo = @('git'); repository = @('git'); branch = @('git')
         folder = @('file'); folders = @('file'); directory = @('file'); code = @('file')
@@ -261,42 +285,178 @@ function Select-ToolGroups {
         restart = @('docker', 'system'); logs = @('docker', 'system')
         play = @('games'); game = @('games')
         whatsapp = @('comms'); notification = @('comms')
+        weather = @('forecast', 'temperature', 'rain', 'wind'); forecast = @('weather')
+        appointment = @('calendar', 'event'); appointments = @('calendar', 'event')
+        meeting = @('calendar', 'event'); meetings = @('calendar', 'event'); schedule = @('calendar')
+        buy = @('shop', 'shopping', 'price', 'store', 'purchase', 'web')
+        purchase = @('buy', 'shop', 'price'); shop = @('buy', 'price', 'store', 'web')
+        shopping = @('shop', 'buy', 'price', 'web')
+        sock = @('shop', 'buy', 'clothes', 'web'); socks = @('sock')
+        clothes = @('shop', 'buy', 'web')
+        near = @('web'); nearest = @('near', 'web')
     }
     $expanded = @($words)
     foreach ($w in $words) { if ($syn.ContainsKey($w)) { $expanded += $syn[$w] } }
-    $words = @($expanded | Select-Object -Unique)
+    $words = @($expanded | ForEach-Object { Get-ToolStem $_ } | Select-Object -Unique)
 
+    # 1. curated group keywords
     $catalog = @(Get-ToolRouterCatalog $Tools)
-    $ranked = @()
+    $scores = @{}
+    $hits = @{}
     foreach ($g in $catalog) {
         $score = 0
-        $hits = @()
+        $h = @()
         foreach ($k in @($g.keywords)) {
-            $kw = ([string]$k).ToLowerInvariant()
+            $kw = Get-ToolStem ([string]$k).ToLowerInvariant()
             if (-not $kw) { continue }
             foreach ($w in $words) {
-                # Exact match scores double, and prefix matching only runs both ways
-                # for words of four letters or more. Without those two rules "what"
+                # Exact match scores double; prefix matching only runs one way and
+                # only for words of four letters or more. Without those rules "what"
                 # matches "whatsapp" and "me" matches "message", which routed a plain
                 # question about the meaning of life to comms.
-                if ($w -eq $kw) { $score += 2; $hits += $w; break }
+                if ($w -eq $kw) { $score += 2; $h += $w; break }
                 if ($kw.Length -ge 4 -and $w.Length -ge 4 -and $w.StartsWith($kw)) {
                     $score += 1
-                    $hits += $w
+                    $h += $w
                     break
                 }
             }
         }
-        if ($score -gt 0) { $ranked += [pscustomobject]@{ group = $g.group; score = $score; hits = @($hits) } }
+        if ($score -gt 0) { $scores[$g.group] = [double]$score; $hits[$g.group] = @($h) }
     }
 
-    if (-not $ranked.Count) { return [pscustomobject]@{ groups = @(); why = 'no group matched' } }
+    # 2. every tool's name and description, idf weighted. A word only one tool uses
+    # is a much stronger signal than a word half the catalogue uses.
+    $docs = @()
+    foreach ($x in @($Tools)) {
+        $n = ([string]$x.name).ToLowerInvariant()
+        if (-not $n) { continue }
+        $docs += [pscustomobject]@{
+            name  = $n
+            group = (Get-ToolGroup $n)
+            hay   = ($n + ' ' + ([string]$x.description).ToLowerInvariant())
+        }
+    }
+    # The per-tool list is kept for the focused schema and the log, but it does
+    # NOT vote on which family is chosen: a generic word like "status" appears in
+    # starlanes_status as well as git_status, and letting it vote added `games` to
+    # every git question. Only words of four letters or more are used here, and
+    # the curated family keywords remain the decision.
+    $perTool = @()
+    $toolWords = @($words | Where-Object { $_.Length -ge 4 })
+    if ($docs.Count -and $toolWords.Count) {
+        $df = @{}
+        foreach ($w in $toolWords) {
+            $n = 0
+            foreach ($d in $docs) { if ($d.hay.Contains($w)) { $n++ } }
+            $df[$w] = $n
+        }
+        $N = [double]$docs.Count
+        foreach ($d in $docs) {
+            $s = 0.0
+            foreach ($w in $toolWords) {
+                if (-not $d.hay.Contains($w)) { continue }
+                $idf = [Math]::Log(1.0 + (($N - [double]$df[$w] + 0.5) / ([double]$df[$w] + 0.5)))
+                $s += $idf * $(if ($d.name.Contains($w)) { 2.0 } else { 1.0 })
+            }
+            if ($s -gt 0) { $perTool += [pscustomobject]@{ name = $d.name; group = $d.group; score = $s } }
+        }
+    }
+
+    # 3. intent phrases that the keyword table cannot read on its own
+    $boost = @{}
+    if ($t -match '\b(where to buy|near me|nearest|shop|shopping|price|cheapest|compare)\b') { $boost['web'] = 3 }
+    if ($t -match '\b(weather|forecast|rain|temperature)\b') { $boost['home'] = 1 }
+    if ($t -match '\b(email|inbox|mail)\b') { $boost['mail'] = 1 }
+    if ($t -match '\b(container|docker)\b') { $boost['docker'] = 1 }
+    foreach ($g in @($boost.Keys)) {
+        if (-not $scores.ContainsKey($g)) { $scores[$g] = 0.0 }
+        $scores[$g] = [double]$scores[$g] + $boost[$g]
+    }
+
+    $ranked = @()
+    foreach ($g in @($scores.Keys)) {
+        if ([double]$scores[$g] -gt 0) {
+            $ranked += [pscustomobject]@{ group = $g; score = [double]$scores[$g]; hits = @($hits[$g]) }
+        }
+    }
+    if (-not $ranked.Count) { return [pscustomobject]@{ groups = @(); tools = @(); why = 'no group matched' } }
 
     $top = @($ranked | Sort-Object -Property @{ Expression = { $_.score }; Descending = $true }, @{ Expression = { $_.group } } |
             Select-Object -First ([Math]::Max(1, $MaxGroups)))
+    $toolTop = @($perTool | Sort-Object -Property @{ Expression = { $_.score }; Descending = $true }, @{ Expression = { $_.name } } |
+            Select-Object -First 6)
     return [pscustomobject]@{
         groups = [string[]]@($top | ForEach-Object { $_.group })
-        why    = ('matched ' + (($top | ForEach-Object { $_.group + '(' + $_.score + ')' }) -join ', '))
+        tools  = [string[]]@($toolTop | ForEach-Object { $_.name })
+        why    = ('matched ' + (($top | ForEach-Object { $_.group + '(' + [Math]::Round($_.score, 1) + ')' }) -join ', '))
+    }
+}
+
+function Select-ToolGroupsByModel {
+    # Optional second opinion: a small model reads the compact catalogue (one line
+    # per family, a few hundred tokens) and names the family. It is opt-in through
+    # DEBBIE_TOOL_ROUTER_MODEL because it adds a model call to every turn; on a
+    # 16k CPU model that is seconds, on a GPU it is a fraction of one. Any failure
+    # returns $null so the deterministic router is the fallback, never a blocked
+    # turn.
+    param([string]$Text, [int]$MaxGroups = 2, $Tools = $null)
+
+    $model = [string]$env:DEBBIE_TOOL_ROUTER_MODEL
+    if (-not $model) { return $null }
+    $text = ([string]$Text).Trim()
+    if (-not $text) { return $null }
+
+    $host_ = [string]$env:PA_OLLAMA_HOST
+    if (-not $host_) { $host_ = 'http://127.0.0.1:11434' }
+    if ($host_ -notmatch '://') { $host_ = 'http://' + $host_ }
+
+    $catalog = Get-ToolRouterText $Tools
+    if (-not $catalog) { return $null }
+
+    $system = 'You route a request to at most ' + [Math]::Max(1, $MaxGroups) + ' tool families. ' +
+        'Reply with JSON only: {"groups":["id"],"tool":"name-or-empty"}. ' +
+        'Use only ids from the catalogue; an empty groups list is valid when no family fits.'
+    $user = ("Families:`n" + $catalog + "`n`nRequest: " + $text)
+    $body = @{
+        model    = $model
+        messages = @(
+            @{ role = 'system'; content = $system }
+            @{ role = 'user'; content = $user }
+        )
+        stream   = $false
+        think    = $false
+        format   = 'json'
+        options  = @{ temperature = 0; num_predict = 80 }
+    } | ConvertTo-Json -Depth 8
+
+    try {
+        $r = Invoke-RestMethod -Uri ($host_.TrimEnd('/') + '/api/chat') -Method Post `
+            -Body $body -ContentType 'application/json' -TimeoutSec 20
+    } catch { return $null }
+    $raw = ''
+    try { $raw = [string]$r.message.content } catch { return $null }
+    if (-not $raw) { return $null }
+    try { $j = $raw | ConvertFrom-Json } catch { return $null }
+
+    $known = @{}
+    foreach ($g in @(Get-ToolRouterCatalog $Tools)) { $known[[string]$g.group] = $true }
+    $groups = @()
+    foreach ($g in @($j.groups)) {
+        $id = ([string]$g).Trim().ToLowerInvariant()
+        if ($known.ContainsKey($id) -and ($groups -notcontains $id)) { $groups += $id }
+    }
+    $groups = @($groups | Select-Object -First ([Math]::Max(1, $MaxGroups)))
+    if (-not $groups.Count) { return $null }
+
+    $wantTool = ''
+    try { if ($j.tool) { $wantTool = [string]$j.tool } } catch { }
+    $toolsOut = @()
+    if ($wantTool) { $toolsOut = @($wantTool) }
+    return [pscustomobject]@{
+        groups = [string[]]$groups
+        tools  = [string[]]$toolsOut
+        why    = ('model ' + $model + ' -> ' + ($groups -join ','))
     }
 }
 

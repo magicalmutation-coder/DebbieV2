@@ -1194,6 +1194,67 @@ function Get-AgentToolSchema {
     return $out
 }
 
+function Get-FocusedToolSchema {
+    # The minimal set, plus the tools whose name or description best matches the
+    # objective. This is the answer to a request the router could not place: the
+    # model gets the core tools and the discovery pair, not the whole registry.
+    # Deterministic and cheap; tools_search/tools_run are in the minimal set, so
+    # every other tool is still one search away.
+    param($A, [string]$Objective, [string]$Privacy = 'any', [int]$Extra = 6)
+
+    $small = @(Get-AgentToolSchema -A $A -ToolProfile 'minimal' -Privacy $Privacy)
+    $have = @{}
+    foreach ($t in $small) { $have[[string]$t.function.name] = $true }
+
+    $stop = @('with', 'that', 'this', 'from', 'have', 'what', 'your', 'about', 'please', 'check', 'list',
+        'look', 'into', 'them', 'they', 'then', 'than', 'task', 'will', 'would', 'could', 'should', 'give',
+        'make', 'take', 'some', 'over', 'last', 'next', 'the', 'and', 'for', 'you', 'can', 'any', 'all',
+        'out', 'get', 'got', 'just', 'also', 'more', 'most', 'very', 'much', 'many', 'like', 'want',
+        'need', 'let', 'its', 'use', 'using', 'find', 'me', 'my', 'i', 'a', 'an', 'to', 'of', 'in', 'on',
+        'is', 'are', 'was', 'were', 'be', 'been', 'being', 'do', 'does', 'did', 'it', 'we', 'us', 'our',
+        'he', 'she', 'his', 'her', 'there', 'here', 'where', 'when', 'why', 'how', 'new', 'one')
+    $words = @(([string]$Objective).ToLowerInvariant() -split '[^a-z0-9]+' |
+        Where-Object { $_.Length -ge 3 -and $stop -notcontains $_ } |
+        ForEach-Object { Get-ToolStem $_ } | Select-Object -Unique | Select-Object -First 32)
+    $syn = @{
+        email = @('mail', 'mailbox', 'inbox'); mail = @('email', 'mailbox', 'inbox')
+        appointment = @('calendar', 'event'); appointments = @('calendar', 'event')
+        calendar = @('event', 'appointment'); meeting = @('calendar', 'event')
+        meetings = @('calendar', 'event'); schedule = @('calendar', 'event')
+        file = @('folder', 'path'); files = @('folder', 'path')
+        image = @('picture', 'media', 'photo'); images = @('picture', 'media', 'photo')
+        photo = @('image', 'media'); weather = @('forecast', 'temperature', 'rain', 'wind')
+        forecast = @('weather'); buy = @('shop', 'price', 'store', 'web', 'search')
+        shop = @('buy', 'price', 'store', 'web', 'search'); shopping = @('shop', 'buy', 'price', 'web', 'search')
+        sock = @('shop', 'buy', 'clothes', 'web', 'search'); socks = @('sock')
+        clothes = @('shop', 'buy', 'web'); near = @('web', 'search')
+    }
+    $expanded = @($words)
+    foreach ($w in $words) { if ($syn.ContainsKey($w)) { $expanded += $syn[$w] } }
+    $words = @($expanded | ForEach-Object { Get-ToolStem $_ } | Select-Object -Unique)
+    if (-not $words.Count) { return $small }
+
+    $ranked = @()
+    foreach ($t in @(Get-AgentTools -A $A -Profile 'full')) {
+        $n = [string]$t.name
+        if (-not $n -or $have.ContainsKey($n)) { continue }
+        $hay = ($n + ' ' + [string]$t.description).ToLowerInvariant()
+        $score = 0
+        foreach ($w in $words) { if ($hay.Contains($w)) { $score++ } }
+        if ($score -lt 1) { continue }
+        $ranked += [pscustomobject]@{ name = $n; score = $score; tool = $t }
+    }
+    $top = @($ranked | Sort-Object -Property @{ Expression = { $_.score }; Descending = $true }, @{ Expression = { $_.name } } |
+            Select-Object -First $Extra)
+    foreach ($r in $top) {
+        $small += [pscustomobject]@{
+            type     = 'function'
+            function = [pscustomobject]@{ name = $r.name; description = $r.tool.description; parameters = $r.tool.parameters }
+        }
+    }
+    return @($small)
+}
+
 function Get-ToolByName {
     param([string]$Name)
     foreach ($t in (Get-AgentTools)) { if ($t.name -eq $Name) { return $t } }

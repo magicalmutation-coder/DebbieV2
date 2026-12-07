@@ -20,8 +20,9 @@ function Check($label, $actual, $expected) {
 # A stand-in tool list: the router only reads names, so the real app is not needed.
 $fake = @(
     'fs_read', 'fs_write', 'fs_list', 'shell', 'git_status', 'git_diff',
-    'docker_logs', 'docker_restart', 'sysinfo', 'time', 'web_fetch', 'rss_read',
+    'docker_logs', 'docker_restart', 'sysinfo', 'time', 'web_fetch', 'web_search', 'rss_read',
     'mail_list', 'agentmail_check', 'wa_reply', 'term_walk', 'atlas_route',
+    'weather', 'invest_buy', 'calendar_list',
     'tools_search', 'tools_run', 'ask_copilot', 'app_create', 'mem_save',
     'voice_say', 'image_describe', 'game_list', 'starlanes_status', 'store_install',
     'totally_unknown_tool'
@@ -57,6 +58,13 @@ $cases = @(
     @{ text = 'Check the docker logs and restart the container.';  want = @('docker', 'system') }
     @{ text = 'Email Bob and tell him the build passed.';          want = @('mail') }
     @{ text = 'What is the meaning of life?';                      want = @() }
+    # The requests that motivated the second pass: a real inbox search, the
+    # week's weather, and a shopping question the keyword table cannot name.
+    @{ text = 'Find me an email from amazon.co.uk';                want = @('mail') }
+    @{ text = "What's the weather going to be this week?";         want = @('home') }
+    @{ text = 'Find me where to buy socks near me';                want = @('web') }
+    @{ text = 'Show me my emails';                                 want = @('mail') }
+    @{ text = 'List my meetings';                                  want = @('home') }
 )
 foreach ($c in $cases) {
     $r = Select-ToolGroups -Text $c.text -MaxGroups 2 -Tools $fake
