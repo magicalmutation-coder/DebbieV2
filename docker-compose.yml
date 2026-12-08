@@ -8,6 +8,11 @@ services:
 
     ports:
       - "7795:7795"
+      # Xiaozhi/ESP32 voice board: one raw listener for the OTA JSON and the
+      # WebSocket audio protocol. The board cannot use a dashboard session, so
+      # the module requires a per-device key in the URL instead (see
+      # docs/XIAOZHI.md). No TLS here: the board is on the LAN.
+      - "13400:13400"
       # Games-only vhost for Tailscale Funnel. Funnel owns host 443 and
       # terminates TLS there, so the container must NOT publish 443/80.
       - "8443:8443"

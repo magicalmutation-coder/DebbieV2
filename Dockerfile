@@ -93,8 +93,17 @@ RUN set -eux; \
 
 # Piper TTS: a local neural voice, CPU only. Its own venv because it pins its
 # own onnxruntime; PowerAgent looks for /app/.venv-piper/bin/python.
+#
+# The same venv also carries the ESP32/Xiaozhi voice path: opuslib + websockets
+# for the bridge, and faster-whisper for speech-to-text. base.en is baked at
+# /opt/whisper; the download is best-effort, so a build without network still
+# produces an image and the xiaozhi module reports stt:false instead of failing.
 RUN /usr/bin/python3 -m venv /app/.venv-piper \
- && /app/.venv-piper/bin/pip install --no-cache-dir piper-tts
+ && /app/.venv-piper/bin/pip install --no-cache-dir piper-tts opuslib websockets faster-whisper
+ENV WHISPER_MODEL_DIR=/opt/whisper
+RUN mkdir -p /opt/whisper \
+ && /app/.venv-piper/bin/python -c "from faster_whisper import WhisperModel; WhisperModel('base.en', device='cpu', compute_type='int8', download_root='/opt/whisper')" \
+ || echo "[xiaozhi] whisper base.en not downloaded; speech recognition will report unavailable"
 
 # Ollama runtime, copied from the official image so the app, bridge and engine
 # all share one container and one data volume.
