@@ -94,5 +94,14 @@ frames that come back - and pushes a line through `/say`. The brain is stubbed
 real, because those are what an image usually gets wrong.
 
 ```bash
-python3 test_xiaozhi.py        # inside the image, or any host with libopus + piper
+docker run --rm -v <local>/app/modules/xiaozhi:/pkg \
+  -v debbiev2_debbiev2-state:/data:ro -w /pkg --entrypoint python3 \
+  debbiev2:local test_xiaozhi.py
 ```
+
+**Docker Desktop cannot mount a Windows mapped drive.** `-v Z:\...` fails (a
+network drive is not a shareable path), and the container then starts with an empty
+`/pkg` and reports that `test_xiaozhi.py` does not exist - which reads like a
+broken module rather than a broken mount. Copy the folder to a local disk path, or
+mount a checkout there, and the same command works. Mounting the volume `:ro` is
+what lets the real Piper voices be found at `/data/media/piper-voices`.

@@ -1,24 +1,39 @@
 # Isolated test for modules\mcp: a scratch app root, a v1-style mcp.json full of
 # Windows paths, and the host pretending to be Linux so the refusal paths run.
 #
-# The real mcp.json is never touched, and no server is spawned: the test covers
-# the validation, the audit, the save and the repair, which is what this module
-# adds to mcp-client.psm1.
+# The script finds its own app root and a platform temp directory, so it runs
+# from any checkout and inside the container (where $env:TEMP does not exist and
+# a hard-coded Z: path would not either):
+#
+#   pwsh -File .\modules\mcp\test-mcp.ps1
+#   docker run --rm -v <app>/modules/mcp:/app/modules/mcp:ro --entrypoint pwsh \
+#     debbiev2:local -File /app/modules/mcp/test-mcp.ps1
+#
+# The real mcp.json is never touched, and no server is spawned: this covers the
+# validation, the audit, the save and the repair, which is what this module adds
+# to mcp-client.psm1.
 $ErrorActionPreference = 'Stop'
 
-$src = 'Z:\DebbieV2\app'
-$root = Join-Path $env:TEMP 'mcp-module-test\app'
+$src = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+if (-not (Test-Path (Join-Path $src 'mcp-client.psm1'))) {
+    throw ("no mcp-client.psm1 above {0} - run this from modules\mcp in the app tree" -f $PSScriptRoot)
+}
+$root = Join-Path ([System.IO.Path]::GetTempPath()) 'mcp-module-test/app'
 if (Test-Path $root) { Remove-Item $root -Recurse -Force }
-New-Item -ItemType Directory -Path (Join-Path $root 'modules\mcp') -Force | Out-Null
+# Built with two Join-Path calls rather than 'modules\mcp' so the same script runs
+# on Windows and in the Linux container (a backslash is a literal there).
+$modDir = Join-Path (Join-Path $root 'modules') 'mcp'
+$binDir = Join-Path $root 'bin'
+New-Item -ItemType Directory -Path $modDir -Force | Out-Null
 New-Item -ItemType Directory -Path (Join-Path $root 'jobs') -Force | Out-Null
-New-Item -ItemType Directory -Path (Join-Path $root 'bin') -Force | Out-Null
+New-Item -ItemType Directory -Path $binDir -Force | Out-Null
 
-Copy-Item (Join-Path $src 'modules\mcp\mcp.psm1') (Join-Path $root 'modules\mcp') -Force
-Copy-Item (Join-Path $src 'modules\mcp\module.json') (Join-Path $root 'modules\mcp') -Force
+Copy-Item (Join-Path (Join-Path (Join-Path $src 'modules') 'mcp') 'mcp.psm1') $modDir -Force
+Copy-Item (Join-Path (Join-Path (Join-Path $src 'modules') 'mcp') 'module.json') $modDir -Force
 Copy-Item (Join-Path $src 'mcp-client.psm1') $root -Force
 
 # A command that exists and does not look like a Windows executable.
-Set-Content -LiteralPath (Join-Path $root 'bin\mcpserver') -Value '#!/bin/sh' -Encoding ascii
+Set-Content -LiteralPath (Join-Path $binDir 'mcpserver') -Value '#!/bin/sh' -Encoding ascii
 
 $v1 = @'
 {
@@ -52,7 +67,7 @@ $savedLocation = (Get-Location).Path
 try {
     $env:OS = ''
     Set-Location $root
-    Import-Module (Join-Path $root 'modules\mcp\mcp.psm1') -Force -DisableNameChecking -WarningAction SilentlyContinue
+    Import-Module (Join-Path $modDir 'mcp.psm1') -Force -DisableNameChecking -WarningAction SilentlyContinue
 
     "--- the audit ---"
     $audit = Get-McpAudit -Agent $null -Root $root
@@ -143,7 +158,7 @@ try {
     Check 'repair asks' (@($tools | Where-Object { $_.name -eq 'mcp_repair' })[0].policy) 'ask'
     Check 'restart asks' (@($tools | Where-Object { $_.name -eq 'mcp_restart' })[0].policy) 'ask'
 
-    $manifest = Get-Content (Join-Path $root 'modules\mcp\module.json') -Raw | ConvertFrom-Json
+    $manifest = Get-Content (Join-Path $modDir 'module.json') -Raw | ConvertFrom-Json
     Check 'the manifest lists the same four tool names' ((@($manifest.tools) | Sort-Object) -join ',') ((@($tools | ForEach-Object { $_.name }) | Sort-Object) -join ',')
     Check 'the manifest declares the tools function' $manifest.toolsFunction 'Get-McpTools'
 

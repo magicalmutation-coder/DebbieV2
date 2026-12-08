@@ -57,13 +57,23 @@ under the name. From there you can enable, disable, restart, or add a server -
 ## Tests
 
 `test-mcp.ps1` runs against a scratch app root with a v1-style `mcp.json` and the
-host pretending to be Linux (so the Windows refusals can be exercised on Windows):
+host pretending to be Linux (so the Windows refusals can be exercised on Windows).
+It finds its own app root from `$PSScriptRoot` and uses the platform's temp
+directory, so it runs from any checkout and inside the container:
 
 ```powershell
 pwsh -File .\modules\mcp\test-mcp.ps1
+```
+
+```bash
+docker run --rm -v <app>/modules/mcp:/app/modules/mcp:ro \
+  --entrypoint pwsh debbiev2:local -File /app/modules/mcp/test-mcp.ps1
 ```
 
 37 checks: the audit, both refusal shapes, a save that keeps the other entries, a
 repair that disables rather than deletes, the tool policies, the manifest's tool
 list, and the route table. No server is spawned and the real `mcp.json` is never
 touched.
+
+Verified on Windows PowerShell 5.1, PowerShell 7, and `pwsh` inside the Debian
+image - the same script, no edits.
