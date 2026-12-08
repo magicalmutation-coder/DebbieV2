@@ -3731,6 +3731,41 @@ transcribes it, asks the agent, and speaks the answer back with Piper.
 Routes: `GET status`, `GET config`, `POST config` (`voice`), `POST say`,
 `POST test-tts`.
 
+### MCP servers (`modules\mcp`)
+
+`mcp-client.psm1` spawns the servers, merges their tools and reports an error per
+server. This app is the part that was missing: a config that cannot be saved with a
+command this host will never run, a reason beside every server that is not
+answering, and one action that turns a config copied from another machine into an
+honest one.
+
+- **Saves are validated.** `windows-command` (a `C:\...` path, `.exe/.cmd/.bat/.ps1`,
+  or `cmd`/`powershell` on Linux), `missing-command` (no such file, or not on
+  `PATH`) and `windows-file-ref` (an env value like `{file:C:/...}`) are **errors**
+  and refuse the save; a `{file:...}` that does not exist yet is a warning, because
+  the client drops it silently at spawn and the server then looks unauthenticated.
+  Relative commands resolve against the app root, which is the spawn directory.
+- **Repair disables, never guesses.** `mcp_repair` switches off every *enabled*
+  server that cannot run and records the reason in `jobs\mcp-state.json`; it does
+  not substitute a "close enough" command. Already-disabled entries are left alone,
+  so a clean config does not keep reporting the same failures.
+- **The history is in `jobs\mcp-state.json`**, not in `mcp.json`: the operator's
+  file holds servers, and a timestamp they did not ask for is noise in it.
+- Live check on the moved box: 13 configured, 7 enabled, **all 7** flagged with the
+  Windows path and the unreadable token files named - the state that used to look
+  like "no MCP tools" with no explanation.
+
+| Tool | Policy | What it does |
+|---|---|---|
+| `mcp_audit` | allow | configured, connected, tools, and why not |
+| `mcp_save` | **ask** | add or replace one server, validated first |
+| `mcp_repair` | **ask** | disable/remove what cannot run, keeping the reason |
+| `mcp_restart` | **ask** | reconnect everything and say what came up |
+
+Routes: `GET state`, `POST check`, `POST save`, `POST repair`, `POST restart`.
+`test-mcp.ps1` is 37 checks against a scratch root with the host pretending to be
+Linux; nothing is spawned and the real `mcp.json` is never touched.
+
 ### Home and the garage (`modules\home`)
 
 One app for the house, so the garage does not need a slot of its own: the bot
@@ -7728,6 +7763,12 @@ marker and on "The Strange Little Girl isn't here!", 20+ times. Fixed (invariant
      `unicodeerror: truncated \xXX escape` and no hint of the line's real purpose.
      Use a raw docstring (`r"""..."""`) or forward slashes. Every module documents
      paths, so this is a trap the next app would hit too.
+179. **A helper that returns a default object is always truthy.** `Get-McpStatus`
+     answers with an empty status object when there is no agent, so
+     `if ($live) { $live.configPath }` produced an empty config path instead of the
+     fallback: an object with nothing in it is still an object. Test the field, not
+     the wrapper - `if ($live -and [string]$live.configPath)`. The same shape is
+     waiting in any "not found" branch that returns a stub.
 
 ---
 

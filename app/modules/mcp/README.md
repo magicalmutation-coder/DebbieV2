@@ -1,0 +1,69 @@
+# MCP Servers
+
+The agent's MCP servers are child processes declared in `mcp.json`. This app is the
+part that was missing: it says **what is configured, what is actually running, and
+why anything is not** - then refuses to save a server this host can never run.
+
+It does not spawn anything. `mcp-client.psm1` already starts the servers, merges
+their tools and reports a per-server error; this module wraps that with validation
+and a history, and never a second implementation.
+
+## The failure this replaces
+
+A config copied from another machine keeps its commands. On this host those are
+`C:\Users\...\perplexity-mcp.exe` and friends: the process cannot start, the server
+contributes no tools, and every screen showed the same "not connected" as a server
+that was simply switched off. That is why `mcp_audit` exists.
+
+## What a save is checked for
+
+| Problem | Severity | Why it blocks |
+|---|---|---|
+| `windows-command` | error | a `C:\...` path, `.exe/.cmd/.bat/.ps1`, or `cmd`/`powershell` on a Linux host |
+| `missing-command` | error | a path that does not exist, or a bare name that is not on `PATH` |
+| `windows-file-ref` | error | an env value like `{file:C:/...}` this host cannot open |
+| `unreadable-file-ref` | warning | the file is missing *yet* - the client drops the value silently at spawn, so it is reported but not refused |
+| `no-command` | error | the entry has no command at all |
+
+Relative paths are resolved against the app root, because that is the directory the
+server is spawned from - not whatever directory the validator happened to be in.
+
+## Repair
+
+`mcp_repair` disables (or, with `remove: true`, deletes) every **enabled** server that
+cannot run, and records the reason beside it in `jobs\mcp-state.json`. It never
+substitutes a "close enough" command: a guess that starts is more dangerous than a
+server that says it cannot.
+
+Nothing is repaired automatically at boot. Disabling a server is a decision, and the
+tool's policy is `ask`.
+
+## The pane
+
+`/api/modules/mcp/state` is the same audit as JSON: one row per server with a
+status dot, the command, the tool count, when it was last tried, and the reason
+under the name. From there you can enable, disable, restart, or add a server -
+"check" runs the validation without writing.
+
+## Tools
+
+| Tool | Policy | What it does |
+|---|---|---|
+| `mcp_audit` | allow | the report: configured, connected, tools, and why not |
+| `mcp_save` | **ask** | add or replace one server, validated first |
+| `mcp_repair` | **ask** | disable/remove what cannot run, keeping the reason |
+| `mcp_restart` | **ask** | reconnect everything and say what came up |
+
+## Tests
+
+`test-mcp.ps1` runs against a scratch app root with a v1-style `mcp.json` and the
+host pretending to be Linux (so the Windows refusals can be exercised on Windows):
+
+```powershell
+pwsh -File .\modules\mcp\test-mcp.ps1
+```
+
+37 checks: the audit, both refusal shapes, a save that keeps the other entries, a
+repair that disables rather than deletes, the tool policies, the manifest's tool
+list, and the route table. No server is spawned and the real `mcp.json` is never
+touched.

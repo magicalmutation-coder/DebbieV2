@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MCP Servers - PowerAgent</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<script src="/assets/embed.js"></script>
+<style>
+  .wrap{max-width:920px;margin:0 auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+  h1{font-size:18px;margin:0}
+  .sub{color:var(--dim);font-size:13px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .card{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .k{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+  .v{font-family:var(--mono);font-size:15px}
+  .ok{color:var(--green)} .bad{color:var(--red)} .warn{color:var(--cyan)}
+  button{background:var(--panel);color:var(--txt);border:1px solid var(--line);
+    border-radius:8px;padding:7px 11px;cursor:pointer;font-family:var(--sans)}
+  button:hover{border-color:var(--cyan)}
+  button.sm{padding:4px 8px;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--dim);font-weight:500}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--dim)}
+  .dot.up{background:var(--green)} .dot.err{background:var(--red)} .dot.off{background:var(--dim)}
+  .why{color:var(--red);font-size:11px;margin-top:2px}
+  .why.warn{color:var(--cyan)}
+  input[type=text],textarea{width:100%;box-sizing:border-box;background:var(--bg);color:var(--txt);
+    border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-family:var(--mono);font-size:12px}
+  textarea{min-height:52px;resize:vertical}
+  .note{color:var(--dim);font-size:12px;line-height:1.5}
+  code{font-family:var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row" style="justify-content:space-between">
+    <div>
+      <h1>MCP Servers</h1>
+      <div class="sub">Each one is a child process the agent can call tools on.</div>
+    </div>
+    <div class="row">
+      <button id="restart">restart all</button>
+      <button id="refresh">refresh</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="k">running</div><div class="v" id="ready">?</div></div>
+    <div class="card"><div class="k">servers</div><div class="v" id="count">0</div></div>
+    <div class="card"><div class="k">MCP tools</div><div class="v" id="tools">0</div></div>
+    <div class="card"><div class="k">cannot run</div><div class="v" id="broken">0</div></div>
+  </div>
+
+  <div class="card">
+    <div class="k" style="margin-bottom:8px">configured</div>
+    <table>
+      <thead><tr><th></th><th>server</th><th>command</th><th>tools</th><th>last try</th><th></th></tr></thead>
+      <tbody id="rows"><tr><td colspan="6" class="sub">nothing configured</td></tr></tbody>
+    </table>
+    <div class="note" id="repairline" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <div class="k" style="margin-bottom:8px">add or replace a server</div>
+    <div class="row" style="margin-bottom:8px">
+      <input type="text" id="name" placeholder="name (lower-case)" style="max-width:200px">
+      <input type="text" id="command" placeholder="command on PATH, or a path that exists here">
+    </div>
+    <textarea id="args" placeholder="arguments, one per line"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button id="check" class="sm">check</button>
+      <button id="save" class="sm">save</button>
+      <span id="verdict" class="sub"></span>
+    </div>
+    <div class="note" id="problems" style="margin-top:6px"></div>
+  </div>
+
+  <div class="note">
+    A save is checked against <em>this</em> host before it is written: a Windows executable,
+    a binary that is not on <code>PATH</code>, or a token file that cannot be read is refused
+    with the reason. That is what stops a config from another machine looking configured
+    while contributing no tools.
+  </div>
+</div>
+<script>
+const BASE = '/api/modules/mcp';
+const el = (id) => document.getElementById(id);
+let state = null;
+
+function dot(s){
+  if (s.connected) return 'up';
+  if (!s.enabled) return 'off';
+  return 'err';
+}
+
+function problemsHtml(s){
+  const out = [];
+  for (const p of (s.problems || [])) {
+    if (!p) continue;
+    out.push('<div class="why' + (p.severity === 'warning' ? ' warn' : '') + '">' + p.message + '</div>');
+  }
+  if (s.error) out.push('<div class="why">' + s.error + '</div>');
+  if (s.disabledReason) out.push('<div class="why">disabled: ' + s.disabledReason + '</div>');
+  return out.join('');
+}
+
+function render(s){
+  state = s;
+  el('ready').textContent = s.ready ? 'yes' : 'no';
+  el('ready').className = 'v ' + (s.ready ? 'ok' : 'bad');
+  el('count').textContent = (s.servers || []).length;
+  el('tools').textContent = s.tools || 0;
+  el('broken').textContent = s.broken || 0;
+  el('broken').className = 'v ' + ((s.broken || 0) ? 'bad' : 'ok');
+
+  const rows = (s.servers || []).map((x) => {
+    const when = x.lastSpawn ? x.lastSpawn.replace('T', ' ').slice(0, 19) : '-';
+    return '<tr>' +
+      '<td><span class="dot ' + dot(x) + '"></span></td>' +
+      '<td>' + x.name + (x.enabled ? '' : ' <span class="sub">(off)</span>') + problemsHtml(x) + '</td>' +
+      '<td>' + x.command + (x.args && x.args.length ? ' ' + x.args.join(' ') : '') + '</td>' +
+      '<td>' + (x.connected ? x.tools : '-') + '</td>' +
+      '<td>' + when + '</td>' +
+      '<td><button class="sm" data-toggle="' + x.name + '" data-on="' + (x.enabled ? '0' : '1') + '">' +
+        (x.enabled ? 'disable' : 'enable') + '</button></td>' +
+      '</tr>';
+  }).join('');
+  el('rows').innerHTML = rows || '<tr><td colspan="6" class="sub">nothing configured</td></tr>';
+
+  el('repairline').textContent = (s.broken || 0)
+    ? (s.broken + ' enabled server(s) cannot run here.')
+    : '';
+  if (s.broken) {
+    const b = document.createElement('button');
+    b.className = 'sm'; b.textContent = 'disable the ones that cannot run';
+    b.onclick = repair;
+    el('repairline').appendChild(document.createTextNode(' '));
+    el('repairline').appendChild(b);
+  }
+  for (const btn of el('rows').querySelectorAll('button[data-toggle]')) {
+    btn.onclick = () => toggle(btn.dataset.toggle, btn.dataset.on === '1');
+  }
+}
+
+async function load(){
+  try { render(await (await fetch(BASE + '/state', {cache:'no-store'})).json()); }
+  catch(e){ el('ready').textContent = 'unreachable'; el('ready').className = 'v bad'; }
+}
+
+function entry(){
+  return {
+    name: el('name').value.trim(),
+    command: el('command').value.trim(),
+    args: el('args').value.split('\n').map((s) => s.trim()).filter(Boolean),
+  };
+}
+
+async function check(){
+  const r = await (await fetch(BASE + '/check', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(entry())
+  })).json();
+  el('verdict').textContent = r.ok ? 'looks runnable on this host' : 'this would not run here';
+  el('verdict').className = 'sub ' + (r.ok ? 'ok' : 'bad');
+  el('problems').innerHTML = (r.problems || []).map((p) =>
+    '<div class="why' + (p.severity === 'warning' ? ' warn' : '') + '">' + p.severity + ': ' + p.message + '</div>'
+  ).join('');
+  return r.ok;
+}
+
+async function save(){
+  const body = Object.assign(entry(), { enabled: true, restart: true });
+  const r = await (await fetch(BASE + '/save', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+  })).json();
+  if (!r.ok) { el('verdict').textContent = 'refused'; el('verdict').className = 'sub bad';
+    el('problems').innerHTML = '<div class="why">' + r.error + '</div>'; return; }
+  el('verdict').textContent = 'saved'; el('verdict').className = 'sub ok';
+  el('problems').innerHTML = '';
+  if (r.state) render(r.state);
+}
+
+async function toggle(name, on){
+  const s = (state.servers || []).find((x) => x.name === name);
+  if (!s) return;
+  const body = { name: s.name, command: s.command, args: s.args, enabled: on, restart: true };
+  const r = await (await fetch(BASE + '/save', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+  })).json();
+  if (r.state) render(r.state);
+}
+
+async function repair(){
+  const r = await (await fetch(BASE + '/repair', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({})
+  })).json();
+  if (r.state) render(r.state);
+}
+
+el('refresh').onclick = load;
+el('check').onclick = check;
+el('save').onclick = save;
+el('restart').onclick = async () => {
+  const r = await (await fetch(BASE + '/restart', {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({})
+  })).json();
+  if (r.state) render(r.state);
+};
+
+load();
+setInterval(load, 8000);
+</script>
+</body>
+</html>
