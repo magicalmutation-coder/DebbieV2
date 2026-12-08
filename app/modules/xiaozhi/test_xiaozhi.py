@@ -135,6 +135,62 @@ def silence_pcm(frames):
     return b"\x00\x00" * (ds.FRAME_SAMPLES * frames)
 
 
+def stt_roundtrip():
+    """Speak a sentence with Piper, read it back with faster-whisper.
+
+    Optional on purpose: a build without network has no model, and the stub brain
+    covers the rest of the pipeline. This is the only check that exercises the
+    real speech-in path, so it runs whenever the image has what it needs.
+    """
+    py = os.environ.get("XIAOZHI_PIPER_PYTHON", "/app/.venv-piper/bin/python")
+    piper = os.environ.get("XIAOZHI_PIPER", "/app/.venv-piper/bin/piper")
+    voices = os.environ.get("XIAOZHI_VOICES", "/data/media/piper-voices")
+    models = (
+        os.environ.get("XIAOZHI_WHISPER_MODELS")
+        or os.environ.get("WHISPER_MODEL_DIR")
+        or "/data/media/whisper-models"
+    )
+    if not (os.path.exists(py) and os.path.exists(piper)):
+        return "skip", "piper is not installed"
+    try:
+        probe = subprocess.run([py, "-c", "import faster_whisper"], capture_output=True, timeout=30)
+    except Exception as exc:
+        return "skip", "could not probe faster-whisper: %s" % exc
+    if probe.returncode != 0:
+        return "skip", "faster-whisper is not installed"
+    try:
+        names = sorted(f for f in os.listdir(voices) if f.endswith(".onnx"))
+    except OSError:
+        names = []
+    if not names:
+        return "skip", "no Piper voice to speak with"
+
+    phrase = "the quick brown fox jumps over the lazy dog"
+    wav = os.path.join(tempfile.mkdtemp(prefix="xiaozhi-stt-"), "spoken.wav")
+    try:
+        spoken = subprocess.run(
+            [piper, "-m", os.path.join(voices, names[0]), "-f", wav],
+            input=phrase.encode(), capture_output=True, timeout=90,
+        )
+        if spoken.returncode != 0 or not os.path.getsize(wav):
+            return "fail", "piper produced no audio: %s" % (spoken.stderr or b"").decode()[-200:]
+        heard = subprocess.run(
+            [py, os.path.join(HERE, "whisper_stt.py"), wav, "base.en", models],
+            capture_output=True, timeout=180,
+        )
+        if heard.returncode != 0:
+            return "fail", "whisper exited %d: %s" % (
+                heard.returncode, (heard.stderr or b"").decode()[-300:])
+        text = (heard.stdout or b"").decode().strip().lower()
+        if "quick" in text and "fox" in text:
+            return "pass", text
+        return "fail", "heard %r" % text
+    except Exception as exc:
+        return "fail", "%s: %s" % (type(exc).__name__, exc)
+    finally:
+        shutil.rmtree(os.path.dirname(wav), ignore_errors=True)
+
+
 def main():
     print("--- helpers ---")
     check("long reply keeps three sentences",
@@ -144,6 +200,16 @@ def main():
     check("empty stays empty", ds.to_spoken_reply("   "), "")
     check_true("silence has no rms", ds.pcm_rms(silence_pcm(1)) == 0)
     check_true("a tone has rms", ds.pcm_rms(speech_pcm(1)) > 3000)
+
+    print("--- speech out and back in (optional) ---")
+    state, detail = stt_roundtrip()
+    if state == "pass":
+        print("PASS  piper spoken audio transcribes back (%s)" % detail)
+    elif state == "skip":
+        print("SKIP  speech round trip: %s" % detail)
+    else:
+        print("FAIL  speech round trip: %s" % detail)
+        FAILS.append("speech round trip")
 
     try:
         from libopus import Decoder, Encoder

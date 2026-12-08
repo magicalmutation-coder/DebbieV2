@@ -3709,11 +3709,19 @@ transcribes it, asks the agent, and speaks the answer back with Piper.
 - **Endpointing is audio time, not wall-clock** (invariant 177): 20 frames of
   60 ms, so a burst of buffered frames behaves like real time and the test can
   drive the whole path without a board.
-- **What must be installed**: libopus and Piper are in the image; **faster-whisper
-  is not**, and without it `stt: false` is reported and a turn says so instead of
-  failing silently. `python3 test_xiaozhi.py` (30 checks) proves the rest with the
-  brain stubbed: OTA config, handshake, hello, the VAD, Opus both ways, real Piper
-  audio, `/say` push, and the board count dropping on disconnect.
+- **What must be installed**: libopus and Piper are in the image; speech-in is
+  faster-whisper in the same venv, with `base.en` baked at `/opt/whisper`
+  (`WHISPER_MODEL_DIR`). Without it `stt: false` is reported and a turn says so
+  instead of failing silently. `python3 test_xiaozhi.py` proves the rest: OTA
+  config, handshake, hello, the VAD, Opus both ways, real Piper audio, `/say`
+  push, the key refusals, the board count on disconnect, and - when the image has
+  the model - a **Piper-to-whisper round trip** of a known sentence.
+- **faster-whisper 1.2.1 cannot be given a filename on this image**: it calls
+  `av.open(..., metadata_errors=...)` and PyAV 19 rejects the kwarg, so
+  `transcribe("/tmp/x.wav")` raises `TypeError` from two libraries down.
+  `whisper_stt.py` therefore loads the WAV itself and passes float32 samples,
+  which never reaches PyAV. Pinning `av<19` would also fix it, and is worth doing
+  for anything else that passes paths.
 
 | Tool | Policy | What it does |
 |---|---|---|
