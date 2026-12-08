@@ -3679,6 +3679,50 @@ Merging is by the **last nine phone digits** or the **lower-cased email**, so
 Routes: `GET list`, `GET search?q=&top=`, `GET emergency` (who may wake the house),
 `GET duplicates`, `POST import`, `POST merge`, `POST mine`.
 
+### Xiaozhi voice (`modules\xiaozhi`)
+
+The ESP32 side of DebbieBot v1, rebuilt as an app: an `xiaozhi-esp32` board
+fetches its configuration, then streams Opus audio over a WebSocket, and this app
+transcribes it, asks the agent, and speaks the answer back with Piper.
+
+- **One port, 13400**, for both halves: `GET /xiaozhi/ota/?key=...` returns
+  `{"websocket":{"url":"ws://<host>:13400/xiaozhi/v1/?key=..."}}` (the board stores
+  it in NVS, so pointing a board here needs no reflash) and the socket carries the
+  audio. The port is published by the container and has **no dashboard session** -
+  a board cannot sign in - so it requires a **per-device key in the URL**, refused
+  with 401 when absent (`XIAOZHI_KEY`/`XIAOZHI_TOKEN`, else generated once into
+  `/data/xiaozhi.json`). The key is shown on the authenticated status route and in
+  the pane. No TLS: a home-LAN board, and `docs/XIAOZHI.md` says what changing that
+  would cost.
+- **The protocol is the firmware's**, not an invention: `hello` (Opus, 16 kHz in),
+  `listen start/stop`, binary frames, `stt` text, then `tts start` + frames +
+  `sentence_start` + `stop`. The reply's `sample_rate` is 24 kHz because that is
+  the device's output codec rate and it does no resampling of its own.
+- **No pip dependencies.** Opus is bound directly with `ctypes` to the libopus
+  the image already has (`libopus.py`), and the HTTP/WebSocket server is written
+  against the socket (`device_server.py`): a handshake and unfragmented frames are
+  all the protocol needs. Whisper and Piper are invoked as processes.
+- **A turn is an agent job**, not a chat completion: `POST /api/agent/jobs` with
+  the shared token read from `GET /api/config` on loopback, then the job's `live`
+  text (falling back to the last `assistant` step). That is what lets the board
+  say "turn the hall light off" and have it happen.
+- **Endpointing is audio time, not wall-clock** (invariant 177): 20 frames of
+  60 ms, so a burst of buffered frames behaves like real time and the test can
+  drive the whole path without a board.
+- **What must be installed**: libopus and Piper are in the image; **faster-whisper
+  is not**, and without it `stt: false` is reported and a turn says so instead of
+  failing silently. `python3 test_xiaozhi.py` (30 checks) proves the rest with the
+  brain stubbed: OTA config, handshake, hello, the VAD, Opus both ways, real Piper
+  audio, `/say` push, and the board count dropping on disconnect.
+
+| Tool | Policy | What it does |
+|---|---|---|
+| `xiaozhi_status` | allow | listener, boards, which pieces are installed, last event |
+| `xiaozhi_say` | **ask** | speak a sentence on every connected board |
+
+Routes: `GET status`, `GET config`, `POST config` (`voice`), `POST say`,
+`POST test-tts`.
+
 ### Home and the garage (`modules\home`)
 
 One app for the house, so the garage does not need a slot of its own: the bot
@@ -7663,6 +7707,19 @@ marker and on "The Strange Little Girl isn't here!", 20+ times. Fixed (invariant
      goal tick and curiosity pick both did this (`1/4 steps`, `picked 2x` while the
      file said otherwise). Read once, mutate that object, save it, and have the test
      **restart the app** and re-read: an in-memory assertion passes either way.
+177. **End an utterance by counting audio, not by watching the clock.** The voice
+     endpoint first ended a turn after 1.2 s of *wall-clock* silence, which is true
+     for a board sending in real time and false for anything that arrives in a
+     burst: a test could push 36 frames in a millisecond and no turn ever started,
+     and a jittery Wi-Fi link would cut a sentence short. Counting 20 frames of
+     60 ms means the same thing in both cases - and it made the whole pipeline
+     testable without hardware.
+178. **A Windows path in a non-raw docstring is a SyntaxError, not a string.**
+     `"""... jobs\apps\xiaozhi.log.err ..."""` is read as escapes: `\a` is a bell and
+     `\x` starts a truncated hex escape, so the module dies on import with
+     `unicodeerror: truncated \xXX escape` and no hint of the line's real purpose.
+     Use a raw docstring (`r"""..."""`) or forward slashes. Every module documents
+     paths, so this is a trap the next app would hit too.
 
 ---
 

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Xiaozhi Voice - PowerAgent</title>
+<link rel="stylesheet" href="/assets/theme.css">
+<script src="/assets/embed.js"></script>
+<style>
+  .wrap{max-width:880px;margin:0 auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+  h1{font-size:18px;margin:0}
+  .sub{color:var(--dim);font-size:13px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .card{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  .k{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+  .v{font-family:var(--mono);font-size:15px}
+  .ok{color:var(--green)} .bad{color:var(--red)} .warn{color:var(--cyan)}
+  input[type=text]{flex:1;min-width:200px;background:var(--bg);color:var(--txt);
+    border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-family:var(--mono)}
+  button{background:var(--panel);color:var(--txt);border:1px solid var(--line);
+    border-radius:8px;padding:8px 12px;cursor:pointer}
+  button:hover{border-color:var(--cyan)}
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:13px}
+  th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-weight:500}
+  .note{color:var(--dim);font-size:12px;line-height:1.5}
+  code{font-family:var(--mono);background:var(--bg);border:1px solid var(--line);
+    border-radius:5px;padding:1px 5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="row" style="justify-content:space-between">
+    <div>
+      <h1>Xiaozhi Voice</h1>
+      <div class="sub">An ESP32 board streams Opus here; the agent answers through Piper.</div>
+    </div>
+    <button id="refresh">refresh</button>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="k">listener</div><div class="v" id="listener">?</div></div>
+    <div class="card"><div class="k">boards</div><div class="v" id="boards">0</div></div>
+    <div class="card"><div class="k">speech in</div><div class="v" id="stt">?</div></div>
+    <div class="card"><div class="k">speech out</div><div class="v" id="tts">?</div></div>
+  </div>
+
+  <div class="card">
+    <div class="k" style="margin-bottom:8px">point the board here</div>
+    <div class="row">
+      <input type="text" id="boardurl" readonly autocomplete="off">
+      <button id="copyurl">copy</button>
+    </div>
+    <div class="note" style="margin-top:6px">
+      Paste this into the board's OTA address field once. It carries the device key,
+      so the board can fetch its config and open the socket without a dashboard login.
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="k" style="margin-bottom:8px">voice</div>
+    <div class="row">
+      <select id="voice" style="background:var(--bg);color:var(--txt);border:1px solid var(--line);
+             border-radius:8px;padding:8px 10px;font-family:var(--mono);min-width:240px"></select>
+      <button id="save">save</button>
+      <button id="test">speak a test</button>
+      <span id="testout" class="sub"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="k" style="margin-bottom:8px">say something on the board</div>
+    <div class="row">
+      <input type="text" id="say" placeholder="Dinner is ready." autocomplete="off">
+      <button id="send">speak</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="k" style="margin-bottom:8px">connected boards</div>
+    <table>
+      <thead><tr><th>session</th><th>address</th><th>turns</th><th>up</th></tr></thead>
+      <tbody id="sessions"><tr><td colspan="4" class="sub">none</td></tr></tbody>
+    </table>
+    <div class="note" id="event" style="margin-top:8px"></div>
+  </div>
+
+  <div class="note">
+    The board points at this app's port. At boot it fetches <code>/xiaozhi/ota/</code>,
+    which replies with the WebSocket URL it should use; then it sends <code>hello</code>
+    and Opus frames on <code>/xiaozhi/v1/</code>. Nothing here calls a model directly:
+    a turn becomes an agent job, so the board can ask for real work with tools.
+  </div>
+</div>
+<script>
+const BASE = '/api/modules/xiaozhi';
+
+function el(id){ return document.getElementById(id); }
+function badge(node, on, yes, no){
+  node.textContent = on ? yes : no;
+  node.className = 'v ' + (on ? 'ok' : 'bad');
+}
+
+async function load(){
+  let s;
+  try { s = await (await fetch(BASE + '/status', {cache:'no-store'})).json(); }
+  catch(e){ el('listener').textContent = 'unreachable'; el('listener').className = 'v bad'; return; }
+
+  badge(el('listener'), s.running, 'up on ' + s.port, s.error || 'down');
+  el('boards').textContent = s.boards;
+  el('boardurl').value = s.board_url || '';
+  badge(el('stt'), s.stt, 'faster-whisper', 'not installed');
+  badge(el('tts'), s.tts, s.voice || 'piper', 'no voice');
+
+  const sel = el('voice');  sel.innerHTML = (s.voices || []).map(v =>
+    '<option value="' + v + '"' + (v === s.voice ? ' selected' : '') + '>' + v + '</option>'
+  ).join('') || '<option value="">no voices installed</option>';
+
+  const rows = (s.sessions || []).map(b =>
+    '<tr><td>' + b.id + '</td><td>' + b.addr + '</td><td>' + b.turns +
+    '</td><td>' + b.uptime + 's</td></tr>'
+  ).join('');
+  el('sessions').innerHTML = rows || '<tr><td colspan="4" class="sub">none</td></tr>';
+  el('event').textContent = s.last_event ? ('last: ' + s.last_event) : 'nothing yet';
+}
+
+el('refresh').onclick = load;
+
+el('copyurl').onclick = async () => {
+  const box = el('boardurl');
+  box.select();
+  try { await navigator.clipboard.writeText(box.value); el('event').textContent = 'board url copied'; }
+  catch(e) { document.execCommand('copy'); el('event').textContent = 'board url copied'; }
+};
+
+el('save').onclick = async () => {
+  const r = await (await fetch(BASE + '/config', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({voice: el('voice').value})
+  })).json();
+  if (!r.ok) { el('testout').textContent = r.error || 'could not save'; return; }
+  load();
+};
+
+el('test').onclick = async () => {
+  el('testout').textContent = 'speaking...';
+  const r = await (await fetch(BASE + '/test-tts', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({text:'The voice path is working.'})
+  })).json();
+  el('testout').textContent = r.ok
+    ? (r.seconds + 's of audio in ' + r.ms + 'ms (' + r.voice + ')')
+    : (r.error || 'failed');
+};
+
+el('send').onclick = async () => {
+  const text = el('say').value.trim();
+  if (!text) { el('say').focus(); return; }
+  const r = await (await fetch(BASE + '/say', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({text})
+  })).json();
+  el('event').textContent = r.ok ? ('spoken on ' + r.boards + ' board(s)') : (r.error || 'failed');
+};
+
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,98 @@
+# Xiaozhi voice
+
+An xiaozhi-esp32 board fetches its configuration at boot, then streams Opus audio
+over a WebSocket. This app is the other end of that socket: it hears the speech
+(STT), asks the agent, and speaks the answer back (Piper).
+
+It replaces DebbieBot v1's `server-modules/xiaozhi.js`, which did the same job in
+Node against a chat endpoint. The protocol is unchanged - it is the one the
+vendored firmware speaks (`main/protocols/websocket_protocol.cc`) - but a turn is
+now an **agent job**, so "turn the hall light off" is a real tool call rather than
+a chat completion.
+
+## The two URLs
+
+| URL | What it is |
+|---|---|
+| `GET /xiaozhi/ota/?key=<device-key>` | the boot config: `{"websocket":{"url":"ws://<host>:13400/xiaozhi/v1/?key=..."}}`. The board stores the URL in NVS, so pointing it here needs no reflash. |
+| `WS /xiaozhi/v1/?key=<device-key>` | the audio. `hello`, `listen start/stop`, binary Opus frames in, `stt` / `tts` messages and Opus frames out. |
+
+Both are on **one port, 13400**, because that is what a board is configured with.
+The port is published by the container (`13400:13400`).
+
+## The device key
+
+A board cannot sign in, so the one credential it can carry is a key in the URL.
+Both the OTA fetch and the socket require it, and a request without it is
+refused with **401** - the port is not an open door just because there is no
+login.
+
+The key comes from `XIAOZHI_KEY` (or `XIAOZHI_TOKEN`), else from
+**`/data/xiaozhi.json`**, generated once on first start and reused, so a reboot
+does not invalidate the URL already stored in the board's NVS. It is shown on
+`GET /status` (behind the dashboard's auth) and in the pane, with a copy button,
+so configuring a board is paste-once.
+
+No TLS on 13400: this is a home-LAN board. If it ever needs to leave the LAN,
+put Caddy in front with `wss://` and the same key.
+
+## A turn
+
+1. The board sends 60 ms Opus frames at 16 kHz mono. They are decoded with
+   libopus (already in the image because ffmpeg links it), and the RMS decides
+   whether there is speech.
+2. Silence is counted **in audio time** - 20 frames of 60 ms - not wall-clock
+   time. A frame means the same 60 ms whether it arrived in real time or in a
+   burst, which is also what makes the pipeline testable without a board.
+3. The utterance is transcribed by `faster-whisper` (in the Piper venv, if it is
+   installed), the text is sent to the board as `{"type":"stt"}`, and the agent is
+   asked with `POST /api/agent/jobs`.
+4. The reply is shortened for the device (markdown and emoji stripped, first
+   three sentences, 280 characters), spoken by Piper, resampled to 24 kHz by
+   ffmpeg, encoded to Opus and sent back between `tts start` and `tts stop`.
+
+## What is and is not installed
+
+| Piece | Where it comes from | If it is missing |
+|---|---|---|
+| libopus | the image (ffmpeg dependency) | the app reports why at start |
+| Piper + voices | `/app/.venv-piper`, `/data/media/piper-voices` | `tts: false`, `/say` refuses |
+| faster-whisper | **must be added to the image** | `stt: false`; a turn answers "speech recognition is not installed" |
+
+Nothing here fakes a missing piece. `GET /api/modules/xiaozhi/status` is the
+authority, and the pane shows the same three badges.
+
+To add the model:
+
+```bash
+/app/.venv-piper/bin/pip install faster-whisper
+# the model downloads on first use into /data/media/whisper-models
+```
+
+The app picks it up within a minute (the availability check is cached that long),
+with no restart.
+
+## Settings
+
+`voice` is stored in the app's own `state.json` (papy data folder, on the volume).
+It defaults to the first installed voice. The pane lists them; `POST /config`
+changes it.
+
+## Tools
+
+| Tool | Policy | What it does |
+|---|---|---|
+| `xiaozhi_status` | allow | listener state, connected boards, which pieces are installed, last event |
+| `xiaozhi_say` | **ask** | speak a sentence on every connected board |
+
+## Tests
+
+`test_xiaozhi.py` runs the real app and acts as a board: handshake, hello, Opus
+frames for a tone, then asserts the transcript, the `tts` sequence and the Opus
+frames that come back - and pushes a line through `/say`. The brain is stubbed
+(`XIAOZHI_TEST_BRAIN=1`) so no model is needed; Piper, ffmpeg and libopus are
+real, because those are what an image usually gets wrong.
+
+```bash
+python3 test_xiaozhi.py        # inside the image, or any host with libopus + piper
+```

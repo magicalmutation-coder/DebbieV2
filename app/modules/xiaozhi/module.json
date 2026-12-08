@@ -1,0 +1,19 @@
+{
+  "name": "xiaozhi",
+  "label": "Xiaozhi Voice",
+  "description": "The ESP32 voice path: an xiaozhi-esp32 board fetches its config and streams Opus audio to this app, and hears the agent answer through Piper. The board cannot sign in, so 13400 requires a per-device key in the URL. Speech recognition needs faster-whisper in the Piper venv; until it is installed the app says so instead of failing a turn.",
+  "version": "1.0",
+  "enabledByDefault": false,
+  "runtime": "python",
+  "entry": "app.py",
+  "health": "/api/health",
+  "pane": true,
+  "routes": true,
+  "tabGroup": "comms",
+  "category": "Comms",
+  "symbol": "monitor",
+  "tools": [
+    "xiaozhi_status",
+    "xiaozhi_say"
+  ]
+}
