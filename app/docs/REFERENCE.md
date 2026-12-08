@@ -240,6 +240,13 @@ missing package.
 `install`. The Apps card shows `running on <port>`, `stopped` or `needs install`
 rather than a "ready" that would be a guess.
 
+**Psyche (`psyche`, from the PAS store) is the worked example of the shape**: a
+stdlib-only app with a page and fifteen tools, six JSON stores in its own `data`
+folder, a 900 s tick and an hourly dream pass, and routes under
+`/api/modules/psyche/*` that the pane calls. It is installed from the store
+rather than shipped here, so the module folder is `data\modules\psyche` on the
+volume - the same place a store install puts any app.
+
 **A python app can own its tools and its module routes.** This is what makes a
 papy app (`D:\ocg\papy`, `docs/CONTRACT.md` there) an equal citizen instead of a
 page the dashboard happens to serve. An app answers two more endpoints:
@@ -3628,10 +3635,12 @@ Merging is by the **last nine phone digits** or the **lower-cased email**, so
 `+44 7933 337785` and `07933 337785` are one person.
 
 - Store: **`jobs\contacts.db`**, table `contacts` (`key`, `name`, `phones`, `emails`,
-  `jid`, `graph_id`, `sources`, `updated`, `emergency`; the list columns are JSON
-  text). Written through the vendored `vendor\sqlite\sqlite3.exe`, so no .NET
-  provider is needed. The `emergency` column is added to an older database by a
-  checked `ALTER TABLE`, because `CREATE TABLE IF NOT EXISTS` will not add it.
+  `jid`, `graph_id`, `sources`, `updated`, `emergency`, `tags`, `relationships`;
+  the list columns are JSON text). Written through the vendored
+  `vendor\sqlite\sqlite3.exe`, or `sqlite3` from `PATH` when that binary is absent
+  - the container has no vendored one and `/usr/bin/sqlite3` there. The `emergency`,
+  `tags` and `relationships` columns are added to an older database by a checked
+  `ALTER TABLE`, because `CREATE TABLE IF NOT EXISTS` will not add them.
 - **`emergency`** marks somebody whose message may wake the house: the WhatsApp
   announce prefixes `[urgent]` for that sender, which is the one thing quiet hours
   obey. `contact_upsert {emergency: true}` sets it, `false` clears it, and leaving
@@ -3642,14 +3651,33 @@ Merging is by the **last nine phone digits** or the **lower-cased email**, so
   and an emergency contact carries `- emergency: yes` in the text the agent reads.
 - A contact keeps every source it came from: "this is the number WhatsApp knows" and
   "this is the address Microsoft knows" are two facts about one person, not a conflict.
+- **`relationships`** holds mined family and work facts about the person
+  (`{relation, name, at}`), written by `crm_mine` and shown in the markdown as
+  `- relation: wife - Emma`. That is what lets the agent answer "who is Emma"
+  from the index instead of re-reading a thread.
+- **Duplicates are found two ways, and never chained.** *Strong* groups share a
+  phone (last nine digits) or an email (lower-cased), which is safe to merge.
+  *Weak* groups share only a name, and a human looks first. A record that shares
+  a phone with A and an email with B appears in both groups; merging stays a
+  decision per group, because transitive chaining once merged a stranger into a
+  family member.
+- The CRM code lives in **`modules\contacts\crm.ps1`**, dot-sourced by
+  `contacts.psm1` so it calls `Read-Contacts`/`Save-Contacts` in that module's
+  scope: one writer of the database, one writer of the markdown mirror. It is a
+  `.ps1`, not a `.psm1` - dot-sourcing a `.psm1` runs it in its own module scope
+  and defines nothing (invariant 175).
 
 | Tool | Policy | What it does |
 |---|---|---|
 | `contact_search` | allow | find a person by name, phone digits or email |
 | `contact_import` | **ask** | refresh from WhatsApp + Microsoft, rewrite the markdown copy |
 | `contact_upsert` | **ask** | add or correct one person, or set the emergency mark |
+| `crm_duplicates` | allow | report strong (shared phone/email) and weak (shared name) duplicate groups |
+| `crm_merge` | **ask** | fold one record into another, keeping every number, address, source, tag and relationship |
+| `crm_mine` | allow | read "my wife Emma" / "Tom is my brother" out of text, and store the facts on a contact when given a key |
 
-Routes: `GET list`, `GET search?q=&top=`, `GET emergency` (who may wake the house), `POST import`.
+Routes: `GET list`, `GET search?q=&top=`, `GET emergency` (who may wake the house),
+`GET duplicates`, `POST import`, `POST merge`, `POST mine`.
 
 ### Home and the garage (`modules\home`)
 
@@ -7622,6 +7650,19 @@ marker and on "The Strange Little Girl isn't here!", 20+ times. Fixed (invariant
      list puts first, so which implementation ran was decided by ordering. The
      self-test now fails on a duplicate name; name a new app's tools from its own
      namespace (`market_*` here, `rss_*` there).
+175. **Dot-sourcing a `.psm1` defines nothing.** `contacts.psm1` ends with
+     `. (Join-Path $PSScriptRoot 'crm.psm1')` and then could not see a single one of
+     its functions: dot-sourcing a module file runs it in its own module scope, so
+     the definitions land there and are discarded. It must be a `.ps1` (or
+     `Import-Module` + an export list). The symptom is no error at all and a
+     `CommandNotFound` from the caller, so a probe that reports "0 functions" after
+     an apparently clean dot-source is this, not a missing file.
+176. **Save the list you loaded, not a fresh read.** A store helper written as
+     `items = load(); items.append(x); save(load())` writes the *old* disk contents
+     and still reports success - it persisted the file back unchanged. The psyche
+     goal tick and curiosity pick both did this (`1/4 steps`, `picked 2x` while the
+     file said otherwise). Read once, mutate that object, save it, and have the test
+     **restart the app** and re-read: an in-memory assertion passes either way.
 
 ---
 

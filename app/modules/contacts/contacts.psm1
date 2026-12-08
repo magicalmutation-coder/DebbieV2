@@ -6,20 +6,27 @@
 #   graph     - Microsoft 365 contacts (modules\graph, when it has been asked for them)
 #   manual    - contact_upsert, for the name and address nobody else has
 #
-# Merging is by phone (last nine digits, so +44 7977 104271 and 07700900001 are the
+# Merging is by phone (last nine digits, so +44 7700 900123 and 07700 900123 are the
 # same person) and by email, lower-cased. A contact keeps every source it came from,
 # because "this is the number WhatsApp knows" and "this is the address Microsoft knows"
 # are two different facts about one person.
 #
 # The store is one JSON file in jobs\. It is also written to
 # workspace\contacts\contacts.md, which is ordinary markdown inside a RAG folder - so
-# "who is Ownerexample" is a rag_search away without any new indexer.
+# "who is the operator" is a rag_search away without any new indexer.
 
 $script:AppRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $script:HttpModule = Join-Path $script:AppRoot 'http.psm1'
 if (Test-Path -LiteralPath $script:HttpModule) {
     Import-Module $script:HttpModule -Force -DisableNameChecking -WarningAction SilentlyContinue
 }
+
+# CRM mining (duplicates, merges, relationship facts) lives in its own file and is
+# dot-sourced here so it shares this module's scope: it calls Read-Contacts and
+# Save-Contacts rather than opening contacts.db itself, which keeps one writer and
+# keeps the contacts.md mirror in step. It is a .ps1 on purpose - dot-sourcing a
+# .psm1 runs it in its own scope and defines nothing here (learned the hard way).
+. (Join-Path $PSScriptRoot 'crm.ps1')
 
 function Get-ContactsJobsDir {
     $dir = Join-Path $script:AppRoot 'jobs'
@@ -56,7 +63,8 @@ CREATE TABLE IF NOT EXISTS contacts (
     sources TEXT,
     updated TEXT,
     emergency INTEGER DEFAULT 0,
-    tags TEXT
+    tags TEXT,
+    relationships TEXT
 );
 '@
     $null = Invoke-ContactsWrite $sql
@@ -66,10 +74,10 @@ CREATE TABLE IF NOT EXISTS contacts (
     # from an ALTER it did not need.
     $cols = @()
     try { $cols = @(Invoke-ContactsQuery 'PRAGMA table_info(contacts);') } catch { }
-    foreach ($need in @('emergency', 'tags')) {
+    foreach ($need in @('emergency', 'tags', 'relationships')) {
         $has = @($cols | Where-Object { $_ -and [string]$_.name -eq $need }).Count
         if ($has -eq 0) {
-            $decl = $(if ($need -eq 'tags') { 'tags TEXT' } else { 'emergency INTEGER DEFAULT 0' })
+            $decl = $(if ($need -eq 'tags') { 'tags TEXT' } elseif ($need -eq 'relationships') { 'relationships TEXT' } else { 'emergency INTEGER DEFAULT 0' })
             try { $null = Invoke-ContactsWrite ('ALTER TABLE contacts ADD COLUMN ' + $decl + ';') } catch { }
         }
     }
@@ -122,7 +130,7 @@ function Read-Contacts {
     # added by the same migration, and an address book written before it existed
     # would fail the SELECT below with "no such column".
     if (-not $script:ContactsDbReady) { Initialize-ContactsDb; $script:ContactsDbReady = $true }
-    $rows = Invoke-ContactsQuery 'SELECT key, name, phones, emails, jid, graph_id, sources, updated, emergency, tags FROM contacts ORDER BY name;'
+    $rows = Invoke-ContactsQuery 'SELECT key, name, phones, emails, jid, graph_id, sources, updated, emergency, tags, relationships FROM contacts ORDER BY name;'
     $out = foreach ($r in @($rows)) {
         if (-not $r) { continue }
         [pscustomobject]@{
@@ -138,6 +146,8 @@ function Read-Contacts {
             emergency = ([int]("0" + [string]$r.emergency)) -ne 0
             # Small free-form labels; "game" is what the Game House looks for.
             tags      = @(ConvertFrom-ContactJson ([string]$r.tags))
+            # Mined facts about this person: {relation, name, at}.
+            relationships = @(ConvertFrom-ContactJson ([string]$r.relationships))
         }
     }
     return @($out)
@@ -157,10 +167,12 @@ function Save-Contacts {
         $emails = ConvertTo-Json -InputObject @($c.emails) -Compress
         $sources = ConvertTo-Json -InputObject @($c.sources) -Compress
         $tags = ConvertTo-Json -InputObject @($c.tags) -Compress
+        $relationships = ConvertTo-Json -InputObject @($c.relationships) -Compress
         if (-not $phones) { $phones = '[]' }
         if (-not $emails) { $emails = '[]' }
         if (-not $sources) { $sources = '[]' }
         if (-not $tags) { $tags = '[]' }
+        if (-not $relationships) { $relationships = '[]' }
         $values = @(
             (ConvertTo-SqlLiteral ([string]$c.key)),
             (ConvertTo-SqlLiteral ([string]$c.name)),
@@ -171,9 +183,10 @@ function Save-Contacts {
             (ConvertTo-SqlLiteral $sources),
             (ConvertTo-SqlLiteral ([string]$c.updated)),
             $(if ($c.emergency) { '1' } else { '0' }),
-            (ConvertTo-SqlLiteral $tags)
+            (ConvertTo-SqlLiteral $tags),
+            (ConvertTo-SqlLiteral $relationships)
         ) -join ', '
-        [void]$sb.AppendLine('INSERT OR REPLACE INTO contacts (key, name, phones, emails, jid, graph_id, sources, updated, emergency, tags) VALUES (' + $values + ');')
+        [void]$sb.AppendLine('INSERT OR REPLACE INTO contacts (key, name, phones, emails, jid, graph_id, sources, updated, emergency, tags, relationships) VALUES (' + $values + ');')
     }
     [void]$sb.AppendLine('COMMIT;')
     Invoke-ContactsWrite $sb.ToString()
@@ -230,6 +243,8 @@ function Merge-Contact {
             sources   = @()
             updated   = ''
             emergency = $false
+            tags      = @()
+            relationships = @()
         }
         $list += $found
     }
@@ -267,6 +282,12 @@ function Write-ContactsMarkdown {
         if ([string]$c.jid) { [void]$sb.AppendLine('- whatsapp: ' + $c.jid) }
         if ($c.emergency) { [void]$sb.AppendLine('- emergency: yes (may wake the house)') }
         if (@($c.sources).Count) { [void]$sb.AppendLine('- known from: ' + (@($c.sources) -join ', ')) }
+        # Mined family/work facts, so "who is Emma" is answerable from the index.
+        foreach ($rel in @($c.relationships)) {
+            if ($rel -and [string]$rel.relation -and [string]$rel.name) {
+                [void]$sb.AppendLine('- relation: ' + [string]$rel.relation + ' - ' + [string]$rel.name)
+            }
+        }
         [void]$sb.AppendLine('')
     }
     [System.IO.File]::WriteAllText($path, $sb.ToString(), (New-Object System.Text.UTF8Encoding($false)))
@@ -409,6 +430,41 @@ function Get-ContactsTools {
             }
             handler     = 'Invoke-ContactUpsertTool'
         }
+        [pscustomobject]@{
+            name        = 'crm_duplicates'
+            policy      = 'allow'
+            description = 'Report contacts that look like the same person: strong groups share a phone or email (safe to merge), weak groups share only a name (look before merging). Use before crm_merge, or when the operator says somebody is in the address book twice.'
+            parameters  = @{ type = 'object'; properties = @{}; required = @() }
+            handler     = 'Invoke-CrmDuplicatesTool'
+        }
+        [pscustomobject]@{
+            name        = 'crm_merge'
+            policy      = 'ask'
+            description = 'Merge one contact into another: the duplicate disappears and its numbers, addresses, sources, tags and relationship facts move to the primary. Keys come from crm_duplicates or contact_search. Ask the operator which is the keeper first.'
+            parameters  = @{
+                type       = 'object'
+                properties = @{
+                    primary   = @{ type = 'string'; description = 'Key of the record to keep' }
+                    duplicate = @{ type = 'string'; description = 'Key of the record to fold in and delete' }
+                }
+                required   = @('primary', 'duplicate')
+            }
+            handler     = 'Invoke-CrmMergeTool'
+        }
+        [pscustomobject]@{
+            name        = 'crm_mine'
+            policy      = 'allow'
+            description = 'Read family and work relationships out of a message or note: "my wife Emma", "Tom is my brother". Returns what it found; pass key to store the facts on that contact, where they show up in search and the contacts markdown.'
+            parameters  = @{
+                type       = 'object'
+                properties = @{
+                    text = @{ type = 'string'; description = 'The message, note or transcript to read' }
+                    key  = @{ type = 'string'; description = 'Contact key to store the facts on (optional)' }
+                }
+                required   = @('text')
+            }
+            handler     = 'Invoke-CrmMineTool'
+        }
     )
 }
 
@@ -518,6 +574,56 @@ function Invoke-ModuleRoute {
             })
             return $true
         }
+        'POST mine' {
+            # "my wife Emma" out of text, optionally filed on a contact.
+            $text = [string]$Body.text
+            $key = [string]$Body.key
+            $facts = @(Get-CrmRelationshipFacts -Text $text)
+            if (-not $facts.Count) {
+                Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $true; added = 0; facts = @(); note = 'no relationships found' })
+                return $true
+            }
+            if (-not $key) {
+                Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $true; added = 0; facts = @($facts) })
+                return $true
+            }
+            $saved = Add-CrmRelationshipFacts -List (Read-Contacts) -Key $key -Facts $facts
+            $null = Save-Contacts $saved.list
+            Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $true; added = $saved.added; facts = @($saved.facts); contact = $saved.contact })
+            return $true
+        }
+        'GET duplicates' {
+            $groups = Get-CrmDuplicates -List (Read-Contacts)
+            Send-JsonResponse $Ctx ([pscustomobject]@{
+                ok = $true
+                strong = @($groups.strong | ForEach-Object { [pscustomobject]@{ kind = $_.kind; value = $_.value; ids = @($_.ids); members = @($_.members | ForEach-Object { [pscustomobject]@{ key = $_.key; name = $_.name; phones = @($_.phones); emails = @($_.emails) } }) } })
+                weak = @($groups.weak | ForEach-Object { [pscustomobject]@{ kind = $_.kind; value = $_.value; ids = @($_.ids) } })
+                text = (Format-CrmDuplicateReport -Groups $groups)
+            })
+            return $true
+        }
+        'POST merge' {
+            $primary = [string]$Body.primary
+            $duplicate = [string]$Body.duplicate
+            if (-not $primary -or -not $duplicate) {
+                Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = 'primary and duplicate are required' }) 400
+                return $true
+            }
+            try {
+                $result = Merge-CrmContactPair -List (Read-Contacts) -PrimaryKey $primary -DuplicateKey $duplicate
+                $null = Save-Contacts $result.list
+                Send-JsonResponse $Ctx ([pscustomobject]@{
+                    ok = $true
+                    primary = $result.primaryId
+                    removed = $result.removedId
+                    name = $result.name
+                    contacts = @(Read-Contacts).Count
+                })
+            } catch {
+                Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = $_.Exception.Message }) 400
+            }
+            return $true
+        }
         default {
             Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = 'unknown contacts action' }) 404
             return $true
@@ -531,5 +637,10 @@ Export-ModuleMember -Function @(
     'Import-WhatsAppContacts', 'Import-GraphContacts', 'Write-ContactsMarkdown',
     'Get-ContactsPath', 'Get-ContactsMarkdownPath', 'Format-ContactLine',
     'Get-EmergencyContacts',
-    'Invoke-ContactSearchTool', 'Invoke-ContactImportTool', 'Invoke-ContactUpsertTool'
+    'Invoke-ContactSearchTool', 'Invoke-ContactImportTool', 'Invoke-ContactUpsertTool',
+    # CRM mining (crm.psm1). Exported like the rest so a test or another module can
+    # call it directly; they are still the module's own functions, not a second API.
+    'Get-CrmDuplicates', 'Merge-CrmContactPair', 'Get-CrmRelationshipFacts',
+    'Add-CrmRelationshipFacts', 'Format-CrmDuplicateReport', 'Format-CrmRelationshipFacts',
+    'Invoke-CrmDuplicatesTool', 'Invoke-CrmMergeTool', 'Invoke-CrmMineTool'
 )

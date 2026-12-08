@@ -1,8 +1,8 @@
 {
   "name": "contacts",
   "label": "Contacts",
-  "description": "One address book for the agent: WhatsApp numbers and Microsoft 365 contacts merged by phone and email, stored locally in jobs\\contacts.db with an emergency mark, and mirrored into workspace\\contacts\\contacts.md so the retrieval index can find a person by name, number or address.",
-  "version": "1.3",
+  "description": "One address book for the agent: WhatsApp numbers and Microsoft 365 contacts merged by phone and email, stored locally in jobs\\contacts.db with an emergency mark, and mined family and work relationships, mirrored into workspace\\contacts\\contacts.md so the retrieval index can find a person by name, number or address. Also finds duplicate records and merges them.",
+  "version": "1.4",
   "enabledByDefault": true,
   "toolsFunction": "Get-ContactsTools",
   "routes": true,
@@ -10,6 +10,9 @@
   "tools": [
     "contact_import",
     "contact_search",
-    "contact_upsert"
+    "contact_upsert",
+    "crm_duplicates",
+    "crm_merge",
+    "crm_mine"
   ]
 }
