@@ -1,4 +1,4 @@
-# modules\contacts\crm.psm1
+# modules\contacts\crm.ps1
 #
 # CRM mining, ported from DebbieBot v1's server-modules\crm.js and
 # relationship-miner.js. Dot-sourced by contacts.psm1, so it runs in that
@@ -6,14 +6,22 @@
 # opening the database itself - one owner of contacts.db, one writer of
 # contacts.md.
 #
-# Three jobs:
+# Five jobs:
 #   duplicates  - two records that are one person: same phone or email (strong,
 #                 safe to merge) or the same name (weak, a human looks first)
 #   merge       - fold one record into another, keeping every number, address,
 #                 tag and relationship either of them had
+#   auto-consolidate - the unambiguous strong pairs only (exactly two records,
+#                 equivalent names or one a number-only stub); weak groups and
+#                 groups of three stay for a human, because an automatic merge
+#                 is the one mistake you cannot undo by re-reading a transcript
 #   relationships - "my wife Emma" / "Emma is my sister" read out of message
 #                 text, stored on the person's record so the agent can answer
 #                 "who is Emma" without re-reading a thread
+#   audit       - one line per merge in jobs\contacts.log, next to the data
+#
+# The ranked, typo-tolerant contact search lives in contacts.psm1 (Find-Contacts),
+# using Test-CrmOneEditAway below: "Ben Ellman" finds "Ben Elman".
 
 # Relation vocabulary. Fixed on purpose: guessing relations from free text is how
 # a "friend" becomes a "wife". Lower-case; matched case-insensitively, but a name
@@ -72,6 +80,29 @@ function Test-CrmOneEditAway {
     }
     if ($i -lt $a.Length -or $j -lt $b.Length) { $diffs++ }
     return ($diffs -le 1)
+}
+
+function Get-CrmNamesEquivalent {
+    # The old v1 rule for auto-merge: same words, or one word apart when both
+    # are four letters or more ("Ben Elman"/"Ben Ellman"). Only auto-consolidate
+    # uses this; a manual merge still lets the operator decide any pair.
+    param([string]$A, [string]$B)
+
+    $na = Get-CrmNameKey $A
+    $nb = Get-CrmNameKey $B
+    if (-not $na -or -not $nb) { return $false }
+    if ($na -eq $nb) { return $true }
+    $ta = @($na -split '\s+')
+    $tb = @($nb -split '\s+')
+    if ($ta.Count -ne $tb.Count) { return $false }
+    for ($i = 0; $i -lt $ta.Count; $i++) {
+        $x = [string]$ta[$i]
+        $y = [string]$tb[$i]
+        if ($x -eq $y) { continue }
+        if ($x.Length -lt 4 -or $y.Length -lt 4) { return $false }
+        if (-not (Test-CrmOneEditAway $x $y)) { return $false }
+    }
+    return $true
 }
 
 function Add-CrmUnique {
@@ -337,6 +368,7 @@ function Invoke-CrmMergeTool {
     $duplicate = [string]$ArgsObj.duplicate
     $result = Merge-CrmContactPair -List (Read-Contacts) -PrimaryKey $primary -DuplicateKey $duplicate
     $null = Save-Contacts $result.list
+    Write-CrmAudit ('merged ' + $result.removedId + ' into ' + $result.primaryId + ' (' + $result.name + ')')
     $label = $(if ($result.name) { $result.name } else { $result.primaryId })
     return ('kept ' + $label + ' [' + $result.primaryId + '], removed ' + $result.removedId +
         '; now ' + (@($result.phones).Count) + ' number(s), ' + (@($result.emails).Count) + ' address(es)')
@@ -355,4 +387,101 @@ function Invoke-CrmMineTool {
     $saved = Add-CrmRelationshipFacts -List (Read-Contacts) -Key $key -Facts $facts
     $null = Save-Contacts $saved.list
     return ('stored ' + $saved.added + ' new relationship(s) on ' + $key + ': ' + (Format-CrmRelationshipFacts -Facts $saved.facts))
+}
+
+function Write-CrmAudit {
+    # The merge detail that a tool call in audit.log does not carry: who folded
+    # into whom, and on which key. Best effort - a missing log helper must never
+    # make a merge fail. The file sits beside contacts.db, so it travels with the
+    # address book it describes.
+    param([string]$Text)
+
+    if (-not $Text) { return }
+    try {
+        if (-not (Get-Command Write-RotatingLog -ErrorAction SilentlyContinue)) { return }
+        $path = Join-Path (Get-ContactsJobsDir) 'contacts.log'
+        Write-RotatingLog -Path $path -Text ('[crm] ' + $Text)
+    } catch { }
+}
+
+function Get-CrmAutoConsolidate {
+    # Only the unambiguous strong pairs: exactly two records sharing a phone or
+    # email AND names that are equivalent, or one of them is a number-only stub.
+    # Weak same-name groups and groups of three or more are left for a human.
+    # This is the v1 rule, kept because an automatic merge is the one mistake
+    # that cannot be undone by re-reading a transcript.
+    param($List)
+
+    $list = @($List)
+    $groups = Get-CrmDuplicates -List $list
+    $merged = @()
+    $skipped = @()
+    foreach ($g in @($groups.strong)) {
+        $members = @($g.members)
+        if ($members.Count -ne 2) {
+            $skipped += [pscustomobject]@{ ids = @($g.ids); reason = ('group size ' + $members.Count) }
+            continue
+        }
+        $a = $members[0]
+        $b = $members[1]
+        $nameA = [string]$a.name
+        $nameB = [string]$b.name
+        # A number-only stub is a name with no letters at all: empty, digits, or a
+        # formatted number such as "07700 900777". The old v1 regex only matched
+        # pure digits, so a formatted number looked like a real name and the pair
+        # was left unmerged; this is the part worth improving.
+        $stubA = (-not $nameA.Trim()) -or ($nameA -notmatch '\p{L}')
+        $stubB = (-not $nameB.Trim()) -or ($nameB -notmatch '\p{L}')
+        $same = Get-CrmNamesEquivalent $nameA $nameB
+        if (-not $same -and -not $stubA -and -not $stubB) {
+            $skipped += [pscustomobject]@{ ids = @($g.ids); reason = 'different names, both real' }
+            continue
+        }
+        # Keep the record with the real name; when both have one, the newer.
+        $primary = $a
+        $duplicate = $b
+        if ($stubA -and -not $stubB) { $primary = $b; $duplicate = $a }
+        elseif ((-not $stubA) -and (-not $stubB) -and ([string]$b.updated -gt [string]$a.updated)) { $primary = $b; $duplicate = $a }
+        try {
+            $r = Merge-CrmContactPair -List $list -PrimaryKey ([string]$primary.key) -DuplicateKey ([string]$duplicate.key)
+            $list = @($r.list)
+            $merged += [pscustomobject]@{
+                kept      = [string]$r.name
+                keptId    = [string]$r.primaryId
+                removedId = [string]$r.removedId
+                kind      = [string]$g.kind
+                value     = [string]$g.value
+            }
+            Write-CrmAudit ('auto-merged ' + $r.removedId + ' into ' + $r.primaryId + ' (' + $g.kind + ' ' + $g.value + ')')
+        } catch {
+            $skipped += [pscustomobject]@{ ids = @($g.ids); reason = $_.Exception.Message }
+        }
+    }
+    return [pscustomobject]@{ list = @($list); merged = @($merged); skipped = @($skipped) }
+}
+
+function Format-CrmAutoConsolidateReport {
+    param($Result)
+
+    $merged = @($Result.merged)
+    $skipped = @($Result.skipped)
+    if (-not $merged.Count -and -not $skipped.Count) { return 'No unambiguous duplicate pairs to consolidate.' }
+    $lines = @()
+    if ($merged.Count) {
+        $lines += ('Merged ' + $merged.Count + ' unambiguous pair(s):')
+        foreach ($x in $merged) { $lines += ('  ' + $x.kept + ' [' + $x.keptId + '] <- ' + $x.removedId) }
+    }
+    if ($skipped.Count) {
+        $lines += ('Left for review (' + $skipped.Count + '):')
+        foreach ($x in $skipped) { $lines += ('  ' + (@($x.ids) -join ' + ') + ' - ' + $x.reason) }
+    }
+    return ($lines -join "`n")
+}
+
+function Invoke-CrmAutoConsolidateTool {
+    param($A, $Job, $ArgsObj)
+
+    $r = Get-CrmAutoConsolidate -List (Read-Contacts)
+    if (@($r.merged).Count) { $null = Save-Contacts $r.list }
+    return (Format-CrmAutoConsolidateReport -Result $r)
 }

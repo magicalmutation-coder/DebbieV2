@@ -352,24 +352,39 @@ function Import-GraphContacts {
 }
 
 function Find-Contacts {
+    # Ranked, typo-tolerant search, ported from v1's searchContacts: an exact
+    # substring wins, then a phone/email match, then a name token, then a name
+    # token one edit away ("Ben Ellman" finds "Ben Elman"). The old plain
+    # Contains returned nothing for the common misspelling.
     param($List, [string]$Query, [int]$Top = 10)
 
     $q = ([string]$Query).Trim().ToLowerInvariant()
     if (-not $q) { return @() }
     $digits = $q -replace '[^0-9]', ''
-    $hits = foreach ($c in @($List)) {
-        # Build the haystack with explicit pieces. A nested @(...) -join inside an
-        # array literal does not do what it looks like it does (PowerShell joins the
-        # arrays, not their elements), and the result was the literal text
-        # "System.Object[]" - so every search returned nothing.
+    $qTokens = @($q -split '[^a-z0-9]+' | Where-Object { $_.Length -ge 2 })
+
+    $ranked = @()
+    foreach ($c in @($List)) {
+        $name = ([string]$c.name).ToLowerInvariant()
         $phones = ((@($c.phones) | Where-Object { $_ }) -join ' ')
         $emails = ((@($c.emails) | Where-Object { $_ }) -join ' ')
-        $hay = ([string]$c.name + ' ' + $phones + ' ' + $emails + ' ' + [string]$c.jid).ToLowerInvariant()
-        $match = $hay.Contains($q)
-        if (-not $match -and $digits.Length -ge 4) { $match = ($hay -replace '[^0-9]', '').Contains($digits) }
-        if ($match) { $c }
+        $jid = ([string]$c.jid).ToLowerInvariant()
+        $hay = ($name + ' ' + $phones + ' ' + $emails + ' ' + $jid)
+        $score = 0
+        if ($hay.Contains($q)) { $score = 100 }
+        if ($digits.Length -ge 4 -and (($hay -replace '[^0-9]', '').Contains($digits))) { $score = [Math]::Max($score, 90) }
+        $nameTokens = @($name -split '[^a-z0-9]+' | Where-Object { $_ })
+        foreach ($qt in $qTokens) {
+            foreach ($nt in $nameTokens) {
+                if ($nt -eq $qt) { $score = [Math]::Max($score, 70); break }
+                if ($nt.StartsWith($qt) -or $qt.StartsWith($nt)) { $score = [Math]::Max($score, 55) }
+                if ($nt.Length -ge 4 -and $qt.Length -ge 4 -and (Test-CrmOneEditAway $nt $qt)) { $score = [Math]::Max($score, 40) }
+            }
+        }
+        if ($score -gt 0) { $ranked += [pscustomobject]@{ score = $score; contact = $c } }
     }
-    return @($hits | Select-Object -First ([Math]::Max(1, $Top)))
+    return @($ranked | Sort-Object -Property @{ Expression = { $_.score }; Descending = $true } |
+            Select-Object -First ([Math]::Max(1, $Top)) | ForEach-Object { $_.contact })
 }
 
 function Format-ContactLine {
@@ -450,6 +465,13 @@ function Get-ContactsTools {
                 required   = @('primary', 'duplicate')
             }
             handler     = 'Invoke-CrmMergeTool'
+        }
+        [pscustomobject]@{
+            name        = 'crm_autoconsolidate'
+            policy      = 'ask'
+            description = 'Merge only unambiguous strong duplicate pairs: exactly two records sharing a phone or email and equivalent names, or one a number-only stub. Weak same-name groups and groups of three or more are left for review. Use after crm_duplicates when the operator says clean up the address book.'
+            parameters  = @{ type = 'object'; properties = @{}; required = @() }
+            handler     = 'Invoke-CrmAutoConsolidateTool'
         }
         [pscustomobject]@{
             name        = 'crm_mine'
@@ -622,6 +644,17 @@ function Invoke-ModuleRoute {
             } catch {
                 Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = $_.Exception.Message }) 400
             }
+            return $true
+        }
+        'POST autoconsolidate' {
+            $r = Get-CrmAutoConsolidate -List (Read-Contacts)
+            if (@($r.merged).Count) { $null = Save-Contacts $r.list }
+            Send-JsonResponse $Ctx ([pscustomobject]@{
+                ok      = $true
+                merged  = @($r.merged)
+                skipped = @($r.skipped)
+                text    = (Format-CrmAutoConsolidateReport -Result $r)
+            })
             return $true
         }
         default {
