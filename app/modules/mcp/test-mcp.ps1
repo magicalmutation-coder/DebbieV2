@@ -123,6 +123,17 @@ try {
     } catch { $refused3 = $_.Exception.Message }
     CheckTrue 'an unusable name is refused' ($refused3 -like '*not a usable server name*') $refused3
 
+    # A URL looks like a perfectly good MCP endpoint and cannot work here: the client
+    # is stdio only. Saying that beats reporting it as a missing binary.
+    $refused4 = ''
+    try {
+        $null = Save-McpChecked -Root $root -Entry ([pscustomobject]@{
+            name = 'remote'; command = 'https://api.githubcopilot.com/mcp/'; args = @(); env = @{}
+        }) -Agent $null
+        $refused4 = 'saved'
+    } catch { $refused4 = $_.Exception.Message }
+    CheckTrue 'a URL is refused as stdio-only' ($refused4 -like '*stdio only*') $refused4
+
     "--- save accepts what can run, and keeps the rest ---"
     $ok = Save-McpChecked -Root $root -Entry ([pscustomobject]@{
         name = 'added'; command = 'bin/mcpserver'; args = @('--serve'); env = @{}; enabled = $true

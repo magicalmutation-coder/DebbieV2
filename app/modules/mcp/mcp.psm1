@@ -98,6 +98,17 @@ function Test-McpCommandShape {
         return @([pscustomobject]@{ code = 'no-command'; severity = 'error'; message = 'no command is set' })
     }
 
+    # mcp-client.psm1 is a stdio client: it starts a child process and talks JSON-RPC
+    # over its pipes. A URL in `command` cannot work, and without this rule it would
+    # be reported as "not on PATH", which sends the reader looking for a typo.
+    if ($cmd -match '^[A-Za-z][A-Za-z0-9+.-]*://') {
+        return @([pscustomobject]@{
+            code     = 'remote-endpoint'
+            severity = 'error'
+            message  = ("'{0}' is a URL, and this MCP client speaks stdio only - use a local command, or a stdio bridge such as mcp-remote" -f $cmd)
+        })
+    }
+
     $looksWindows = ($cmd -match '^[A-Za-z]:[\\/]') -or ($cmd -match '\.(exe|cmd|bat|ps1)$') -or
                     ($cmd -match '^(cmd|powershell|pwsh)(\.exe)?$')
     if ($looksWindows -and -not $script:OnWindows) {
