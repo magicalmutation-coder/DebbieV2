@@ -98,8 +98,14 @@ RUN set -eux; \
 # for the bridge, and faster-whisper for speech-to-text. base.en is baked at
 # /opt/whisper; the download is best-effort, so a build without network still
 # produces an image and the xiaozhi module reports stt:false instead of failing.
+#
+# av is pinned below 19 deliberately: faster-whisper 1.2.1 still calls
+# av.open(..., metadata_errors="ignore") when it is handed a filename, and PyAV
+# 19 dropped that kwarg, so a path-based transcribe dies with a TypeError two
+# layers down. The xiaozhi module passes samples and never reaches it, but
+# anything else transcribing a path would. 18.1.1 accepts the kwarg (tested).
 RUN /usr/bin/python3 -m venv /app/.venv-piper \
- && /app/.venv-piper/bin/pip install --no-cache-dir piper-tts opuslib websockets faster-whisper
+ && /app/.venv-piper/bin/pip install --no-cache-dir piper-tts opuslib websockets faster-whisper 'av<19'
 ENV WHISPER_MODEL_DIR=/opt/whisper
 RUN mkdir -p /opt/whisper \
  && /app/.venv-piper/bin/python -c "from faster_whisper import WhisperModel; WhisperModel('base.en', device='cpu', compute_type='int8', download_root='/opt/whisper')" \
