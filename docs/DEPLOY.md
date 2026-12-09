@@ -27,6 +27,35 @@ The image is self-contained — app, Copilot bridge, browser and Ollama all run
 inside it. Only one thing is host-specific: the `debbiev2-state` Docker volume,
 which holds runs, settings, models and the bridge session.
 
+## Where it runs now (2026-12-09): one Windows PC, Docker Desktop
+
+The old always-on box is retired, so the machine that runs Docker Desktop is the
+**authoritative** host: its image and its `debbiev2-state` volume are the system,
+and every other copy (a git clone, a build mirror) is just source. Two rules follow
+from that:
+
+- **Build from the checkout, run from the tag.** `docker build -t debbiev2:local .`
+  then `docker compose up -d --no-build`. The games (`games\starlanes`,
+  `games\taptap`) are separate checkouts that must be present in the context
+  before building - the Dockerfile copies them, and a build without them silently
+  ships a games-less image.
+- **The volume is the install.** `debbiev2_debbiev2-state` holds settings, runs,
+  memories, the store clone, the vault key and Piper voices. Moving the image
+  without that volume loses the operator; moving the volume without
+  `data\secrets.key` loses every saved credential.
+
+Docker Desktop publishes through its own proxy, so `docker port` is the only honest
+answer to "what is listening" - the Windows `netstat` view disagrees with it during
+a recreate.
+
+### Backups on a desktop host
+
+There is no systemd timer here. `scripts\backup-volume.ps1` copies the volume to a
+dated tarball and keeps the last seven; register it with Task Scheduler (see the
+script header). It is the local equivalent of the old
+`debbiebot-backup.timer`, and it is the only thing standing between a failed
+volume and a rebuild-from-nothing.
+
 ## your-host (current)
 
 ```sh
