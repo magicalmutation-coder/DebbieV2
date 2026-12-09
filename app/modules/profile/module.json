@@ -1,8 +1,8 @@
 {
   "name": "profile",
   "label": "Primary user",
-  "description": "Who the agent works for: name, contact addresses, family and relationships (with their own phone, email and WhatsApp), a health record with a dated weight log, tastes by category and job history - each in its own expandable section - plus a credentials manager for site logins and TOTP secrets, encrypted with Windows DPAPI for this user. It lives in Settings > Primary user, not on the main bar, and the agent reads it through me_profile (and the RAG mirror at notes\\primary-user.md).",
-  "version": "1.8",
+  "description": "Who the agent works for: name, contact addresses, family and relationships (with their own phone, email and WhatsApp), a health record with a dated weight log, tastes by category and job history - each in its own expandable section - plus a credentials manager for site logins and TOTP secrets, encrypted at rest with AES-256-GCM on Linux (key in the volume) or DPAPI on Windows. It lives in Settings > Primary user, not on the main bar, and the agent reads it through me_profile (and the RAG mirror at notes\\primary-user.md).",
+  "version": "1.8.1",
   "enabledByDefault": true,
   "pane": false,
   "category": "Apps",
@@ -21,7 +21,7 @@
       ],
       [
         "Credentials",
-        "Add a site with its login URL, username, password and (optionally) a TOTP secret in base32. The password and the TOTP secret are encrypted with Windows DPAPI for this user - the file is useless on another machine or as another account. show and code reveal one value at a time; every read is appended to jobs\\profile-audit.log. The agent can only reach them through cred_secret and cred_totp, both ask-policy tools, and cred_list shows names and usernames but never a secret."
+        "Add a site with its login URL, username, password and (optionally) a TOTP secret in base32. The password and the TOTP secret are encrypted at rest - AES-256-GCM with a key file in the volume on Linux, DPAPI on Windows - so the value is unreadable without that key. show and code reveal one value at a time; every read is appended to jobs\\profile-audit.log. The agent can only reach them through cred_secret and cred_totp, both ask-policy tools, and cred_list shows names and usernames but never a secret."
       ],
       [
         "Use it from the agent",
@@ -35,7 +35,7 @@
       ],
       [
         "A password will not reveal",
-        "It was saved by a different Windows account (DPAPI is per user) or the machine was rebuilt - the ciphertext cannot be unsealed. Save the credential again as the same user that runs PowerAgent."
+        "The key that sealed it is gone: on Windows DPAPI is per user, and on Linux data\\secrets.key was deleted or the volume was rebuilt without it. Save the credential again; the old ciphertext cannot be unsealed."
       ],
       [
         "The TOTP code is rejected",

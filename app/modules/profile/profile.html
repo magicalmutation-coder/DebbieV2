@@ -169,7 +169,7 @@
 <details id="s-credentials">
   <summary><span class="t">Credentials</span><span class="n" id="n-credentials"></span></summary>
   <div class="body">
-    <div class="hint">Passwords and TOTP secrets are encrypted with Windows DPAPI for <b>this user on this machine</b>. They never appear in the state this page loads, and every read is written to <code>jobs\profile-audit.log</code>. The agent can use them only through <code>cred_secret</code> / <code>cred_totp</code>, which ask first.</div>
+    <div class="hint">Passwords and TOTP secrets are encrypted at rest - AES-256-GCM with the key in the volume on Linux, DPAPI for the user on Windows - and never appear in the state this page loads. Every read is written to <code>jobs\profile-audit.log</code>. The agent can use them only through <code>cred_secret</code> / <code>cred_totp</code>, which ask first, and <code>cred_list</code> shows names and usernames but never a secret. Back the volume up: without <code>data\secrets.key</code> the stored values cannot be read again.</div>
     <div style="overflow-x:auto"><table class="creds">
       <thead><tr><th>name</th><th>user</th><th>password</th><th>totp</th><th>updated</th><th></th></tr></thead>
       <tbody id="credRows"></tbody>
@@ -181,7 +181,7 @@
       <div><label>Login page</label><input id="cUrl" placeholder="https://www.amazon.co.uk/ap/signin"></div>
       <div><label>Username or email</label><input id="cUser"></div>
       <div><label>Password <span class="hint">blank keeps the stored one</span></label><input id="cPass" type="password" autocomplete="new-password"></div>
-      <div><label>TOTP secret (base32) <span class="hint">blank keeps it</span></label><input id="cTotp" autocomplete="off"></div>
+      <div><label>TOTP secret (base32) <span class="hint">blank keeps it</span></label><input id="cTotp" type="password" autocomplete="off" spellcheck="false"></div>
       <div><label>Notes</label><input id="cNotes"></div>
     </div>
     <button class="primary" id="credSave">save credential</button>
