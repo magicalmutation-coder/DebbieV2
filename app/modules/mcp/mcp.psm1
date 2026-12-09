@@ -489,9 +489,13 @@ function Get-McpTools {
             handler     = 'Invoke-McpAuditTool'
         }
         [pscustomobject]@{
-            name        = 'mcp_save'
+            # NOT mcp_save: the app already registers a core mcp_save, and
+            # Get-ToolByName returns the FIRST match - core tools come first, so a
+            # duplicate name here was silently shadowed by the unvalidated one. One
+            # name, one implementation; mcp_apply is the validated writer.
+            name        = 'mcp_apply'
             policy      = 'ask'
-            description = 'Add or replace one MCP server. It is validated first: a command this host cannot run is refused with the reason rather than saved. Ask the operator before adding a server, because an MCP server runs with the app''s rights.'
+            description = 'Add or replace one MCP server, validated first: a command this host cannot run, or an enabled entry whose {file:...} cannot be read, is refused with the reason rather than saved. Ask the operator before adding a server, because an MCP server runs with the app''s rights.'
             parameters  = @{
                 type       = 'object'
                 properties = @{

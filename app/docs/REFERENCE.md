@@ -3776,13 +3776,18 @@ honest one.
 | Tool | Policy | What it does |
 |---|---|---|
 | `mcp_audit` | allow | configured, connected, tools, and why not |
-| `mcp_save` | **ask** | add or replace one server, validated first |
+| `mcp_apply` | **ask** | add or replace one server, validated first |
 | `mcp_repair` | **ask** | disable/remove what cannot run, keeping the reason |
 | `mcp_restart` | **ask** | reconnect everything and say what came up |
 
 Routes: `GET state`, `POST check`, `POST save`, `POST repair`, `POST restart`.
-`test-mcp.ps1` is 37 checks against a scratch root with the host pretending to be
+`test-mcp.ps1` is 50 checks against a scratch root with the host pretending to be
 Linux; nothing is spawned and the real `mcp.json` is never touched.
+
+**The tool is `mcp_apply`, not `mcp_save`.** The app already registers a core
+`mcp_save` that writes without validating, and `Get-ToolByName` returns the first
+match with core tools before module tools - so a module tool of that name is
+shadowed and unreachable, which is how the gate was bypassed (invariant 182).
 
 ### Home and the garage (`modules\home`)
 
@@ -7797,7 +7802,7 @@ marker and on "The Strange Little Girl isn't here!", 20+ times. Fixed (invariant
      PowerShell 5.1, which writes a BOM: use `utf8NoBOM` or
      `[IO.File]::WriteAllText`. Any JSON an external process reads is a candidate
      for the same silent failure.
-181. **A warning is not a gate, and "enabled" is half the question.** `mcp_save`
+181. **A warning is not a gate, and "enabled" is half the question.** `mcp_apply`
      treated an unreadable `{file:...}` as a warning, so an **enabled** server whose
      token file was missing saved cleanly; at spawn the client drops an unreadable
      value and the server answers 401 - the silent failure the module exists to
@@ -7805,6 +7810,15 @@ marker and on "The Strange Little Girl isn't here!", 20+ times. Fixed (invariant
      enabled and unreadable is an error, disabled is a warning ("waiting for its
      key"). Any "is this safe to save?" rule that ignores whether the thing will run
      has answered only half of it.
+182. **A module tool that reuses a core tool's name is dead code, not an override.**
+     `Get-ToolByName` returns the **first** match and core tools are defined before
+     feature tools, so a module's `mcp_save` was shadowed by the app's own
+     unvalidated one: the agent's call never reached the validation, and the module's
+     `mcp_save` was unreachable. It is `mcp_apply` now. The same ordering rule
+     decides 5 duplicate names currently registered (`git_diff`, `git_log`,
+     `git_status`, `repo_map`, and that `mcp_save`), which means the self-test's
+     duplicate-name check is not seeing them - a duplicate should fail the build,
+     not resolve by position.
 
 ---
 

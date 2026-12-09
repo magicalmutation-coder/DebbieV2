@@ -194,7 +194,7 @@ try {
     $tools = @(Get-McpTools)
     Check 'four tools' $tools.Count 4
     Check 'audit is allow' (@($tools | Where-Object { $_.name -eq 'mcp_audit' })[0].policy) 'allow'
-    Check 'save asks' (@($tools | Where-Object { $_.name -eq 'mcp_save' })[0].policy) 'ask'
+    Check 'apply asks' (@($tools | Where-Object { $_.name -eq 'mcp_apply' })[0].policy) 'ask'
     Check 'repair asks' (@($tools | Where-Object { $_.name -eq 'mcp_repair' })[0].policy) 'ask'
     Check 'restart asks' (@($tools | Where-Object { $_.name -eq 'mcp_restart' })[0].policy) 'ask'
 

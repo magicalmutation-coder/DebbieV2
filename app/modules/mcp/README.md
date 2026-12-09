@@ -98,7 +98,7 @@ under the name. From there you can enable, disable, restart, or add a server -
 | Tool | Policy | What it does |
 |---|---|---|
 | `mcp_audit` | allow | the report: configured, connected, tools, and why not |
-| `mcp_save` | **ask** | add or replace one server, validated first |
+| `mcp_apply` | **ask** | add or replace one server, validated first (not `mcp_save` - that is the app's own unvalidated writer, and it wins by name order) |
 | `mcp_repair` | **ask** | disable/remove what cannot run, keeping the reason |
 | `mcp_restart` | **ask** | reconnect everything and say what came up |
 
