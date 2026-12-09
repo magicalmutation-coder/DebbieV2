@@ -2015,6 +2015,7 @@ details.thinkbox .think{margin-top:0;max-height:340px;overflow:auto}
             placeholder="Add a follow-up — this keeps the whole transcript, so you can say 'now do that to the other file'"></textarea>
           <button id="agContinueBtn" class="btn primary">Continue</button>
           <button id="agRetry" class="btn" title="drop the last turn and run it again">retry</button>
+          <button id="agSpeakBtn" class="btn" title="say the last answer again, even if this tab is not the speaker">speak</button>
           <input type="file" id="agTurnFiles" multiple hidden>
           <button id="agTurnAttach" class="btn small" title="attach text files to this follow-up: their text is inlined into the message">attach</button>
         </div>
@@ -5781,6 +5782,17 @@ function setupCollapse() {
 }
 
 /* follow-up and trash */
+// Say the last answer again, on demand. It reads the same `agView` the steps box
+// renders, so it repeats exactly what is on screen - including after the run has
+// finished and the automatic announcement has long since played.
+function agentSpeakLast() {
+  const job = agView;
+  if (!job) { const st = $("agStatus"); if (st) st.textContent = "open a run first"; return; }
+  const said = arr(job.steps).filter(s => s.kind === "assistant" && String(s.text || "").trim()).slice(-1)[0];
+  if (!said) { const st = $("agStatus"); if (st) st.textContent = "that run has no answer to read"; return; }
+  speakText(String(said.text), agentVoiceFor(job.id, job.parent, job.crew), true);
+}
+
 async function agentContinue() {
   if (!agSelected) return;
   let turn = $("agTurn").value.trim();
@@ -6062,6 +6074,7 @@ function voiceStartWake() {
   try { r.start(); } catch (e) { }
 }
 $("agContinueBtn").addEventListener("click", agentContinue);
+$("agSpeakBtn").addEventListener("click", agentSpeakLast);
 $("agTurnAttach").addEventListener("click", () => $("agTurnFiles").click());
 $("agTurnFiles").addEventListener("change", async ev => {
   for (const f of [...ev.target.files]) {
@@ -9199,12 +9212,14 @@ async function claimSpeaker() {
 claimSpeaker();
 setInterval(claimSpeaker, 5000);
 
-function speakText(text, voice) {
+function speakText(text, voice, force) {
   const t = String(text || "").trim();
   if (!t || t.length < 2) return;
   // Not the speaker: say nothing, and do not let the queue grow on a tab that
-  // will never play it. The claim is re-checked on the next heartbeat.
-  if (!AM_SPEAKER) return;
+  // will never play it. The claim is re-checked on the next heartbeat. `force` is
+  // the speak button: a click is an instruction, so it plays even in a tab that
+  // did not win the speaker claim.
+  if (!AM_SPEAKER && !force) return;
   // A burst of six bots should not read six paragraphs; keep the newest few and
   // drop the same line twice in a row.
   const key = t.slice(0, 160) + "|" + String(voice || "");
