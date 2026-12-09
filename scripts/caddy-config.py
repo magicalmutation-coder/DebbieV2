@@ -215,6 +215,18 @@ def site_blocks(sites):
             )
             continue
 
+        if mode == "internal-public":
+            # A private-CA certificate on the standard ports. For a name that is
+            # only served inside the network - a public CA cannot vouch for it, and
+            # the gateway answering 443 on the WAN address means ACME can never
+            # complete anyway. Devices trust it by installing the root once.
+            out.append(
+                "\nhttp://%s {\n\tredir https://%s{uri} permanent\n}\n"
+                "\nhttps://%s {\n\ttls internal\n\troute {\n%s%s\t\treverse_proxy %s\n\t}\n}\n"
+                % (host, host, host, auth, api, upstream)
+            )
+            continue
+
         tls_line = "\ttls internal\n" if mode == "internal" else ""
         out.append(
             "\nhttp://%s:8080 {\n\tredir https://%s{uri} permanent\n}\n"
