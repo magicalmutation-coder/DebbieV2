@@ -88,17 +88,20 @@ changes it.
 
 ## What a voice turn may do
 
-A turn is an agent job started without `autoApprove`, so any tool whose policy is
-`ask` is refused - and **every MCP tool is `ask`**. A person at a keyboard sees the
-approval dialog; a board in a room cannot, and `create_pull_request` from across the
-room is the example that shows why that is the right default. The agent still answers
-from what it knows, it just cannot act.
+A turn is an agent job started with **`autoApprove: true`** — the operator's
+decision on 2026-12-09, made once for this device. Every MCP tool is `ask`, and
+the dispatcher's gate auto-approves `ask` in an auto-approve run, so the board can
+call any connected server: context7, playwright, github (including writes),
+firecrawl. `allow`-policy tools work as before.
 
-`allow`-policy tools work normally. If the operator wants the board to read docs or
-search, the narrow change is a per-request allow-list in this app (the job already
-carries `tools`): send `autoApprove: false` plus an explicit read-only set, never a
-blanket `autoApprove`. Widening what a room can do should be a decision with a name
-on it, not a default.
+That is the same choice the dashboard's YOLO toggle makes, and it is worth saying
+plainly rather than implying the board is limited: **a voice turn can act.** The
+boundary is the MCP configuration and the `deny` overrides on the Tools page, not
+the approval bar. If that is ever too broad, the narrow shape is a per-request
+allow-list (the job already carries `tools`): send `autoApprove: false` plus an
+explicit read-only set such as `mcp__context7__query-docs` and
+`mcp__github__search_*`, never a blanket flag. Reverting is one line in
+`ask_agent()`.
 
 ## Tests
 

@@ -280,6 +280,11 @@ def ask_agent(text, timeout=AGENT_TIMEOUT):
     started = _call("/api/agent/jobs", {
         "objective": text,
         "maxSeconds": max(20, min(120, timeout)),
+        # The operator's decision (2026-12-09): a board in a room auto-approves.
+        # Every MCP tool is `ask`, so without this a voice turn can talk about the
+        # lights but cannot switch them - and it is the same choice the dashboard's
+        # YOLO toggle makes, made once, deliberately, for this device.
+        "autoApprove": True,
     }, "POST", timeout=25)
     job_id = str(started.get("id") or "")
     if not job_id:
