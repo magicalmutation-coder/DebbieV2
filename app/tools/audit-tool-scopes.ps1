@@ -42,7 +42,23 @@ foreach ($t in $list) {
     $bySource[$src][$g] = 1
 }
 
+""
 "tools: $($list.Count) in $(@($byGroup.Keys).Count) groups"
+
+# A duplicate name is the one failure this audit exists to make loud. Get-ToolByName
+# returns the FIRST match, so a name registered twice means the second implementation
+# is dead code - and it looks like it works, which is worse than a missing tool. The
+# self-test has this check, but it runs against a scratch instance that does not load
+# every module, so it can pass while the live registry collides.
+$dupes = @($list | Group-Object name | Where-Object { $_.Count -gt 1 })
+if ($dupes.Count) {
+    ""
+    "DUPLICATE tool names ($($dupes.Count)) - the first registration runs, the rest are dead:"
+    foreach ($d in $dupes) {
+        $sources = @($d.Group | ForEach-Object { if ($_.source) { [string]$_.source } else { 'core' } })
+        "  {0,-16} x{1}  from: {2}" -f $d.Name, $d.Count, ($sources -join ', ')
+    }
+}
 ""
 "group            tools  scope that contains it"
 "-----            -----  ----------------------"
@@ -73,4 +89,12 @@ if ($other.Count) {
 foreach ($s in $script:ToolScopes) {
     $g = $(if (@($s.groups).Count) { @($s.groups) -join ',' } else { 'everything (routed)' })
     "  {0,-8} {1,-28} {2}" -f $s.id, $g, $s.description
+}
+
+# Exit non-zero on a collision so this can gate a change: a name that resolves by
+# list order is a bug that no other check reliably sees.
+if ($dupes.Count) {
+    ""
+    "FAILED: $($dupes.Count) duplicate tool name(s) - see the list above"
+    exit 1
 }

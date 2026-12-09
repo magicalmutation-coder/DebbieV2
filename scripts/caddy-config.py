@@ -202,6 +202,19 @@ def site_blocks(sites):
             )
             continue
 
+        if mode == "auto":
+            # A public name with a real certificate. This has to listen on the
+            # standard ports: ACME HTTP-01 is fetched from port 80, and TLS-ALPN
+            # from 443, so a site on :8444 can never obtain a certificate no
+            # matter what Caddy is told. Both listeners are in this block, so
+            # Caddy does the redirect and the certificate itself.
+            out.append(
+                "\nhttp://%s {\n\tredir https://%s{uri} permanent\n}\n"
+                "\nhttps://%s {\n\troute {\n%s%s\t\treverse_proxy %s\n\t}\n}\n"
+                % (host, host, host, auth, api, upstream)
+            )
+            continue
+
         tls_line = "\ttls internal\n" if mode == "internal" else ""
         out.append(
             "\nhttp://%s:8080 {\n\tredir https://%s{uri} permanent\n}\n"
@@ -213,10 +226,15 @@ def site_blocks(sites):
 
 def main():
     sites = load_sites()
+    email = os.environ.get("PA_TLS_EMAIL", "").strip()
     header = (
         "{\n"
         "\tadmin 127.0.0.1:2019\n"
-        "\t# The internal CA and certificates live in the volume, so the LAN names\n"
+        # The ACME account address for a "tls": "auto" site. Without it Caddy still
+        # issues, but Let's Encrypt has nobody to warn when a renewal is about to
+        # fail, which is how a certificate expires silently three months later.
+        + (("\temail %s\n" % email) if email else "")
+        + "\t# The internal CA and certificates live in the volume, so the LAN names\n"
         "\t# keep the same certificate across container rebuilds.\n"
         "\tstorage file_system /data/caddy/storage\n"
         "}\n"
