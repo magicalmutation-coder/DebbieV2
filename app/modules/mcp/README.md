@@ -117,10 +117,10 @@ docker run --rm -v <app>/modules/mcp:/app/modules/mcp:ro \
   --entrypoint pwsh debbiev2:local -File /app/modules/mcp/test-mcp.ps1
 ```
 
-37 checks: the audit, both refusal shapes, a save that keeps the other entries, a
+47 checks: the audit, both refusal shapes, a save that keeps the other entries, a
 repair that disables rather than deletes, the tool policies, the manifest's tool
-list, and the route table. No server is spawned and the real `mcp.json` is never
-touched.
+list, the presets, and the route table. No server is spawned and the real
+`mcp.json` is never touched.
 
 Verified on Windows PowerShell 5.1, PowerShell 7, and `pwsh` inside the Debian
 image - the same script, no edits.

@@ -3704,8 +3704,14 @@ transcribes it, asks the agent, and speaks the answer back with Piper.
   all the protocol needs. Whisper and Piper are invoked as processes.
 - **A turn is an agent job**, not a chat completion: `POST /api/agent/jobs` with
   the shared token read from `GET /api/config` on loopback, then the job's `live`
-  text (falling back to the last `assistant` step). That is what lets the board
-  say "turn the hall light off" and have it happen.
+  text (falling back to the last `assistant` step). That is what makes an answer
+  informed by the agent's real context and tools rather than a bare completion. It
+  is also why a voice turn cannot *act* with an `ask` tool - see the policy note
+  below.
+- **No `autoApprove`**, so `ask`-policy tools are refused on a voice turn - and
+  every MCP tool is `ask`. Deliberate: a board in a room has no way to approve, and
+  "create a pull request" from across the room is the case that proves it. Widening
+  it means a named read-only allow-list per request, not a blanket flag.
 - **Endpointing is audio time, not wall-clock** (invariant 177): 20 frames of
   60 ms, so a burst of buffered frames behaves like real time and the test can
   drive the whole path without a board.

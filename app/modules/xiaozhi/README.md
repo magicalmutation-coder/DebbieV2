@@ -7,8 +7,9 @@ over a WebSocket. This app is the other end of that socket: it hears the speech
 It replaces DebbieBot v1's `server-modules/xiaozhi.js`, which did the same job in
 Node against a chat endpoint. The protocol is unchanged - it is the one the
 vendored firmware speaks (`main/protocols/websocket_protocol.cc`) - but a turn is
-now an **agent job**, so "turn the hall light off" is a real tool call rather than
-a chat completion.
+now an **agent job**, so the board reaches the agent and its tools rather than a
+bare chat completion. Which of those tools it may actually use is the policy note
+below.
 
 ## The two URLs
 
@@ -84,6 +85,20 @@ changes it.
 |---|---|---|
 | `xiaozhi_status` | allow | listener state, connected boards, which pieces are installed, last event |
 | `xiaozhi_say` | **ask** | speak a sentence on every connected board |
+
+## What a voice turn may do
+
+A turn is an agent job started without `autoApprove`, so any tool whose policy is
+`ask` is refused - and **every MCP tool is `ask`**. A person at a keyboard sees the
+approval dialog; a board in a room cannot, and `create_pull_request` from across the
+room is the example that shows why that is the right default. The agent still answers
+from what it knows, it just cannot act.
+
+`allow`-policy tools work normally. If the operator wants the board to read docs or
+search, the narrow change is a per-request allow-list in this app (the job already
+carries `tools`): send `autoApprove: false` plus an explicit read-only set, never a
+blanket `autoApprove`. Widening what a room can do should be a decision with a name
+on it, not a default.
 
 ## Tests
 
