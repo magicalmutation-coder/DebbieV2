@@ -2,7 +2,7 @@
   "name": "mcp",
   "label": "MCP Servers",
   "description": "The MCP servers the agent may use: which are configured, which are connected and how many tools each contributes, and why any enabled server cannot run on this host. Saves are validated - a Windows executable on a Linux host, a missing binary or an unreadable token file is refused with the reason instead of being written and silently failing at boot.",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "enabledByDefault": true,
   "toolsFunction": "Get-McpTools",
   "routes": true,

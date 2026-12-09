@@ -3748,9 +3748,11 @@ honest one.
 - **Saves are validated.** `windows-command` (a `C:\...` path, `.exe/.cmd/.bat/.ps1`,
   or `cmd`/`powershell` on Linux), `missing-command` (no such file, or not on
   `PATH`) and `windows-file-ref` (an env value like `{file:C:/...}`) are **errors**
-  and refuse the save; a `{file:...}` that does not exist yet is a warning, because
-  the client drops it silently at spawn and the server then looks unauthenticated.
-  Relative commands resolve against the app root, which is the spawn directory.
+  and refuse the save. An **enabled** entry whose `{file:...}` cannot be read is an
+  error too: the client drops the value at spawn and the server answers 401 looking
+  unauthenticated. A **disabled** entry is the legitimate "waiting for its key"
+  state and only warns. Relative commands resolve against the app root, which is the
+  spawn directory.
 - **Repair disables, never guesses.** `mcp_repair` switches off every *enabled*
   server that cannot run and records the reason in `jobs\mcp-state.json`; it does
   not substitute a "close enough" command. Already-disabled entries are left alone,
@@ -7795,6 +7797,14 @@ marker and on "The Strange Little Girl isn't here!", 20+ times. Fixed (invariant
      PowerShell 5.1, which writes a BOM: use `utf8NoBOM` or
      `[IO.File]::WriteAllText`. Any JSON an external process reads is a candidate
      for the same silent failure.
+181. **A warning is not a gate, and "enabled" is half the question.** `mcp_save`
+     treated an unreadable `{file:...}` as a warning, so an **enabled** server whose
+     token file was missing saved cleanly; at spawn the client drops an unreadable
+     value and the server answers 401 - the silent failure the module exists to
+     prevent, one layer lower. Severity now depends on whether the entry will run:
+     enabled and unreadable is an error, disabled is a warning ("waiting for its
+     key"). Any "is this safe to save?" rule that ignores whether the thing will run
+     has answered only half of it.
 
 ---
 

@@ -90,7 +90,7 @@ function Test-McpCommandShape {
     #
     # Severity decides what save does: an error refuses the save, a warning is
     # reported and allowed (a token file may legitimately be created later).
-    param([string]$Command, $ArgList, $Env, [string]$Root = '')
+    param([string]$Command, $ArgList, $Env, [string]$Root = '', [bool]$Enabled = $true)
 
     $problems = @()
     $cmd = ([string]$Command).Trim()
@@ -168,10 +168,20 @@ function Test-McpCommandShape {
                         message  = ("{0} reads a Windows path ('{1}') that this host cannot open" -f $pair.Name, $ref)
                     }
                 } elseif (-not (Test-Path -LiteralPath $ref)) {
+                    # An enabled server with an unreadable {file:} is guaranteed to
+                    # start without its credential: the client skips the value and
+                    # the server answers 401 or fails its handshake. That is the
+                    # silent failure this app exists to remove, so it is refused.
+                    # A disabled entry may legitimately be waiting for a key, and
+                    # that stays a warning.
                     $problems += [pscustomobject]@{
                         code     = 'unreadable-file-ref'
-                        severity = 'warning'
-                        message  = ("{0} points at '{1}', which does not exist yet; the value is dropped silently at spawn" -f $pair.Name, $ref)
+                        severity = $(if ($Enabled) { 'error' } else { 'warning' })
+                        message  = $(if ($Enabled) {
+                            ("{0} points at '{1}', which does not exist - an enabled server would start without it and look unauthenticated; create the file or disable the entry" -f $pair.Name, $ref)
+                        } else {
+                            ("{0} points at '{1}', which does not exist yet; the value is dropped silently at spawn" -f $pair.Name, $ref)
+                        })
                     }
                 }
             }
@@ -206,6 +216,9 @@ function Get-McpPresets {
     $rows = @()
     foreach ($p in @($doc.presets)) {
         if (-not $p -or -not $p.name) { continue }
+        # "baked" is about the image carrying the binary, so it is judged from the
+        # command alone; the env problems are still listed for the reader.
+        $cmdProblems = @(Test-McpCommandShape -Command $p.command -ArgList @() -Env $null -Root $Root)
         $problems = @(Test-McpCommandShape -Command $p.command -ArgList $p.args -Env $p.env -Root $Root)
         $rows += [pscustomobject]@{
             name     = [string]$p.name
@@ -216,7 +229,7 @@ function Get-McpPresets {
             env      = $p.env
             enabled  = [bool]$p.enabled
             note     = [string]$p.note
-            baked    = (@(Get-McpProblems $problems).Count -eq 0)
+            baked    = (@(Get-McpProblems $cmdProblems).Count -eq 0)
             problems = @($problems)
         }
     }
@@ -247,7 +260,7 @@ function Get-McpAudit {
     $rows = @()
     foreach ($s in @(Get-McpServers $Root)) {
         if (-not $s) { continue }
-        $problems = @(Test-McpCommandShape -Command $s.command -ArgList $s.args -Env $s.env -Root $Root)
+        $problems = @(Test-McpCommandShape -Command $s.command -ArgList $s.args -Env $s.env -Root $Root -Enabled ([bool]$s.enabled))
         $l = $byName[[string]$s.name]
         $rec = $state.servers[[string]$s.name]
         $rows += [pscustomobject]@{
@@ -292,7 +305,7 @@ function Save-McpChecked {
         throw ("'{0}' is not a usable server name - lower-case letters, digits, dot, dash" -f $Entry.name)
     }
 
-    $problems = @(Test-McpCommandShape -Command $Entry.command -ArgList $Entry.args -Env $Entry.env -Root $Root)
+    $problems = @(Test-McpCommandShape -Command $Entry.command -ArgList $Entry.args -Env $Entry.env -Root $Root -Enabled ([bool]$(if ($null -ne $Entry.enabled) { $Entry.enabled } else { $true })))
     $errors = @(Get-McpProblems $problems)
     if ($errors.Count) {
         throw (($errors | ForEach-Object { $_.message }) -join '; ')
@@ -338,7 +351,7 @@ function Repair-Mcp {
         # would report an action, bump the history and make a clean config look
         # like it kept failing.
         if (-not $s.enabled) { continue }
-        $problems = @(Test-McpCommandShape -Command $s.command -ArgList $s.args -Env $s.env -Root $Root)
+        $problems = @(Test-McpCommandShape -Command $s.command -ArgList $s.args -Env $s.env -Root $Root -Enabled ([bool]$s.enabled))
         $errors = @(Get-McpProblems $problems)
         if (-not $errors.Count) { continue }
 
@@ -414,7 +427,7 @@ function Invoke-ModuleRoute {
             return $true
         }
         'POST check' {
-            $problems = @(Test-McpCommandShape -Command ([string]$Body.command) -ArgList $Body.args -Env $Body.env -Root $root)
+            $problems = @(Test-McpCommandShape -Command ([string]$Body.command) -ArgList $Body.args -Env $Body.env -Root $root -Enabled ([bool]$(if ($null -ne $Body.enabled) { $Body.enabled } else { $true })))
             $errors = @(Get-McpProblems $problems)
             Send-JsonResponse $Ctx ([pscustomobject]@{
                 ok       = ($errors.Count -eq 0)

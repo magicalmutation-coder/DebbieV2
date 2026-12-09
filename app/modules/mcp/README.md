@@ -22,7 +22,7 @@ that was simply switched off. That is why `mcp_audit` exists.
 | `windows-command` | error | a `C:\...` path, `.exe/.cmd/.bat/.ps1`, or `cmd`/`powershell` on a Linux host |
 | `missing-command` | error | a path that does not exist, or a bare name that is not on `PATH` |
 | `windows-file-ref` | error | an env value like `{file:C:/...}` this host cannot open |
-| `unreadable-file-ref` | warning | the file is missing *yet* - the client drops the value silently at spawn, so it is reported but not refused |
+| `unreadable-file-ref` | **error when the entry is enabled**, warning when disabled | the client drops an unreadable `{file:...}` at spawn, so an enabled server would start without its credential and answer 401; a disabled one may be waiting for the key |
 | `no-command` | error | the entry has no command at all |
 
 Relative paths are resolved against the app root, because that is the directory the
@@ -62,11 +62,12 @@ check or break later. It also means `missing-command` checks the file that is
 actually executed.
 
 The two key-bearing presets (`firecrawl`, `github`) point at a `{file:...}` in
-`/data`. If that file is absent the module reports **`unreadable-file-ref` as a
-warning**, not an error: an entry whose key has not been created yet is a real
-state, and refusing the save would only make the operator hide the entry. The
-client drops an unreadable value at spawn, so the symptom would otherwise be
-"unauthenticated" with nothing saying why.
+`/data`. An **enabled** entry whose file is absent is **refused**: the client drops
+an unreadable value at spawn, so the server would start without its credential and
+answer 401 - the silent failure this app exists to remove, one layer lower. A
+**disabled** entry is the different, legitimate state ("installed, waiting for a
+key"): that is a warning, and saving it is allowed so the entry can exist before the
+key does. The pane shows the warning either way.
 
 The GitHub preset relies on a verified detail of `mcp-remote@0.18.1`: header values
 are environment-substituted **after** all headers are collected, so

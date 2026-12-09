@@ -145,13 +145,41 @@ try {
     Check 'the new entry kept its argument' (@($doc.servers | Where-Object { $_.name -eq 'added' })[0].args -join ',') '--serve'
     Check 'nothing else was dropped' (@($doc.servers | Where-Object { $_.name -eq 'perplexity' }).Count) 1
 
+    "--- a missing credential: refused when enabled, warned when disabled ---"
+    $credErr = ''
+    try {
+        $null = Save-McpChecked -Root $root -Entry ([pscustomobject]@{
+            name    = 'credserver'
+            command = 'bin/mcpserver'
+            args    = @()
+            env     = @{ GITHUB_TOKEN = '{file:/no/such/token}' }
+            enabled = $true
+        }) -Agent $null
+        $credErr = 'saved'
+    } catch { $credErr = $_.Exception.Message }
+    CheckTrue 'an enabled entry with a missing token file is refused' ($credErr -like '*does not exist*') $credErr
+
+    $waiting = $null
+    $waitErr = ''
+    try {
+        $waiting = Save-McpChecked -Root $root -Entry ([pscustomobject]@{
+            name    = 'waiting'
+            command = 'bin/mcpserver'
+            args    = @()
+            env     = @{ GITHUB_TOKEN = '{file:/no/such/token}' }
+            enabled = $false
+        }) -Agent $null
+    } catch { $waitErr = $_.Exception.Message }
+    CheckTrue 'a disabled entry may wait for its key' ($null -ne $waiting -and -not $waitErr)
+    Check 'and it is reported as a warning' @($waiting.warnings).Count 1
+
     "--- repair disables rather than deletes ---"
     $repair = Repair-Mcp -Root $root -Agent $null
     Check 'three servers were acted on' @($repair.actions).Count 3
     Check 'all of them disabled' (@($repair.actions | Where-Object { $_.action -eq 'disabled' }).Count) 3
 
     $after = Get-McpAudit -Agent $null -Root $root
-    Check 'the config still holds every server' @($after.servers).Count 6
+    Check 'the config still holds every server' @($after.servers).Count 7
     Check 'nothing enabled is broken now' $after.broken 0
     $perpAfter = @($after.servers | Where-Object { $_.name -eq 'perplexity' })[0]
     CheckTrue 'the disabled one keeps the reason' ($perpAfter.disabledReason -like '*Windows executable*') $perpAfter.disabledReason
@@ -203,7 +231,7 @@ try {
     function global:Send-JsonResponse { param($Ctx, $Obj, $Code = 200) $global:mcpTestReply = $Obj }
     $global:mcpTestReply = $null
     CheckTrue 'the module claims its own paths' ((Invoke-ModuleRoute -S $null -Ctx ([pscustomobject]@{}) -Path '/api/modules/mcp/state' -Method 'GET') -eq $true)
-    CheckTrue 'and answers the state route' ($null -ne $global:mcpTestReply -and @($global:mcpTestReply.servers).Count -eq 6)
+    CheckTrue 'and answers the state route' ($null -ne $global:mcpTestReply -and @($global:mcpTestReply.servers).Count -eq 7)
     $global:mcpTestReply = $null
     CheckTrue 'it answers the presets route' ((Invoke-ModuleRoute -S $null -Ctx ([pscustomobject]@{}) -Path '/api/modules/mcp/presets' -Method 'GET') -eq $true)
     CheckTrue 'with the four presets' ($null -ne $global:mcpTestReply -and @($global:mcpTestReply.presets).Count -eq 4)
