@@ -91,6 +91,10 @@ Check 'fs_read inside files' (Test-ToolInScope 'fs_read' @('files')) $true
 Check 'tools_search always'  (Test-ToolInScope 'tools_search' @('mail')) $true
 Check 'time always'          (Test-ToolInScope 'time' @('comms')) $true
 Check 'auto takes everything' (Test-ToolInScope 'fs_read' @()) $true
+# A blank entry is not a family: it used to match nothing and refuse every tool,
+# which stopped the games tick every five minutes with "scope ()".
+Check 'blank entry is unrestricted' (Test-ToolInScope 'games_tick' @('')) $true
+Check 'blank plus a real family still filters' (Test-ToolInScope 'fs_read' @('', 'web')) $false
 
 ""
 if ($fail -gt 0) { "FAILED: $fail check(s)"; exit 1 }

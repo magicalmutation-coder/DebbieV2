@@ -678,12 +678,16 @@ function Resolve-ToolScope {
 function Test-ToolInScope {
     # One tool against a scope. An empty group list means `auto`, which takes
     # everything; the always-list applies to every scope including auto.
+    #
+    # Blank entries are not families. A scope list that contained "" used to match
+    # no family at all and refuse every tool, which silently stopped the games tick
+    # every five minutes. A blank entry means the same as no entry: unrestricted.
     param([string]$ToolName, $ScopeGroups)
 
     $n = ([string]$ToolName).Trim()
     if (-not $n) { return $false }
     if ($script:ToolScopeAlways -contains $n) { return $true }
-    $groups = @($ScopeGroups)
+    $groups = @(@($ScopeGroups) | Where-Object { $_ -and ([string]$_).Trim() })
     if (-not $groups.Count) { return $true }
     return ($groups -contains (Get-ToolGroup $n))
 }
