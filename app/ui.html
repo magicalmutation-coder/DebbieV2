@@ -567,6 +567,12 @@ section.card.agent.drop{outline:2px dashed rgba(167,139,250,.6);outline-offset:3
 /* follow-up turns and trash */
 .continuebar{display:none;gap:9px;align-items:flex-start;margin-top:8px}
 .continuebar.show{display:flex}
+/* Follow-on chips: one line under the transcript, built from the tools the run
+   used. A click fills the follow-up box and continues the same transcript, so
+   "reply to that" still refers to the email the agent just read. */
+.suggest{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:2px}
+.suggest .slabel{font:10px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:#7c8b9a;padding-right:2px}
+.suggest .btn{font-size:11.5px;padding:4px 9px}
 #agTurn{
   flex:1 1 240px;resize:vertical;background:rgba(0,0,0,.36);color:var(--txt);
   border:1px solid var(--line);border-radius:9px;padding:8px 10px;
@@ -4973,6 +4979,54 @@ function setCrewChannel(slug) {
   loadTeam();
 }
 
+// Follow-on chips. They are driven by the tools the run used, not by its words: a
+// mail answer and a code answer need different offers, and the step list is the
+// only honest record of which happened. A chip is a prompt, not a hidden action -
+// it fills the follow-up box and continues the same transcript, so "that email"
+// still means the one the agent just read.
+function agentSuggestions(job) {
+  const used = new Set();
+  for (const s of arr(job && job.steps)) {
+    const n = String(s.tool || "");
+    if (!n) continue;
+    used.add(n);
+    if (n.indexOf("mcp__") === 0) used.add(String(n.split("__")[1] || ""));
+  }
+  const has = re => [...used].some(n => re.test(n));
+  const out = [];
+  if (has(/^mail_/)) {
+    out.push({ label: "reply", prompt: "Reply to that email in my voice and show me the draft before sending." });
+    out.push({ label: "unsubscribe", prompt: "Find the unsubscribe link in that email, open it, and tell me what it offers." });
+    out.push({ label: "ignore sender", prompt: "From now on ignore mail from that sender - set that up and tell me exactly what rule you made." });
+    out.push({ label: "mark important", prompt: "Mark that email as important." });
+    out.push({ label: "remind me", prompt: "Add a reminder to follow that email up tomorrow at 9." });
+    out.push({ label: "calendar", prompt: "Create a calendar event from the details in that email." });
+  }
+  if (has(/^wa_/)) {
+    out.push({ label: "reply", prompt: "Reply to that WhatsApp message." });
+    out.push({ label: "remind me", prompt: "Remind me to reply to that WhatsApp message in an hour." });
+    out.push({ label: "mute chat", prompt: "Mute notifications for that WhatsApp chat." });
+  }
+  if (job && job.schedule) {
+    out.push({ label: "run now", prompt: "Run that routine now." });
+    out.push({ label: "change the time", prompt: "Change that routine's schedule - ask me for the new days and time." });
+  }
+  return out;
+}
+
+function renderAgentSuggestions(job) {
+  const box = $("agStepsBox");
+  if (!box) return;
+  if (String((job && job.status) || "") !== "done") return;
+  const list = agentSuggestions(job);
+  if (!list.length) return;
+  const row = document.createElement("div");
+  row.className = "suggest";
+  row.innerHTML = '<span class="slabel">next</span>' + list.map(s =>
+    `<button class="btn small" data-suggest="${esc(s.prompt)}">${esc(s.label)}</button>`).join("");
+  box.appendChild(row);
+}
+
 function renderAgentJob(job) {
   const box = $("agStepsBox");
   if (!box || !job) return;
@@ -5034,6 +5088,7 @@ function renderAgentJob(job) {
     : "";
 
   box.innerHTML = (html + live) || wizEmpty("agent", "no steps yet");
+  renderAgentSuggestions(job);
   if (job.secondOpinion) {
     const so = job.secondOpinion;
     const k = "so:" + job.id;
@@ -6075,6 +6130,17 @@ function voiceStartWake() {
 }
 $("agContinueBtn").addEventListener("click", agentContinue);
 $("agSpeakBtn").addEventListener("click", agentSpeakLast);
+// A chip is a follow-up, not a second kind of action: it drops its prompt into
+// the same box the person would type in, then continues the transcript. Delegated
+// to the document so a re-render of the step list cannot detach it.
+document.addEventListener("click", ev => {
+  const b = ev.target && ev.target.closest ? ev.target.closest("[data-suggest]") : null;
+  if (!b) return;
+  const turn = $("agTurn");
+  if (!turn) return;
+  turn.value = b.dataset.suggest || "";
+  agentContinue();
+});
 $("agTurnAttach").addEventListener("click", () => $("agTurnFiles").click());
 $("agTurnFiles").addEventListener("change", async ev => {
   for (const f of [...ev.target.files]) {
