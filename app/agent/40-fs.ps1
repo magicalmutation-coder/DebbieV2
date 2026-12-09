@@ -25,14 +25,15 @@ function Test-AgentWriteAllowed {
     param($A, [string]$FullPath, [string]$Base = '')
 
     if (-not $A) { return $true }
-    $full = [System.IO.Path]::GetFullPath($FullPath).TrimEnd('\')
+    $sep = [System.IO.Path]::DirectorySeparatorChar
+    $full = [System.IO.Path]::GetFullPath($FullPath).TrimEnd([char[]]@('\', '/'))
     $roots = @($A.Workspace)
     if ($Base) { $roots += $Base }
     foreach ($r in $roots) {
         if (-not $r) { continue }
-        $ws = [System.IO.Path]::GetFullPath($r).TrimEnd('\')
+        $ws = [System.IO.Path]::GetFullPath($r).TrimEnd([char[]]@('\', '/'))
         if ($full.Equals($ws, [StringComparison]::OrdinalIgnoreCase) -or
-            $full.StartsWith($ws + '\', [StringComparison]::OrdinalIgnoreCase)) {
+            $full.StartsWith($ws + $sep, [StringComparison]::OrdinalIgnoreCase)) {
             return $true
         }
     }
@@ -112,7 +113,11 @@ function Resolve-AgentPath {
 
     $p = $Path
     if (-not $p) { $p = '.' }
-    $p = $p -replace '/', '\'
+    # Normalise to THIS platform's separator. This used to force '\', which on Linux
+    # left a backslash inside the path; the root check then never matched and every
+    # write was refused as "outside the app folder" even when it was plainly inside.
+    $sep = [System.IO.Path]::DirectorySeparatorChar
+    $p = $p.Replace('\', $sep).Replace('/', $sep)
 
     $baseDir = $A.Workspace
     if ($Base) { $baseDir = $Base }
@@ -129,9 +134,9 @@ function Resolve-AgentPath {
 
     foreach ($rootPath in @($A.Root, $A.Workspace, $baseDir)) {
         if (-not $rootPath) { continue }
-        $root = [System.IO.Path]::GetFullPath($rootPath).TrimEnd('\')
+        $root = [System.IO.Path]::GetFullPath($rootPath).TrimEnd([char[]]@('\', '/'))
         if ($full.Equals($root, [StringComparison]::OrdinalIgnoreCase) -or
-            $full.StartsWith($root + '\', [StringComparison]::OrdinalIgnoreCase)) {
+            $full.StartsWith($root + $sep, [StringComparison]::OrdinalIgnoreCase)) {
             return $full
         }
     }
@@ -141,7 +146,7 @@ function Resolve-AgentPath {
 function Get-AgentRelPath {
     param($A, [string]$FullPath)
 
-    $root = [System.IO.Path]::GetFullPath($A.Root).TrimEnd('\') + '\'
+    $root = [System.IO.Path]::GetFullPath($A.Root).TrimEnd([char[]]@('\', '/')) + [System.IO.Path]::DirectorySeparatorChar
     $full = [System.IO.Path]::GetFullPath($FullPath)
     if ($full.StartsWith($root, [StringComparison]::OrdinalIgnoreCase)) {
         return $full.Substring($root.Length)
