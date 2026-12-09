@@ -433,7 +433,7 @@ function Select-ToolGroups {
     $toolTop = @($perTool | Sort-Object -Property @{ Expression = { $_.score }; Descending = $true }, @{ Expression = { $_.name } } |
             Select-Object -First 6)
     return [pscustomobject]@{
-        groups = [string[]]@($top | ForEach-Object { $_.group })
+        groups = [string[]]@($top | ForEach-Object { $_.group } | Where-Object { $_ -and ([string]$_).Trim() })
         tools  = [string[]]@($toolTop | ForEach-Object { $_.name })
         why    = ('matched ' + (($top | ForEach-Object { $_.group + '(' + [Math]::Round($_.score, 1) + ')' }) -join ', '))
     }

@@ -69,7 +69,11 @@ function Invoke-AgentTool {
     # so exposure alone would be a suggestion rather than a boundary. This is the
     # gate that makes it one.
     try {
-        $scopeGroups = @($Job.toolScopeGroups)
+        # Blank entries are not a family. An empty string in the scope list used to
+        # mean "matches nothing", which refused every tool in a scheduled run - the
+        # games tick died every five minutes with "outside this chat's tool scope ()".
+        # A scope with no *named* group is `auto`: no restriction.
+        $scopeGroups = @($Job.toolScopeGroups | Where-Object { $_ -and ([string]$_).Trim() })
         if ($scopeGroups.Count -and -not (Test-ToolInScope $Name $scopeGroups)) {
             try { Write-ToolRouteLog ('refused out-of-scope tool ' + $Name + ' (scope ' + ($scopeGroups -join ',') + ')') } catch { }
             return ($Name + ' is outside this chat''s tool scope (' + ($scopeGroups -join ', ') + '), so it was not run. ' +

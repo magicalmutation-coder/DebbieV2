@@ -246,6 +246,12 @@ def main():
         # issues, but Let's Encrypt has nobody to warn when a renewal is about to
         # fail, which is how a certificate expires silently three months later.
         + (("\temail %s\n" % email) if email else "")
+        # A "tls": "auto" site should ask Let's Encrypt directly. Caddy's default
+        # order tries ZeroSSL first, and a ZeroSSL failure is reported only in the
+        # log - one issuer, one failure mode, is easier to reason about on a host
+        # where 443 may or may not reach us.
+        + ("\tacme_ca https://acme-v02.api.letsencrypt.org/directory\n"
+           if any(str(s.get("tls", "")).lower() == "auto" for s in sites) else "")
         + "\t# The internal CA and certificates live in the volume, so the LAN names\n"
         "\t# keep the same certificate across container rebuilds.\n"
         "\tstorage file_system /data/caddy/storage\n"
