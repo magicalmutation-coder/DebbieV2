@@ -398,6 +398,28 @@ function Select-ToolGroups {
         $scores[$g] = [double]$scores[$g] + $boost[$g]
     }
 
+    # A named MCP server is a request for that server's tools. Without this,
+    # "browse example.com with playwright" scored web + browser, and the
+    # mcp__playwright__* tools - the ones for the server actually named - were
+    # outside the scope, so the model had to explain it could not reach them.
+    # The boost is only for an explicit name or "mcp"; a plain "browse the web"
+    # still prefers the native browser family, which is the cheaper schema.
+    $named = $false
+    if ($t -match 'mcp__|\bmcp\b') { $named = $true }
+    if (-not $named) {
+        foreach ($g in @($catalog | Where-Object { $_.group -eq 'mcp' })) {
+            foreach ($k in @($g.keywords)) {
+                if ([string]$k -eq 'mcp') { continue }
+                if ($t -match ('\b' + [regex]::Escape([string]$k) + '\b')) { $named = $true; break }
+            }
+            if ($named) { break }
+        }
+    }
+    if ($named) {
+        if (-not $scores.ContainsKey('mcp')) { $scores['mcp'] = 0.0 }
+        $scores['mcp'] = [double]$scores['mcp'] + 6
+    }
+
     $ranked = @()
     foreach ($g in @($scores.Keys)) {
         if ([double]$scores[$g] -gt 0) {
