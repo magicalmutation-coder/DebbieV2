@@ -36,7 +36,7 @@
       ],
       "env": { "PLAYWRIGHT_BROWSERS_PATH": "/ms-playwright" },
       "enabled": true,
-      "note": "@playwright/mcp pins playwright-core 1.66.0-alpha-2026-11-18 while /ms-playwright is the 1.60 tree (chromium-1255). PLAYWRIGHT_BROWSERS_PATH only relocates the registry; the core still looks for the revision it expects, so --executable-path names the binary directly and bypasses that lookup. Verified: 25 tools. If the browser directory changes, run ls /ms-playwright rather than trusting this number."
+      "note": "@playwright/mcp pins playwright-core 1.66.0-alpha-2026-11-18 while /ms-playwright is the 1.60 tree (chromium-1255). PLAYWRIGHT_BROWSERS_PATH only relocates the registry; the core still looks for the revision it expects, so --executable-path names the binary directly and bypasses that lookup. Verified past tools/list: a real browser_navigate + browser_snapshot to https://example.com returned 'Example Domain', so the 1.66 client works against 1255 and no second browser is needed. If the directory changes, run ls /ms-playwright rather than trusting this number."
     },
     {
       "name": "github",
