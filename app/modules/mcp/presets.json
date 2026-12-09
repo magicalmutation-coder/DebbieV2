@@ -1,0 +1,53 @@
+{
+  "_comment": "Entries the image bakes. Apply one through mcp_save (the pane's apply button does the same POST), which validates the command before writing - a preset is data, not a bypass. Paths are absolute on purpose: node on PATH is 18 for StarLanes, so a global shim run by name would use the wrong runtime.",
+  "node": "/opt/node20/bin/node",
+  "nodeModules": "/opt/node20/lib/node_modules",
+  "presets": [
+    {
+      "name": "context7",
+      "label": "Context7 - library documentation",
+      "package": "@upstash/context7-mcp@4.9.8",
+      "command": "/opt/node20/bin/node",
+      "args": ["/opt/node20/lib/node_modules/@upstash/context7-mcp/dist/index.js"],
+      "env": {},
+      "enabled": true,
+      "note": "requires node >= 20.18.1. No key needed; CONTEXT7_API_KEY only raises rate limits."
+    },
+    {
+      "name": "firecrawl",
+      "label": "Firecrawl - web search and scrape",
+      "package": "firecrawl-mcp@3.20.0",
+      "command": "/opt/node20/bin/node",
+      "args": ["/opt/node20/lib/node_modules/firecrawl-mcp/dist/index.js"],
+      "env": { "FIRECRAWL_API_KEY": "{file:/data/firecrawl-key}" },
+      "enabled": false,
+      "note": "3.20.0 is the newest release whose engines allow node 20 (3.36.0 and later need >= 22). Ships disabled until /data/firecrawl-key exists; the module reports the missing file as a warning rather than refusing the save."
+    },
+    {
+      "name": "playwright",
+      "label": "Playwright - browser automation",
+      "package": "@playwright/mcp@0.0.86",
+      "command": "/opt/node20/bin/node",
+      "args": ["/opt/node20/lib/node_modules/@playwright/mcp/cli.js", "--headless", "--isolated"],
+      "env": { "PLAYWRIGHT_BROWSERS_PATH": "/ms-playwright" },
+      "enabled": true,
+      "note": "@playwright/mcp pins playwright-core 1.66.0-alpha-2026-11-18, whose chromium revision may not be the one already in /ms-playwright (chromium-1255). Install beside it, never replace it: PLAYWRIGHT_BROWSERS_PATH=/ms-playwright /opt/node20/bin/npx playwright@1.66.0-alpha-2026-11-18 install chromium"
+    },
+    {
+      "name": "github",
+      "label": "GitHub - remote server via mcp-remote",
+      "package": "mcp-remote@0.18.1",
+      "command": "/opt/node20/bin/node",
+      "args": [
+        "/opt/node20/lib/node_modules/mcp-remote/dist/proxy.js",
+        "https://api.githubcopilot.com/mcp/",
+        "--header",
+        "Authorization: Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}",
+        "--no-oauth"
+      ],
+      "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "{file:/data/github-token}" },
+      "enabled": false,
+      "note": "mcp-client is stdio only, so the remote endpoint goes through a bridge. mcp-remote substitutes ${VAR} inside header values after collecting them, so the token stays in a file; --no-oauth stops it starting an interactive sign-in in a headless container. Ships disabled until /data/github-token exists."
+    }
+  ]
+}

@@ -30,6 +30,7 @@ New-Item -ItemType Directory -Path $binDir -Force | Out-Null
 
 Copy-Item (Join-Path (Join-Path (Join-Path $src 'modules') 'mcp') 'mcp.psm1') $modDir -Force
 Copy-Item (Join-Path (Join-Path (Join-Path $src 'modules') 'mcp') 'module.json') $modDir -Force
+Copy-Item (Join-Path (Join-Path (Join-Path $src 'modules') 'mcp') 'presets.json') $modDir -Force
 Copy-Item (Join-Path $src 'mcp-client.psm1') $root -Force
 
 # A command that exists and does not look like a Windows executable.
@@ -173,6 +174,28 @@ try {
     Check 'the manifest lists the same four tool names' ((@($manifest.tools) | Sort-Object) -join ',') ((@($tools | ForEach-Object { $_.name }) | Sort-Object) -join ',')
     Check 'the manifest declares the tools function' $manifest.toolsFunction 'Get-McpTools'
 
+    "--- the presets ---"
+    $pre = Get-McpPresets -Root $root
+    Check 'four presets are listed' @($pre.presets).Count 4
+    Check 'each has a command, a package and a note' (@($pre.presets | Where-Object { $_.command -and $_.package -and $_.note }).Count) 4
+    Check 'the preset names are unique' (@($pre.presets | Select-Object -ExpandProperty name -Unique).Count) 4
+    CheckTrue 'every preset runs through an absolute interpreter' (@($pre.presets | Where-Object { -not ([string]$_.command).StartsWith('/') }).Count -eq 0)
+
+    $gh = @($pre.presets | Where-Object { $_.name -eq 'github' })[0]
+    CheckTrue 'the github preset does not put a token in its arguments' (-not (($gh.args -join ' ') -match 'Bearer [A-Za-z0-9]'))
+    CheckTrue 'it takes the token from a file' ([string]$gh.env.GITHUB_PERSONAL_ACCESS_TOKEN -like '{file:*')
+
+    # The gate is the gate for presets too: this one names a command that exists on
+    # no host, so it must be refused rather than written and left to fail at boot.
+    $unbaked = ''
+    try {
+        $null = Save-McpChecked -Root $root -Entry ([pscustomobject]@{
+            name = 'unbaked'; command = '/nonexistent/node'; args = @(); env = @{}
+        }) -Agent $null
+        $unbaked = 'saved'
+    } catch { $unbaked = $_.Exception.Message }
+    CheckTrue 'an unbaked preset is refused like any other entry' ($unbaked -like '*does not exist*') $unbaked
+
     "--- the route table ---"
     # http.psm1 is the app's real responder; a stub here lets the route be called
     # without a live context, and only asserts what the module decides: which paths
@@ -181,6 +204,9 @@ try {
     $global:mcpTestReply = $null
     CheckTrue 'the module claims its own paths' ((Invoke-ModuleRoute -S $null -Ctx ([pscustomobject]@{}) -Path '/api/modules/mcp/state' -Method 'GET') -eq $true)
     CheckTrue 'and answers the state route' ($null -ne $global:mcpTestReply -and @($global:mcpTestReply.servers).Count -eq 6)
+    $global:mcpTestReply = $null
+    CheckTrue 'it answers the presets route' ((Invoke-ModuleRoute -S $null -Ctx ([pscustomobject]@{}) -Path '/api/modules/mcp/presets' -Method 'GET') -eq $true)
+    CheckTrue 'with the four presets' ($null -ne $global:mcpTestReply -and @($global:mcpTestReply.presets).Count -eq 4)
     CheckTrue 'and declines a foreign one' ((Invoke-ModuleRoute -S $null -Ctx ([pscustomobject]@{}) -Path '/api/modules/other/state' -Method 'GET') -eq $false)
 } finally {
     Remove-Module mcp -Force -ErrorAction SilentlyContinue

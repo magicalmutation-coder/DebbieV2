@@ -63,6 +63,15 @@
   </div>
 
   <div class="card">
+    <div class="k" style="margin-bottom:8px">baked in the image</div>
+    <table>
+      <thead><tr><th>server</th><th>package</th><th>state</th><th></th></tr></thead>
+      <tbody id="presets"><tr><td colspan="4" class="sub">none</td></tr></tbody>
+    </table>
+    <div class="note" id="presetnote" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
     <div class="k" style="margin-bottom:8px">add or replace a server</div>
     <div class="row" style="margin-bottom:8px">
       <input type="text" id="name" placeholder="name (lower-case)" style="max-width:200px">
@@ -144,9 +153,41 @@ function render(s){
   }
 }
 
+async function loadPresets(){
+  let p;
+  try { p = await (await fetch(BASE + '/presets', {cache:'no-store'})).json(); }
+  catch(e){ return; }
+  const rows = (p.presets || []).map((x) =>
+    '<tr><td>' + x.label + '<div class="sub">' + x.name + '</div></td>' +
+    '<td>' + x.package + '</td>' +
+    '<td>' + (x.baked ? '<span class="ok">baked</span>' : '<span class="bad">not baked</span>') + '</td>' +
+    '<td><button class="sm" data-apply="' + x.name + '">apply</button></td></tr>'
+  ).join('');
+  el('presets').innerHTML = rows || '<tr><td colspan="4" class="sub">none</td></tr>';
+  for (const b of el('presets').querySelectorAll('button[data-apply]')) {
+    b.onclick = () => applyPreset(b.dataset.apply);
+  }
+}
+
+async function applyPreset(name){
+  const p = await (await fetch(BASE + '/presets', {cache:'no-store'})).json();
+  const x = (p.presets || []).find((y) => y.name === name);
+  if (!x) return;
+  const r = await (await fetch(BASE + '/save', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({name:x.name, command:x.command, args:x.args, env:x.env,
+                          enabled:x.enabled, restart:true})
+  })).json();
+  if (r.state) render(r.state);
+  el('presetnote').textContent = r.ok ? ('applied ' + x.name + (x.enabled ? '' : ' (disabled until its key exists)'))
+                                      : ('refused: ' + r.error);
+  loadPresets();
+}
+
 async function load(){
   try { render(await (await fetch(BASE + '/state', {cache:'no-store'})).json()); }
   catch(e){ el('ready').textContent = 'unreachable'; el('ready').className = 'v bad'; }
+  loadPresets();
 }
 
 function entry(){

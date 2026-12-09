@@ -3751,6 +3751,12 @@ honest one.
   so a clean config does not keep reporting the same failures.
 - **The history is in `jobs\mcp-state.json`**, not in `mcp.json`: the operator's
   file holds servers, and a timestamp they did not ask for is noise in it.
+- **`presets.json` carries the entries the image bakes** (context7, firecrawl,
+  playwright, github through `mcp-remote`), each with an absolute
+  `/opt/node20/bin/node <entry>` command. The pane shows baked/not-baked and applies
+  one by posting it to `/save`, so a preset is validated like any typed entry and a
+  preset the image does not carry is refused. `node` on `PATH` is 18 for StarLanes,
+  which is why the interpreter is absolute rather than a package bin on `PATH`.
 - Live check on the moved box: 13 configured, 7 enabled, **all 7** flagged with the
   Windows path and the unreadable token files named - the state that used to look
   like "no MCP tools" with no explanation.

@@ -186,6 +186,47 @@ function Get-McpProblems {
     return @(@($Problems) | Where-Object { $_ -and [string]$_.severity -eq 'error' })
 }
 
+function Get-McpPresets {
+    # The entries the image bakes, as data rather than as a second writer: the pane
+    # posts one to /save, so a preset goes through exactly the same validation as a
+    # hand-typed entry. `baked` is "the command resolves on this host", which is how
+    # an operator sees that the image does not carry it yet.
+    param([string]$Root = '')
+
+    $path = Join-Path $PSScriptRoot 'presets.json'
+    $empty = [pscustomobject]@{ node = ''; nodeModules = ''; presets = @() }
+    if (-not (Test-Path -LiteralPath $path)) { return $empty }
+    try {
+        $doc = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
+    } catch {
+        return $empty
+    }
+    if (-not $doc -or -not $doc.presets) { return $empty }
+
+    $rows = @()
+    foreach ($p in @($doc.presets)) {
+        if (-not $p -or -not $p.name) { continue }
+        $problems = @(Test-McpCommandShape -Command $p.command -ArgList $p.args -Env $p.env -Root $Root)
+        $rows += [pscustomobject]@{
+            name     = [string]$p.name
+            label    = [string]$p.label
+            package  = [string]$p.package
+            command  = [string]$p.command
+            args     = @($p.args)
+            env      = $p.env
+            enabled  = [bool]$p.enabled
+            note     = [string]$p.note
+            baked    = (@(Get-McpProblems $problems).Count -eq 0)
+            problems = @($problems)
+        }
+    }
+    return [pscustomobject]@{
+        node        = [string]$doc.node
+        nodeModules = [string]$doc.nodeModules
+        presets     = [object[]]$rows
+    }
+}
+
 function Get-McpAudit {
     # The whole picture in one object: the config, the live connection, the
     # problems, and the history this module keeps.
@@ -368,6 +409,10 @@ function Invoke-ModuleRoute {
             Send-JsonResponse $Ctx (Get-McpAudit -Agent $S.Agent -Root $root)
             return $true
         }
+        'GET presets' {
+            Send-JsonResponse $Ctx (Get-McpPresets -Root $root)
+            return $true
+        }
         'POST check' {
             $problems = @(Test-McpCommandShape -Command ([string]$Body.command) -ArgList $Body.args -Env $Body.env -Root $root)
             $errors = @(Get-McpProblems $problems)
@@ -511,6 +556,7 @@ function Invoke-McpRestartTool {
 Export-ModuleMember -Function @(
     'Get-McpTools', 'Invoke-ModuleRoute',
     'Get-McpAudit', 'Test-McpCommandShape', 'Save-McpChecked', 'Repair-Mcp',
+    'Get-McpPresets',
     'Format-McpAudit', 'Read-McpState', 'Write-McpState', 'Set-McpStateEntry',
     'Invoke-McpAuditTool', 'Invoke-McpSaveTool', 'Invoke-McpRepairTool', 'Invoke-McpRestartTool'
 )
