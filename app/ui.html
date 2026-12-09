@@ -5011,6 +5011,19 @@ function agentSuggestions(job) {
     out.push({ label: "run now", prompt: "Run that routine now." });
     out.push({ label: "change the time", prompt: "Change that routine's schedule - ask me for the new days and time." });
   }
+  // Anything that touched the web, or failed, is the case the operator most often
+  // wants booked rather than ground at: a site that is not up yet, a deploy in
+  // flight. The prompt tells the agent to make the routine, not to promise one.
+  const webish = has(/browser_|web_|fetch|http|curl|navigate/);
+  if ((webish || job.error) && !(job && job.schedule)) {
+    out.push({ label: "schedule a retry", prompt: "Create a routine that retries this and tell me when it will run - choose the interval from what the task needs." });
+  }
+  // A login wall is the other common dead end. These two only appear when a step
+  // actually mentioned one, so they do not clutter every run.
+  const said_ = arr(job && job.steps).map(s => `${s.result || ""} ${s.text || ""}`).join(" ").toLowerCase();
+  if (/login|sign in|sign-in|401|unauthori[sz]ed|password|credential/.test(said_)) {
+    out.push({ label: "add login", prompt: "Which site needs a login, and what exactly should I add under Settings > Primary user > Credentials? Then continue when I confirm it is saved." });
+  }
   return out;
 }
 
