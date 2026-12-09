@@ -3753,10 +3753,14 @@ honest one.
   file holds servers, and a timestamp they did not ask for is noise in it.
 - **`presets.json` carries the entries the image bakes** (context7, firecrawl,
   playwright, github through `mcp-remote`), each with an absolute
-  `/opt/node20/bin/node <entry>` command. The pane shows baked/not-baked and applies
-  one by posting it to `/save`, so a preset is validated like any typed entry and a
-  preset the image does not carry is refused. `node` on `PATH` is 18 for StarLanes,
-  which is why the interpreter is absolute rather than a package bin on `PATH`.
+  `/opt/node22/bin/node <entry>` command. The MCP runtime is **Node 22** because
+  `firecrawl-mcp` 3.43 declares `engines.node >= 22`; the app's own `node` stays 18
+  for StarLanes, which is why the interpreter is absolute rather than a package bin
+  on `PATH`. Playwright passes `--executable-path` at the `chromium-1255` binary
+  because its pinned `playwright-core` looks for a revision `/ms-playwright` does
+  not have. The pane shows baked/not-baked and applies one by posting it to `/save`,
+  so a preset is validated like any typed entry and one the image does not carry is
+  refused.
 - Live check on the moved box: 13 configured, 7 enabled, **all 7** flagged with the
   Windows path and the unreadable token files named - the state that used to look
   like "no MCP tools" with no explanation.
@@ -7775,6 +7779,16 @@ marker and on "The Strange Little Girl isn't here!", 20+ times. Fixed (invariant
      fallback: an object with nothing in it is still an object. Test the field, not
      the wrapper - `if ($live -and [string]$live.configPath)`. The same shape is
      waiting in any "not found" branch that returns a stub.
+180. **A manifest with a byte-order mark cannot be upgraded.** `modules-sync.py`
+     compares `module.json` versions to decide whether to replace the volume copy;
+     it read the file as plain `utf-8`, so a BOM made `json.load` fail on line 1,
+     `version_of` returned `()`, and every image compared as *older* - a shipped fix
+     never reached `/data/modules` and nothing logged an error. Two modules were
+     built and redeployed with their fix absent before anyone saw it. The sync reads
+     `utf-8-sig` now, but the cause was `Set-Content -Encoding utf8` under Windows
+     PowerShell 5.1, which writes a BOM: use `utf8NoBOM` or
+     `[IO.File]::WriteAllText`. Any JSON an external process reads is a candidate
+     for the same silent failure.
 
 ---
 

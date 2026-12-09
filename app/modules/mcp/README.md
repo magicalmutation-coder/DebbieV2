@@ -50,21 +50,23 @@ refused like any other entry.
 | preset | package | why that version |
 |---|---|---|
 | `context7` | `@upstash/context7-mcp@4.9.8` | needs node >= 20.18.1; no key required |
-| `firecrawl` | `firecrawl-mcp@3.20.0` | 3.36.0 and later require node >= 22; ships **disabled** until `/data/firecrawl-key` exists |
-| `playwright` | `@playwright/mcp@0.0.86` | its `playwright-core` is `1.66.0-alpha-2026-11-18`, which may want a chromium build that is not in `/ms-playwright` - install beside it, never replace what the Copilot bridge uses |
-| `github` | `mcp-remote@0.18.1` | `mcp-client.psm1` is stdio only, so the remote endpoint needs a bridge; ships **disabled** until `/data/github-token` exists |
+| `firecrawl` | `firecrawl-mcp@3.43.0` | declares `engines.node >= 22`, which is **why the image carries Node 22** at `/opt/node22` - the app's own runtime is 18 for StarLanes |
+| `playwright` | `@playwright/mcp@0.0.86` | its `playwright-core` is `1.66.0-alpha-2026-11-18` and `/ms-playwright` is the 1.60 tree (`chromium-1255`); `PLAYWRIGHT_BROWSERS_PATH` only relocates the registry, so the entry passes `--executable-path /ms-playwright/chromium-1255/chrome-linux64/chrome` to bypass the revision lookup |
+| `github` | `mcp-remote@0.18.1` | `mcp-client.psm1` is stdio only, so the remote endpoint needs a bridge |
 
-**Every command is an absolute interpreter**, `/opt/node20/bin/node <entry>`, and
+**Every command is an absolute interpreter**, `/opt/node22/bin/node <entry>`, and
 never a bare package name. A global install's bin is `#!/usr/bin/env node`, and
 `node` on this image's `PATH` is 18 (StarLanes pins that ABI) - invoking
 `context7-mcp` by name would run under the wrong runtime and either fail its engine
 check or break later. It also means `missing-command` checks the file that is
 actually executed.
 
-Firecrawl and GitHub ship disabled because their only missing piece is a file. The
-module reports that as a **warning** (`unreadable-file-ref`), not an error: an entry
-whose key is not there yet is a real state, and refusing the save would only make
-the operator hide it.
+The two key-bearing presets (`firecrawl`, `github`) point at a `{file:...}` in
+`/data`. If that file is absent the module reports **`unreadable-file-ref` as a
+warning**, not an error: an entry whose key has not been created yet is a real
+state, and refusing the save would only make the operator hide the entry. The
+client drops an unreadable value at spawn, so the symptom would otherwise be
+"unauthenticated" with nothing saying why.
 
 The GitHub preset relies on a verified detail of `mcp-remote@0.18.1`: header values
 are environment-substituted **after** all headers are collected, so
@@ -72,6 +74,16 @@ are environment-substituted **after** all headers are collected, so
 from the `env` block, which the client fills from `{file:/data/github-token}`. The
 token never appears in an argument. `--no-oauth` stops it starting an interactive
 sign-in in a container with no browser.
+
+**Write these manifests without a byte-order mark.** `modules-sync.py` decides
+whether to upgrade a volume module by comparing `module.json` versions, and it used
+to read the file as plain `utf-8`; a BOM made `json.load` fail on line 1, the
+version came back empty, and every later build compared as *older* - so a fix
+shipped in an image never reached `/data/modules`, with no error anywhere. The
+sync reads `utf-8-sig` now, but a manifest saved by a Windows editor can still
+carry one, and the next consumer of that file may not be so forgiving. Save with
+PowerShell 7's `Set-Content -Encoding utf8NoBOM` or `[IO.File]::WriteAllText`; on
+Windows PowerShell 5.1, `-Encoding utf8` writes the BOM.
 
 ## The pane
 

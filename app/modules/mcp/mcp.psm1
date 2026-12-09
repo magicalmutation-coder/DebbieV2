@@ -1,4 +1,4 @@
-﻿# modules\mcp\mcp.psm1
+# modules\mcp\mcp.psm1
 #
 # MCP servers as an app: what is configured, what can actually run on this host,
 # why the rest cannot, and a repair that disables rather than lies.
