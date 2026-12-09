@@ -113,8 +113,16 @@ function Invoke-ToolsRun {
     $tool = Find-ToolForDiscovery $A $name
     if (-not $tool) { return ('unknown tool: ' + $name + ' - use tools_search to find the right name.') }
     if ([string]$tool.policy -ne 'allow') {
-        return ($name + ' has policy ' + [string]$tool.policy + ', so it needs the operator''s approval; do not retry. ' +
-            'Say in your answer that it needs them.')
+        # An auto-approve run is the operator opting out of reviewing this run, and
+        # the dispatcher's own gate honours that for ask tools. This wrapper must
+        # not be a second, stricter gate: doing so made every MCP tool refuse with
+        # "needs the operator's approval" in a YOLO run while the pane happily
+        # showed the server as connected. An ask tool in a reviewed run is still
+        # refused here, because a discovery call has no approval prompt of its own.
+        if (-not ([string]$tool.policy -eq 'ask' -and $Job -and $Job.autoApprove)) {
+            return ($name + ' has policy ' + [string]$tool.policy + ', so it needs the operator''s approval; do not retry. ' +
+                'Say in your answer that it needs them.')
+        }
     }
 
     $args = $ArgsObj.args

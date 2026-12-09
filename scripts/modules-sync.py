@@ -24,7 +24,12 @@ import sys
 def version_of(folder):
     p = os.path.join(folder, "module.json")
     try:
-        with open(p, encoding="utf-8") as f:
+        # utf-8-sig, not utf-8: a manifest edited on Windows can carry a BOM, and
+        # plain utf-8 then raises on line 1. That made version_of return () for the
+        # *image* copy, so it compared as older than everything and a new module
+        # version never reached the volume - a silent no-upgrade, which is the one
+        # failure this script must not have.
+        with open(p, encoding="utf-8-sig") as f:
             d = json.load(f)
     except Exception:
         return ()

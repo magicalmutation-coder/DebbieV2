@@ -215,6 +215,30 @@ function Get-ToolRouterCatalog {
             tools       = $n
         }
     }
+    # MCP tools are discovered at run time and have no static spec above, so the
+    # catalogue used to omit them completely - and a family the router cannot see
+    # is a family it can never choose. The scope then stayed on the matched
+    # families, and tools_run refused every server tool as "outside this chat's
+    # tool scope" while the pane showed the server connected. The server names are
+    # the useful keywords: "use github" should reach the github tools.
+    $specIds = @($script:ToolGroupSpecs | ForEach-Object { $_.id })
+    foreach ($gid in @($counts.Keys | Sort-Object)) {
+        if ($specIds -contains $gid) { continue }
+        if ($gid -eq $script:ToolGroupOther) { continue }
+        $servers = @()
+        foreach ($t in @($Tools)) {
+            if ((Get-ToolGroup ([string]$t.name)) -ne $gid) { continue }
+            $n = [string]$t.name
+            if ($n -like 'mcp__*') { $servers += (($n.Substring(5)) -split '__')[0] }
+        }
+        $servers = @($servers | Where-Object { $_ } | Select-Object -Unique)
+        $out += [pscustomobject]@{
+            group       = $gid
+            description = $(if ($servers.Count) { 'MCP servers: ' + ($servers -join ', ') } else { 'Tools outside the named families' })
+            keywords    = [object[]]@(@($gid) + $servers)
+            tools       = $counts[$gid]
+        }
+    }
     # A plain array, not ,@($out): the wrapped form hands the whole array to a
     # piped ForEach-Object as one item, which is a trap this codebase has hit.
     return @($out)

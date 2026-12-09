@@ -1,53 +1,58 @@
 {
-  "_comment": "Entries the image bakes. Apply one through mcp_save (the pane's apply button does the same POST), which validates the command before writing - a preset is data, not a bypass. Paths are absolute on purpose: node on PATH is 18 for StarLanes, so a global shim run by name would use the wrong runtime.",
-  "node": "/opt/node20/bin/node",
-  "nodeModules": "/opt/node20/lib/node_modules",
+  "_comment": "Entries the image bakes. Apply one through mcp_save (the pane's apply button does the same POST), which validates the command before writing - a preset is data, not a bypass. Paths are absolute on purpose: node on PATH is 18 for the app, and every server here needs Node 22, so a shim run by name would use the wrong runtime.",
+  "node": "/opt/node22/bin/node",
+  "nodeModules": "/opt/node22/lib/node_modules",
   "presets": [
     {
       "name": "context7",
       "label": "Context7 - library documentation",
       "package": "@upstash/context7-mcp@4.9.8",
-      "command": "/opt/node20/bin/node",
-      "args": ["/opt/node20/lib/node_modules/@upstash/context7-mcp/dist/index.js"],
+      "command": "/opt/node22/bin/node",
+      "args": ["/opt/node22/lib/node_modules/@upstash/context7-mcp/dist/index.js", "--transport", "stdio"],
       "env": {},
       "enabled": true,
-      "note": "requires node >= 20.18.1. No key needed; CONTEXT7_API_KEY only raises rate limits."
+      "note": "needs node >= 20.18.1, so it runs on the 22 here. No key needed; CONTEXT7_API_KEY only raises rate limits. Verified: 2 tools (resolve-library-id, query-docs)."
     },
     {
       "name": "firecrawl",
       "label": "Firecrawl - web search and scrape",
-      "package": "firecrawl-mcp@3.20.0",
-      "command": "/opt/node20/bin/node",
-      "args": ["/opt/node20/lib/node_modules/firecrawl-mcp/dist/index.js"],
+      "package": "firecrawl-mcp@3.43.0",
+      "command": "/opt/node22/bin/node",
+      "args": ["/opt/node22/lib/node_modules/firecrawl-mcp/dist/index.js"],
       "env": { "FIRECRAWL_API_KEY": "{file:/data/firecrawl-key}" },
-      "enabled": false,
-      "note": "3.20.0 is the newest release whose engines allow node 20 (3.36.0 and later need >= 22). Ships disabled until /data/firecrawl-key exists; the module reports the missing file as a warning rather than refusing the save."
+      "enabled": true,
+      "note": "3.43.0 declares engines >= 22.0.0, which is why the MCP runtime is Node 22 and not 20. The key comes from /data/firecrawl-key; the module reports a missing file as a warning, and the client drops it at spawn."
     },
     {
       "name": "playwright",
       "label": "Playwright - browser automation",
       "package": "@playwright/mcp@0.0.86",
-      "command": "/opt/node20/bin/node",
-      "args": ["/opt/node20/lib/node_modules/@playwright/mcp/cli.js", "--headless", "--isolated"],
+      "command": "/opt/node22/bin/node",
+      "args": [
+        "/opt/node22/lib/node_modules/@playwright/mcp/cli.js",
+        "--browser", "chromium",
+        "--executable-path", "/ms-playwright/chromium-1255/chrome-linux64/chrome",
+        "--headless", "--no-sandbox", "--isolated"
+      ],
       "env": { "PLAYWRIGHT_BROWSERS_PATH": "/ms-playwright" },
       "enabled": true,
-      "note": "@playwright/mcp pins playwright-core 1.66.0-alpha-2026-11-18, whose chromium revision may not be the one already in /ms-playwright (chromium-1255). Install beside it, never replace it: PLAYWRIGHT_BROWSERS_PATH=/ms-playwright /opt/node20/bin/npx playwright@1.66.0-alpha-2026-11-18 install chromium"
+      "note": "@playwright/mcp pins playwright-core 1.66.0-alpha-2026-11-18 while /ms-playwright is the 1.60 tree (chromium-1255). PLAYWRIGHT_BROWSERS_PATH only relocates the registry; the core still looks for the revision it expects, so --executable-path names the binary directly and bypasses that lookup. Verified: 25 tools. If the browser directory changes, run ls /ms-playwright rather than trusting this number."
     },
     {
       "name": "github",
       "label": "GitHub - remote server via mcp-remote",
       "package": "mcp-remote@0.18.1",
-      "command": "/opt/node20/bin/node",
+      "command": "/opt/node22/bin/node",
       "args": [
-        "/opt/node20/lib/node_modules/mcp-remote/dist/proxy.js",
+        "/opt/node22/lib/node_modules/mcp-remote/dist/proxy.js",
         "https://api.githubcopilot.com/mcp/",
-        "--header",
-        "Authorization: Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}",
+        "--transport", "http-only",
+        "--header", "Authorization: Bearer ${GITHUB_PERSONAL_ACCESS_TOKEN}",
         "--no-oauth"
       ],
       "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "{file:/data/github-token}" },
-      "enabled": false,
-      "note": "mcp-client is stdio only, so the remote endpoint goes through a bridge. mcp-remote substitutes ${VAR} inside header values after collecting them, so the token stays in a file; --no-oauth stops it starting an interactive sign-in in a headless container. Ships disabled until /data/github-token exists."
+      "enabled": true,
+      "note": "mcp-client is stdio only, so the remote endpoint goes through a bridge. mcp-remote expands ${VAR} inside the header value in-process, so argv holds the variable name and the token stays in a file; --no-oauth stops it starting an interactive sign-in in a headless container. Verified: 46 tools. The token is a PAT (gho_/ghp_); a fine-grained token needs the repo scopes the agent should have."
     }
   ]
 }

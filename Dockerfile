@@ -35,6 +35,12 @@ COPY games/taptap/server/package.json games/taptap/server/package-lock.json* ./
 RUN npm install --no-audit --no-fund
 COPY games/taptap/server/ ./
 
+# The MCP runtime. Not Node 20: firecrawl-mcp 3.42 declares engines >=22.0.0, and
+# context7/mcp-remote need >=20.18.1, so one Node 22 satisfies all of them. The
+# app's own Node 18 on PATH is untouched - StarLanes' native binding depends on
+# that major - and every MCP entry points PATH here instead.
+FROM node:22-bookworm-slim AS node22
+
 # Trim the engine to CPU + Vulkan. The CUDA/ROCm trees are 4.4 GB and only help
 # when a GPU is passed through; keeping them out keeps the portable image usable
 # on a NAS or in the cloud. COPY from a stage so the removed files never land in
@@ -110,6 +116,24 @@ ENV WHISPER_MODEL_DIR=/opt/whisper
 RUN mkdir -p /opt/whisper \
  && /app/.venv-piper/bin/python -c "from faster_whisper import WhisperModel; WhisperModel('base.en', device='cpu', compute_type='int8', download_root='/opt/whisper')" \
  || echo "[xiaozhi] whisper base.en not downloaded; speech recognition will report unavailable"
+
+# MCP servers are Node programs and need a newer runtime than the app uses: the
+# StarLanes native binding depends on Node 20, the app itself is on 18, and
+# firecrawl-mcp 3.42 declares engines >=22.0.0. A complete Node 22 lives at
+# /opt/node22; every MCP entry puts /opt/node22/bin first on PATH so node, the
+# global bins and npx resolve to it. Nothing else in the app sees it.
+#
+# Installed at build time rather than fetched by npx at boot: no network at
+# startup, no version drift, and the entry path is the same forever.
+COPY --from=node22 /usr/local /opt/node22
+RUN PATH=/opt/node22/bin:$PATH npm install -g --no-audit --no-fund \
+      @upstash/context7-mcp@4.9.8 \
+      firecrawl-mcp@3.43.0 \
+      @playwright/mcp@0.0.86 \
+      mcp-remote@0.18.1 \
+ && PATH=/opt/node22/bin:$PATH npm cache clean --force \
+ && /opt/node22/bin/node --version \
+ && ls /opt/node22/bin
 
 # Ollama runtime, copied from the official image so the app, bridge and engine
 # all share one container and one data volume.

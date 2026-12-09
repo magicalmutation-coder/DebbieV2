@@ -95,3 +95,30 @@ out anything in `other` - the one list that needs a human when a new app lands.
 - The full-registry fallback is deliberately still reachable with
   `DEBBIE_TOOL_FULL_ON_NO_MATCH=1`. It is useful when comparing a cloud model
   that has a very large window, not as a default.
+
+## MCP servers are a family too
+
+MCP tools are named `mcp__<server>__<tool>` and belong to the `mcp` group, but
+they are discovered at run time, so they had **no entry in the static family
+table**. The catalogue is built from that table, so the router could not see the
+family, could not select it, and the scope stayed on whatever else matched. The
+symptom was confusing: `/api/agent/mcp` said `connected, 46 tools`, the model
+found the tool with `tools_search`, and `tools_run` then refused it with
+*"outside this chat's tool scope"*.
+
+`Get-ToolRouterCatalog` now appends any group present in the tools but absent
+from the table, with its **server names as keywords** — so "use github" or a
+context7 mention selects the family, and nothing is hard-coded per image.
+
+Two related gates had to agree:
+
+- `Invoke-ToolsRun` only ran `allow` tools and refused `ask` outright. In an
+  auto-approve run the dispatcher already auto-approves `ask` and audits it, so
+  the wrapper was a second, stricter gate. It now defers to that for `ask` when
+  `$Job.autoApprove` is set, and still refuses in a reviewed run (a discovery
+  call has no approval prompt of its own).
+- The scope check in `Invoke-AgentTool` is unchanged and still the boundary.
+
+Verified end to end: a job with `autoApprove` called
+`mcp__context7__resolve-library-id` (real docs result, `autoCount` 1) and
+`mcp__github__get_me` through `tools_run` (returned the login).
