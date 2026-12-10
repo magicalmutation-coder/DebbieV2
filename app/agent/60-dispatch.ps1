@@ -34,8 +34,8 @@ function Invoke-AgentTool {
     # where a model keeps calling a tool inside a single step, or a run with no
     # step cap set. Refusing with a sentence rather than throwing keeps the
     # transcript honest, and the model is told what to do next.
-    $cap = 50
-    try { $cap = Get-ToolRoutingLimit -Name 'DEBBIE_MAX_TOOL_CALLS_PER_REQUEST' -Default 50 -Max 1000 } catch { }
+    $cap = 120
+    try { $cap = Get-ToolRoutingLimit -Name 'DEBBIE_MAX_TOOL_CALLS_PER_REQUEST' -Default 120 -Max 1000 } catch { }
     $used = 0
     try { $used = [int]$Job.toolCallsUsed } catch { }
     if ($cap -gt 0 -and $used -ge $cap) {
