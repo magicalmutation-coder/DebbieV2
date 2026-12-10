@@ -322,10 +322,14 @@ if [ "$RESTORE_KIND" = "" ]; then
   # over the -List table, which also matches its own header row AND the friendly
   # "No users yet. Create one with: ..." line - so every fresh install decided an
   # account existed, created none, and served a dashboard nobody could sign in to.
-  existing=$(docker exec -i "$PROJECT" pwsh -NoProfile -Command - <<'PS' 2>/dev/null | tr -dc '0-9'
+  #
+  # -File, not -Command: reading the snippet from stdin through -Command makes the
+  # console host emit "[?1h" escapes, whose digits survive a tr and turn 0 users
+  # into eleven million.
+  existing=$(docker exec -i "$PROJECT" sh -c 'cat > /tmp/pa-count.ps1; exec pwsh -NoProfile -File /tmp/pa-count.ps1' <<'PS' 2>/dev/null | tr -dc '0-9'
 . /app/core/88-auth-users.ps1
 $S = [pscustomobject]@{ Agent = [pscustomobject]@{ Root = '/data' } }
-@((Read-AuthStore $S).users).Count
+'COUNT=' + @((Read-AuthStore $S).users).Count
 PS
 )
   existing=${existing:-0}
