@@ -1078,7 +1078,11 @@ function Invoke-ModuleRoute {
         }
         'GET chats' {
             $r = Invoke-WaHttp '/chats' 'GET' $null 20
-            if (-not $r) { Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = $script:WaError }) 500; return $true }
+            # The header badge asks for this on every page load, and the bridge
+            # takes half a minute to start after a restart. A 500 there is a
+            # console error on every refresh; 200 with ok=false is the same fact,
+            # and the badge already treats it as zero unread.
+            if (-not $r) { Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; chats = @(); starting = $true; error = $script:WaError }); return $true }
             Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $true; chats = @($r.chats) })
             return $true
         }

@@ -12264,6 +12264,16 @@ $("mailReload").addEventListener("click", () => {
 async function loadBrowser() {
   // The browser module's own view. It is not the Copilot bridge: different
   // process, different failure mode, so it gets its own card and its own route.
+  // The module is not installed on every host (the container uses Playwright MCP
+  // instead), and asking a missing module for its state logs a 404 on every visit
+  // to Settings. A module pane exists only when the module is there.
+  if (!document.querySelector('.tabpane[data-pane="module-browser"]')) {
+    $("brwInfo").textContent = "module is off";
+    $("brwBadge").className = "badge";
+    $("brwBadge").textContent = "off";
+    $("brwClose").disabled = true;
+    return;
+  }
   let r = null;
   try { r = await fetch("/api/modules/browser/state", { cache: "no-store" }).then(x => x.json()).catch(() => null); } catch (e) {}
   if (!r || !r.ok) {
