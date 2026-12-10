@@ -4913,7 +4913,7 @@ function renderAgentJobs() {
   // "open in agent" from the Library scopes this list to one project's chats,
   // which is what makes the project the unit you work in rather than a label.
   let jobs = AG_AUTO ? all : all.filter(j => !j.schedule);
-  if (AG_SCOPE) jobs = jobs.filter(j => (j.project || "") === AG_SCOPE);
+  if (AG_SCOPE) jobs = jobs.filter(j => AG_SCOPE === "unfiled" ? !(j.project || "") : (j.project || "") === AG_SCOPE);
   // A crew channel shows the agent and its swarm: a helper inherits the slug.
   if (AG_CREW) jobs = jobs.filter(j => (j.crew || "") === AG_CREW);
   if (jobs.length && !agSelected) agSelected = jobs[jobs.length - 1].id;
@@ -4959,7 +4959,7 @@ function setAgentScope(project) {
   const box = $("agScope");
   if (box) {
     box.hidden = !AG_SCOPE;
-    if (AG_SCOPE && $("agScopeName")) $("agScopeName").textContent = AG_SCOPE;
+    if (AG_SCOPE && $("agScopeName")) $("agScopeName").textContent = (AG_SCOPE === "unfiled" ? "unsorted" : AG_SCOPE);
   }
   try { localStorage.setItem("pa.agentScope", AG_SCOPE); } catch (e) {}
   renderAgentProjectTiles();
@@ -12707,7 +12707,9 @@ async function loadLibrary() {
   renderProjectTiles();
   const sel = $("libProject");
   const keep = sel.value;
+  const uns = (LIB.jobs || []).filter(j => !j.project).length;
   sel.innerHTML = '<option value="">all projects</option>' +
+    (uns ? '<option value="unfiled">unsorted (' + uns + ')</option>' : '') +
     LIB.projects.map(p => '<option value="' + esc(p.name) + '">' + esc(p.name) + " (" + p.jobs + ")</option>").join("");
   sel.value = keep;
   renderLibrary();
@@ -12832,6 +12834,13 @@ function renderProjectTiles() {
     tiles.push('<button type="button" class="projtile' + (cur === p.name ? " on" : "") + '" data-libproj="' + esc(p.name) +
       '" title="' + esc(p.folder || ("workspace\\" + p.name)) + '"><b>' + esc(p.name) + "</b><span>" +
       (Number(p.jobs) || 0) + " run(s)" + (when ? " . " + when : "") + (leaf ? " . " + esc(leaf) : "") + "</span></button>");
+  }
+  // Unsorted runs need a tile of their own: "all runs" cannot select them alone, and
+  // they are exactly the ones people want to file in bulk.
+  const unsorted = (LIB.jobs || []).filter(j => !j.project).length;
+  if (unsorted && cur !== "unfiled") {
+    tiles.push('<button type="button" class="projtile' + (cur === "unfiled" ? " on" : "") + '" data-libproj="unfiled">' +
+      "<b>unsorted</b><span>" + unsorted + " run(s)</span></button>");
   }
   box.innerHTML = tiles.join("");
 }
