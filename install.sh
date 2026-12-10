@@ -317,8 +317,19 @@ if [ "$RESTORE_KIND" = "" ]; then
   step "the first sign-in account"
   # A fresh volume has an empty users.json - there is no signup page, so an
   # install without this step cannot be logged into at all.
-  existing=$(docker exec "$PROJECT" pwsh -NoProfile -File /app/reset-password.ps1 -List 2>/dev/null | grep -cE '^[a-zA-Z0-9._-]+ ' || true)
-  if [ "${existing:-0}" -gt 0 ]; then
+  #
+  # Ask the auth module for the count. The old check was a grep for "word space"
+  # over the -List table, which also matches its own header row AND the friendly
+  # "No users yet. Create one with: ..." line - so every fresh install decided an
+  # account existed, created none, and served a dashboard nobody could sign in to.
+  existing=$(docker exec -i "$PROJECT" pwsh -NoProfile -Command - <<'PS' 2>/dev/null | tr -dc '0-9'
+. /app/core/88-auth-users.ps1
+$S = [pscustomobject]@{ Agent = [pscustomobject]@{ Root = '/data' } }
+@((Read-AuthStore $S).users).Count
+PS
+)
+  existing=${existing:-0}
+  if [ "$existing" -gt 0 ]; then
     say "an account already exists - leaving it alone"
   else
     if [ -z "$ADMIN_USER" ]; then ask "Sign-in user name" "owner"; ADMIN_USER="$REPLY"; fi
