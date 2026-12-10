@@ -142,9 +142,18 @@ RUN PATH=/opt/node22/bin:$PATH npm install -g --no-audit --no-fund \
 COPY --from=ollama-src /bin/ollama /usr/bin/ollama
 COPY --from=ollama-trim /usr/lib/ollama /usr/lib/ollama
 
+# The WhatsApp bridge's virtualenv installs five packages and does not depend on
+# app/ code, so it is built BEFORE the source copy. Its layer then survives every
+# app-only change: a rebuild reuses it instead of spending minutes in pip. It is
+# linked into place after the copy, because COPY would otherwise sit under it.
+RUN /usr/bin/python3 -m venv /opt/wa-venv \
+ && /opt/wa-venv/bin/pip install --no-cache-dir \
+      'fastapi>=0.110' 'uvicorn>=0.29' 'segno>=1.6' 'pillow>=10.0' 'neonize>=0.12'
+
 # Sources. app/ is a source-only snapshot of the working PowerAgent; the Copilot
 # bridge is the copy under app/bridges/copilot (the current, refresh-capable one).
 COPY app/ /app/
+RUN ln -sfn /opt/wa-venv /app/bridges/whatsapp/.venv
 # A stable copy of the modules this image ships. /app/modules becomes a symlink to
 # the volume on first boot, so the image's own copy stops being reachable - and
 # modules-sync (which upgrades a module whose image version is newer than the
@@ -188,9 +197,8 @@ COPY games/taptap/public /opt/taptap-public/
 # WhatsApp bridge: neonize speaks the phone's own protocol (no Node, no browser).
 # faster-whisper (voice-note transcription) is optional and ~600 MB, so it is left
 # out; the bridge still links, reads and sends, it just does not transcribe.
-RUN /usr/bin/python3 -m venv /app/bridges/whatsapp/.venv \
- && /app/bridges/whatsapp/.venv/bin/pip install --no-cache-dir \
-      'fastapi>=0.110' 'uvicorn>=0.29' 'segno>=1.6' 'pillow>=10.0' 'neonize>=0.12'
+# Its venv is built before COPY app/ (see above) and linked in there; nothing to
+# install here, which is what makes an app-only rebuild fast.
 
 # Public landing page (seeded into /data/public on first boot, so it can be
 # edited without a rebuild). Kept after the venv layers so they stay cached.

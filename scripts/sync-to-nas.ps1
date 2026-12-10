@@ -15,14 +15,18 @@
 # whether it should be running at all.
 
 param(
-    [string]$Nas = 'gmgd@nas-02',
+    [string]$Nas = '',
     [string]$RemoteDir = '/share/Container/debbiev2',
     [string]$Context = 'D:\DebbieV2-git',
     [string]$Image = 'debbiev2:local',
-    [string]$Probe = 'http://100.120.225.118:7795',
+    [string]$LanIp = '192.168.122.21',
+    [string]$Probe = '',
     [string]$Token = '49ac3f7dd03a4e1d',
     [switch]$NoBuild,
-    [switch]$Data
+    [switch]$Data,
+    # Front-end only: copy ui.html into the running container. Seconds, not
+    # minutes, and no restart - the page is read from disk per request.
+    [switch]$Ui
 )
 
 $ErrorActionPreference = 'Stop'
@@ -43,13 +47,50 @@ function Say([string]$Line) {
 function Invoke-Remote([string]$Remote, [string]$Script, [string]$FailMessage) {
     $path = Join-Path $work ('remote-' + [guid]::NewGuid().ToString('N').Substring(0, 8) + '.sh')
     [System.IO.File]::WriteAllText($path, ($Script -replace "`r`n", "`n"), (New-Object System.Text.UTF8Encoding($false)))
-    & scp -o BatchMode=yes $path ($Remote + ':/tmp/debbiev2-step.sh') | Out-Null
+    & scp -o BatchMode=yes -o StrictHostKeyChecking=accept-new $path ($Remote + ':/tmp/debbiev2-step.sh') | Out-Null
     if ($LASTEXITCODE -ne 0) { Say $FailMessage; exit 1 }
     & ssh -o BatchMode=yes $Remote 'sh /tmp/debbiev2-step.sh'
     if ($LASTEXITCODE -ne 0) { Say $FailMessage; exit 1 }
 }
 
 Say ("sync to {0}: {1}" -f $Nas, (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))
+
+# ---- 0. which address -------------------------------------------------------
+# The same 2.4 GB takes ~4 minutes over Tailscale and well under a minute over the
+# LAN. Prefer the LAN address when the NAS answers on it; fall back to the name.
+if (-not $Nas) {
+    $Nas = 'gmgd@nas-02'
+    if ($LanIp) {
+        try {
+            $lan = (& ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 ('gmgd@' + $LanIp) 'echo lan-ok' 2>$null | Out-String)
+            if ($lan -match 'lan-ok') {
+                $Nas = 'gmgd@' + $LanIp
+                Say ('using the LAN address ' + $LanIp + ' (Tailscale would be the slow path)')
+            } else {
+                Say 'the LAN address did not answer; using the Tailscale name'
+            }
+        } catch { Say 'LAN probe failed; using the Tailscale name' }
+    }
+}
+if (-not $Probe) {
+    $Probe = $(if ($Nas -match 'gmgd@(\d+\.\d+\.\d+\.\d+)') { 'http://' + $Matches[1] + ':7795' } else { 'http://100.120.225.118:7795' })
+}
+
+# ---- 0b. UI only ------------------------------------------------------------
+if ($Ui) {
+    $uiPath = Join-Path $Context 'app/ui.html'
+    if (-not (Test-Path -LiteralPath $uiPath)) { Say ('no ui.html at ' + $uiPath); exit 1 }
+    Say 'UI only: copying ui.html into the running container'
+    & scp -o BatchMode=yes -o StrictHostKeyChecking=accept-new $uiPath ($Nas + ':/tmp/debbiev2-ui.html')
+    if ($LASTEXITCODE -ne 0) { Say 'COPY FAILED'; exit 1 }
+    $remote = @'
+CS=/share/CACHEDEV1_DATA/.qpkg/container-station/bin
+"$CS/docker" cp /tmp/debbiev2-ui.html debbiev2:/app/ui.html
+'@
+    Invoke-Remote $Nas $remote 'UI COPY FAILED'
+    Say 'done - reload the page (the tab will offer it)'
+    exit 0
+}
 
 # ---- 1. build ---------------------------------------------------------------
 if (-not $NoBuild) {
@@ -88,7 +129,7 @@ Say ('saved ' + [math]::Round((Get-Item -LiteralPath $tar).Length / 1GB, 2) + ' 
 
 # ---- 3. copy ----------------------------------------------------------------
 Say 'copying to the NAS'
-& scp -o BatchMode=yes -o ConnectTimeout=15 $tar ($Nas + ':' + $RemoteDir + '/bundle/debbiev2-image.tar.new')
+& scp -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=15 $tar ($Nas + ':' + $RemoteDir + '/bundle/debbiev2-image.tar.new')
 if ($LASTEXITCODE -ne 0) { Say 'COPY FAILED'; exit 1 }
 
 # ---- 4. data (opt-in) -------------------------------------------------------
