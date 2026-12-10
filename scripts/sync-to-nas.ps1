@@ -16,6 +16,7 @@
 
 param(
     [string]$Nas = '',
+    [string]$NasName = 'nas-02',
     [string]$RemoteDir = '/share/Container/debbiev2',
     [string]$Context = 'D:\DebbieV2-git',
     [string]$Image = 'debbiev2:local',
@@ -58,22 +59,38 @@ Say ("sync to {0}: {1}" -f $Nas, (Get-Date).ToString('yyyy-MM-dd HH:mm:ss'))
 # ---- 0. which address -------------------------------------------------------
 # The same 2.4 GB takes ~4 minutes over Tailscale and well under a minute over the
 # LAN. Prefer the LAN address when the NAS answers on it; fall back to the name.
+# The LAN address MOVES with DHCP (it was .21 and is .18 the next day), so the
+# candidates are discovered: the endpoint Tailscale is using for that peer, the
+# configured one, and the current host's own idea of its address.
 if (-not $Nas) {
-    $Nas = 'gmgd@nas-02'
-    if ($LanIp) {
+    $Nas = 'gmgd@' + $NasName
+    $cands = @()
+    try {
+        $line = (& tailscale status 2>$null | Select-String -Pattern ('\s' + [regex]::Escape($NasName) + '\s') | Select-Object -First 1)
+        if ($line -and $line.Line -match 'direct\s+(\d+\.\d+\.\d+\.\d+):') { $cands += $Matches[1] }
+    } catch { }
+    if ($LanIp) { $cands += $LanIp }
+    try {
+        $ipOut = (& ssh -o BatchMode=yes -o ConnectTimeout=8 ('gmgd@' + $NasName) 'ip -4 addr show 2>/dev/null | grep "inet "' 2>$null | Out-String)
+        foreach ($m in [regex]::Matches($ipOut, 'inet\s+(\d+\.\d+\.\d+\.\d+)/')) {
+            $a = $m.Groups[1].Value
+            if ($a -notmatch '^(127\.|10\.|172\.(1[6-9]|2[0-9]|3[01])\.|100\.)') { $cands += $a }
+        }
+    } catch { }
+    foreach ($cand in @($cands | Select-Object -Unique)) {
         try {
-            $lan = (& ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 ('gmgd@' + $LanIp) 'echo lan-ok' 2>$null | Out-String)
+            $lan = (& ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 ('gmgd@' + $cand) 'echo lan-ok' 2>$null | Out-String)
             if ($lan -match 'lan-ok') {
-                $Nas = 'gmgd@' + $LanIp
-                Say ('using the LAN address ' + $LanIp + ' (Tailscale would be the slow path)')
-            } else {
-                Say 'the LAN address did not answer; using the Tailscale name'
+                $Nas = 'gmgd@' + $cand
+                Say ('using the LAN address ' + $cand + ' (Tailscale would be the slow path)')
+                break
             }
-        } catch { Say 'LAN probe failed; using the Tailscale name' }
+        } catch { }
     }
+    if ($Nas -eq ('gmgd@' + $NasName)) { Say 'no LAN address answered; using the Tailscale name' }
 }
 if (-not $Probe) {
-    $Probe = $(if ($Nas -match 'gmgd@(\d+\.\d+\.\d+\.\d+)') { 'http://' + $Matches[1] + ':7795' } else { 'http://100.120.225.118:7795' })
+    $Probe = $(if ($Nas -match 'gmgd@(\d+\.\d+\.\d+\.\d+)') { 'http://' + $Matches[1] + ':7795' } else { 'http://' + $NasName + ':7795' })
 }
 
 # ---- 0b. UI only ------------------------------------------------------------
