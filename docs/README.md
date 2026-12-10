@@ -54,14 +54,32 @@ proxy. The monitor therefore counts two things:
    is not a command there. The lock is the same `System.Threading.Monitor` object,
    so the two sides serialise without sharing a function.
 2. **the engine's own log** — the tail loop in `app/core/40-hardware.ps1`, which is
-   what gives tokens/second and slot timing for anything else on the engine.
+   what gives tokens/second and slot timing for anything else on the engine. When
+   there is no live log, `Complete-Exchange` (`app/core/30-ollama.ps1`) writes the
+   request row itself, so a prompt-bar call is still counted; the two cannot
+   double-count because that path runs only while `LogPresent` is false.
 
 The log half is only trustworthy when the file is being written. On the Docker
 host the engine runs on Windows and the container sees a copy: on 2026-12-10 that
 copy was three days old, and the monitor seeded eight old errors and no tokens
 from it. A log older than ten minutes is now marked `stale`, is **not** seeded,
-and the banner says so instead of presenting history as activity. If the tab is
-empty, check `log.stale` in the `/events` init frame before touching the agent.
+and the banner says so instead of presenting history as activity.
+
+`ollama serve` splits its output: the GIN access lines (request, status, duration,
+client) go to **stdout**, the runner's slot and timing lines (`n_gen`, `t/s`,
+prompt eval) go to **stderr**. The monitor needs both, in one file. On this host
+that is `C:\Users\user\ollama-run.cmd`, which runs
+`ollama.exe serve >> D:\Models\ollama\ollama.log 2>&1`, and `ollama-serve.cmd`
+starts it hidden. The container mounts `D:\Models\ollama` at `/host-ollama`
+(read-only) and `OLLAMA_LOG=/host-ollama/ollama.log` in the compose override -
+`scripts/apply-env.py` writes that into `engine.ollamaLog` on every boot, so the
+value belongs in the override, not in the settings file (a settings save is
+overwritten at the next start).
+
+If the tab is empty: check `log.path`, `log.present` and `log.stale` in the
+`/events` init frame, then `tail` the host log. No GIN lines means stdout is going
+somewhere else; no `slot print_timing` means stderr is. Both in one file is the
+contract.
 
 ## House rules
 

@@ -249,6 +249,41 @@ function Complete-Exchange {
         if ($Exch['gen_tokens']) {
             $Exch['rate'] = [math]::Round([double]$Exch['gen_tokens'] / $dur, 1)
         }
+        # With a live engine log the tail loop is the counter. Without one - this
+        # host's Ollama writes to a console, so there is no file at all - nothing
+        # else would ever count a prompt-bar call. Add the row here instead, but
+        # only when the tailer is not running, so the two can never double-count.
+        if (-not $S.LogPresent) {
+            $gen = $Exch['gen_tokens']
+            $prompt = $Exch['prompt_tokens']
+            $S.SeqRequest = [int]$S.SeqRequest + 1
+            $S.Totals.requests = [int]$S.Totals.requests + 1
+            if ($ErrorText) { $S.Totals.errors = [int]$S.Totals.errors + 1 }
+            if ($null -ne $gen -and [int]$gen -gt 0) {
+                $S.Totals.tokens = [int]$S.Totals.tokens + [int]$gen
+                $S.Totals.gen_tok_sum = [double]$S.Totals.gen_tok_sum + [double]$gen
+                $S.Totals.gen_ms_sum = [double]$S.Totals.gen_ms_sum + [math]::Max(1.0, $dur * 1000.0)
+            }
+            if ($null -ne $prompt -and [int]$prompt -gt 0) {
+                $S.Totals.prompt_tokens = [int]$S.Totals.prompt_tokens + [int]$prompt
+                $S.Totals.pp_tok_sum = [double]$S.Totals.pp_tok_sum + [double]$prompt
+                $S.Totals.pp_ms_sum = [double]$S.Totals.pp_ms_sum + [math]::Max(1.0, $dur * 1000.0)
+            }
+            $S.Totals.busy_s = [double]$S.Totals.busy_s + $dur
+            try {
+                $S.Requests.Add([pscustomobject]@{
+                    i      = [int]$S.SeqRequest
+                    t      = $Exch['started']
+                    method = 'POST'
+                    path   = [string]$Exch['endpoint']
+                    status = $(if ($ErrorText) { 500 } else { 200 })
+                    dur    = [math]::Round($dur, 3)
+                    ip     = 'proxy'
+                    model  = [string]$Exch['model']
+                })
+                while ($S.Requests.Count -gt 200) { $S.Requests.RemoveAt(0) }
+            } catch { }
+        }
         if ($S.Active.ContainsKey($Exch['id'])) { $S.Active.Remove($Exch['id']) }
         if ($S.Live -eq $Exch -and $S.Active.Count -gt 0) {
             $newest = $null
