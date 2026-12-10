@@ -13605,7 +13605,12 @@ function syncRunningTick() {
   if (act.length) {
     const j = act[0];
     const obj = String(j.objective || "").replace(/\s+/g, " ").slice(0, 54);
-    const doing = String(j.live || "").replace(/\s+/g, " ").slice(0, 42);
+    // "What is it doing": the tool it last called, then the text arriving. The
+    // summary carries both now; j.live is the fallback for a job opened directly.
+    const doingRaw = j.lastTool
+      ? (j.lastTool + (j.liveText ? " \u00b7 " + j.liveText : ""))
+      : (j.liveText || j.live || "");
+    const doing = String(doingRaw).replace(/\s+/g, " ").slice(0, 64);
     line = "\u25B6 " + (act.length > 1 ? act.length + " runs \u00b7 " : "") + obj +
       (j.step ? " \u00b7 step " + j.step : "") +
       (j.status === "waiting_approval" ? " \u00b7 needs approval" : "") +

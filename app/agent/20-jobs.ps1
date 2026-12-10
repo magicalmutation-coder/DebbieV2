@@ -794,6 +794,17 @@ function New-AgentSummaryRow {
         model     = $(if ($Live) { [string]$Live.model } else { [string]$Source.model })
         engine    = $(if ($Live) { [string]$Live.engine } else { [string]$Source.engine })
         step      = $(if ($Live) { [int]$Live.step } else { [int]$Source.step })
+        # What the run is doing right now. The run list does not need it, but the
+        # status strip does: the tool being called and the text arriving is the
+        # difference between "running" and "running and here is what it is doing".
+        liveText  = $(if ($Live) {
+            $lt = (([string]$Live.live) -replace '\s+', ' ').Trim()
+            if ($lt.Length -gt 160) { $lt.Substring(0, 160) } else { $lt }
+          } else { '' })
+        lastTool  = $(if ($Live -and $Live.steps) {
+            $tl = @($Live.steps | Where-Object { $_.kind -eq 'tool' })
+            if ($tl.Count) { [string]$tl[$tl.Count - 1].tool } else { '' }
+          } else { '' })
         maxSteps  = $(if ($Live) { [int]$Live.maxSteps } else { [int]$Source.maxSteps })
         tokensOut = $(if ($Live) { [int]$Live.tokensOut } else { [int]$Source.tokensOut })
         tokensIn  = $(if ($Live) { [int]$Live.tokensIn } else { [int]$Source.tokensIn })
