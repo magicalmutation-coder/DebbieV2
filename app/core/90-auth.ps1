@@ -2265,18 +2265,27 @@ function Invoke-HttpRequest {
 
         if ($path -eq '/api/update') {
             # Settings > Updates. Code only - the script pulls on a clean tree and
-            # writes jobs\update-pending.json; the restart is the watcher's job so a
+            # writes jobs/update-pending.json; the restart is the watcher's job so a
             # press can never kill a turn in flight. GET reports, POST pulls.
-            $updScript = Join-Path $script:AppRoot 'scripts\update-agent.ps1'
+            # Join twice: a literal 'scripts\update-agent.ps1' is a Windows path,
+            # and in the Linux container it resolves to /app/scripts\update-agent.ps1
+            # - so the panel permanently said the script was missing.
+            $updScript = Join-Path (Join-Path $script:AppRoot 'scripts') 'update-agent.ps1'
             if (-not (Test-Path -LiteralPath $updScript)) {
-                Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = 'scripts\update-agent.ps1 is missing from this checkout' }) 400
+                # A container is updated by rebuilding its image, not by pulling code
+                # into a running process. Saying so is better than a 400 the browser
+                # logs as a console error on every page load.
+                $note = 'this install updates by rebuilding the image (scripts/update-agent.ps1 is not part of it)'
+                Send-JsonResponse $Ctx ([pscustomobject]@{
+                    ok = ($method -ne 'POST'); mode = 'image'; checked = $false; note = $note; error = $note
+                }) $(if ($method -eq 'POST') { 400 } else { 200 })
                 return
             }
             $args2 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $updScript)
             if ($method -ne 'POST') { $args2 += '-Check' }
             $out = ''
             try { $out = (& (Get-Command pwsh -ErrorAction Stop).Source @args2 2>&1 | Out-String).Trim() } catch { $out = $_.Exception.Message }
-            $pending = Join-Path $script:AppRoot 'jobs\update-pending.json'
+            $pending = Join-Path (Join-Path $script:AppRoot 'jobs') 'update-pending.json'
 
             # What the panel shows: where this checkout is, and the tail of the log
             # so "did it update?" never depends on watching a console.

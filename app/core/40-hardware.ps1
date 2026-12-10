@@ -279,7 +279,16 @@ function Start-LogTailLoop {
                         [System.IO.FileShare]::ReadWrite -bor [System.IO.FileShare]::Delete)
                 $stream = New-Object System.IO.StreamReader($fs, [System.Text.Encoding]::UTF8)
                 $size = $fs.Length
-                $skip = [math]::Max(0, $size - $script:SEED_BYTES)
+                # A log that stopped being written is not a live engine. This box
+                # runs Ollama on the host and the container sees a copy: on 2026-12-10
+                # it was serving lines from Dec 7, and the monitor seeded eight old
+                # errors and no tokens from them. Skip the seed when the file is
+                # stale and say so, instead of presenting history as activity.
+                $ageMin = 9999.0
+                try { $ageMin = ((Get-Date) - (Get-Item -LiteralPath $path).LastWriteTime).TotalMinutes } catch { }
+                $stale = ($ageMin -gt 10)
+                $skip = $size
+                if (-not $stale) { $skip = [math]::Max(0, $size - $script:SEED_BYTES) }
                 if ($skip -gt 0) {
                     $null = $fs.Seek($skip, [System.IO.SeekOrigin]::Begin)
                     $stream.DiscardBufferedData()
@@ -287,7 +296,15 @@ function Start-LogTailLoop {
                 $seeded = $skip -gt 0
                 $lastLength = $size
                 Enter-StateLock $S
-                try { $S.LogPresent = $true } finally { Exit-StateLock $S }
+                try {
+                    $S.LogPresent = -not $stale
+                    $S.LogStale = $stale
+                    $S.LogAgeMin = [math]::Round($ageMin, 1)
+                } finally { Exit-StateLock $S }
+                if ($stale) {
+                    Add-MonitorEvent $S 'warn' ('engine log has not changed for ' + [math]::Round($ageMin) +
+                        ' min (' + $path + ') - token stats come from this app''s own calls')
+                }
             } catch {
                 Start-Sleep -Seconds 1
                 continue

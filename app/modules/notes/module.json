@@ -14,5 +14,6 @@
     "note_read",
     "note_write"
   ],
+  "tabGroup": "chat",
   "symbol": "journal"
 }

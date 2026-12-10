@@ -71,9 +71,30 @@ function Send-StaticFile {
         $bytes = [System.IO.File]::ReadAllBytes($info.FullName)
         $Ctx.Response.StatusCode = 200
         $Ctx.Response.ContentType = $ContentType
-        $Ctx.Response.ContentLength64 = $bytes.Length
         $Ctx.Response.Headers.Add('ETag', $etag)
         $Ctx.Response.Headers.Add('Cache-Control', 'no-cache')
+        # ui.html is ~780 KB of inline CSS and JS. Over the LAN that is nothing;
+        # over Tailscale Funnel it is the whole first paint. Compress text files
+        # when the client says it can take it.
+        $accept = ''
+        try { $accept = [string]$Ctx.Request.Headers['Accept-Encoding'] } catch { }
+        $compressible = $bytes.Length -gt 4096 -and $ContentType -match '^(text/|application/(json|javascript|xml))'
+        if ($compressible -and $accept -match '(?i)\bgzip\b') {
+            try {
+                $ms = New-Object System.IO.MemoryStream
+                $gz = New-Object System.IO.Compression.GZipStream($ms, [System.IO.Compression.CompressionLevel]::Fastest, $true)
+                $gz.Write($bytes, 0, $bytes.Length)
+                $gz.Dispose()
+                $packed = $ms.ToArray()
+                $ms.Dispose()
+                if ($packed.Length -gt 0 -and $packed.Length -lt $bytes.Length) {
+                    $bytes = $packed
+                    $Ctx.Response.Headers.Add('Content-Encoding', 'gzip')
+                    $Ctx.Response.Headers.Add('Vary', 'Accept-Encoding')
+                }
+            } catch { }
+        }
+        $Ctx.Response.ContentLength64 = $bytes.Length
         $Ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
         $Ctx.Response.OutputStream.Flush()
     } catch {

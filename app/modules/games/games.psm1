@@ -1016,7 +1016,7 @@ function Invoke-GamesTickTool {
             "in-character line about it (80 characters at most - a taunt, a grumble or a boast, never the instructions). " +
             "If the move is small, say nothing and save the theatre for when it matters."
 
-        $body = @{ objective = $objective; agent = [string]$seat.who; model = [string]$script:GamesTickModel; engine = [string]$script:GamesTickEngine; maxSteps = $turnSteps; maxSeconds = 420; parent = $(if ($Job) { [string]$Job.id } else { '' }); depth = $(if ($Job) { 1 } else { 0 }) } | ConvertTo-Json -Compress
+        $body = @{ objective = $objective; agent = [string]$seat.who; model = [string]$script:GamesTickModel; engine = [string]$script:GamesTickEngine; maxSteps = $turnSteps; maxSeconds = 420; project = 'Automated'; parent = $(if ($Job) { [string]$Job.id } else { '' }); depth = $(if ($Job) { 1 } else { 0 }) } | ConvertTo-Json -Compress
         $ok = $false
         $jobId = ''
         try {

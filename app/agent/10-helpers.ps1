@@ -405,3 +405,126 @@ function Get-RedactedJsonText {
     }
 }
 
+
+# --- the LLM monitor, from inside a run -------------------------------------
+#
+# A run calls the engine directly, not through the dashboard's /v1 proxy, so the
+# proxy's instrumentation never saw it and the LLM tab stayed empty while runs
+# burned tokens. These write into the monitor state the page already reads.
+#
+# They live here, in the agent module, because a job runs in a runspace that
+# imports only this module: core\'s Start-Exchange is not a command there. The
+# lock is the same System.Threading.Monitor object core uses, so the two sides
+# serialise against each other without sharing a function.
+
+function Start-AgentModelCall {
+    param($Monitor, [string]$Model = '', [string]$InputText = '')
+    if (-not $Monitor) { return $null }
+    $exch = $null
+    [System.Threading.Monitor]::Enter($Monitor.Lock)
+    try {
+        $Monitor.SeqRequest = [int]$Monitor.SeqRequest + 1
+        $id = [int]$Monitor.SeqRequest
+        $now = Now-Unix
+        $exch = @{
+            id            = $id
+            endpoint      = '/v1/chat/completions'
+            model         = $Model
+            started       = $now
+            updated       = $now
+            done          = $false
+            error         = $null
+            input         = $InputText
+            output        = ''
+            thinking      = ''
+            prompt_tokens = $null
+            gen_tokens    = $null
+            rate          = $null
+            stream        = $true
+            source        = 'agent'
+        }
+        try { $Monitor.Active[$id] = $exch } catch { }
+        $Monitor.Live = $exch
+    } finally { [System.Threading.Monitor]::Exit($Monitor.Lock) }
+    return $exch
+}
+
+function Add-AgentLiveText {
+    param($Monitor, $Exch, [string]$Text)
+    if (-not $Monitor -or -not $Exch -or -not $Text) { return }
+    [System.Threading.Monitor]::Enter($Monitor.Lock)
+    try {
+        $combined = [string]$Exch['output'] + $Text
+        if ($combined.Length -gt 4000) { $combined = $combined.Substring($combined.Length - 4000) }
+        $Exch['output'] = $combined
+        $Exch['updated'] = Now-Unix
+    } finally { [System.Threading.Monitor]::Exit($Monitor.Lock) }
+}
+
+function Complete-AgentModelCall {
+    param($Monitor, $Exch, $PromptTokens = $null, $GenTokens = $null,
+          [double]$Seconds = 0, [int]$Status = 200, [string]$ErrorText = '')
+
+    if (-not $Monitor) { return }
+    if (-not $Exch) { return }
+    $ended = Now-Unix
+    $dur = [math]::Max(0.001, $ended - [double]$Exch['started'])
+    [System.Threading.Monitor]::Enter($Monitor.Lock)
+    try {
+        if (-not $Exch['done']) {
+            $Exch['done'] = $true
+            $Exch['ended'] = $ended
+            if ($ErrorText) {
+                $Exch['error'] = $(if ($ErrorText.Length -gt 300) { $ErrorText.Substring(0, 300) } else { $ErrorText })
+            }
+            if ($null -ne $GenTokens) { $Exch['gen_tokens'] = $GenTokens }
+            if ($null -ne $PromptTokens) { $Exch['prompt_tokens'] = $PromptTokens }
+            if ($GenTokens) { $Exch['rate'] = [math]::Round([double]$GenTokens / $dur, 1) }
+            try { if ($Monitor.Active.ContainsKey($Exch['id'])) { $Monitor.Active.Remove($Exch['id']) } } catch { }
+            if ($Monitor.Live -eq $Exch) { $Monitor.Live = $null }
+        }
+
+        # Totals and the recent-request table. The proxy's own calls still land
+        # here through the log tailer; this is the other half of the same picture.
+        $t = $Monitor.Totals
+        $t.requests = [int]$t.requests + 1
+        if ($Status -ge 400) { $t.errors = [int]$t.errors + 1 }
+        if ($null -ne $GenTokens -and [int]$GenTokens -gt 0) {
+            $t.tokens = [int]$t.tokens + [int]$GenTokens
+            $t.gen_tok_sum = [double]$t.gen_tok_sum + [double]$GenTokens
+            $t.gen_ms_sum = [double]$t.gen_ms_sum + [math]::Max(1.0, $dur * 1000.0)
+        }
+        if ($null -ne $PromptTokens -and [int]$PromptTokens -gt 0) {
+            $t.prompt_tokens = [int]$t.prompt_tokens + [int]$PromptTokens
+            $t.pp_tok_sum = [double]$t.pp_tok_sum + [double]$PromptTokens
+            $t.pp_ms_sum = [double]$t.pp_ms_sum + [math]::Max(1.0, $dur * 1000.0)
+        }
+        if ($dur -gt 0) { $t.busy_s = [double]$t.busy_s + $dur }
+        try {
+            $Monitor.Requests.Add([pscustomobject]@{
+                i      = [int]$Monitor.SeqRequest
+                t      = $ended
+                method = 'POST'
+                path   = '/v1/chat/completions'
+                status = $Status
+                dur    = [math]::Round($dur, 3)
+                ip     = 'agent'
+                model  = [string]$Exch['model']
+            })
+            while ($Monitor.Requests.Count -gt 200) { $Monitor.Requests.RemoveAt(0) }
+        } catch { }
+        try {
+            $Monitor.SeqEvent = [int]$Monitor.SeqEvent + 1
+            $Monitor.Events.Add([pscustomobject]@{
+                i     = [int]$Monitor.SeqEvent
+                t     = $ended
+                level = $(if ($Status -ge 400) { 'warn' } else { 'info' })
+                text  = ('agent call ' + [string]$Exch['model'] + ' -> ' +
+                         $(if ($null -ne $GenTokens) { [string]$GenTokens } else { '?' }) +
+                         ' tok in ' + [math]::Round($dur, 1) + 's' +
+                         $(if ($Status -ge 400) { ' (failed)' } else { '' }))
+            })
+            while ($Monitor.Events.Count -gt 400) { $Monitor.Events.RemoveAt(0) }
+        } catch { }
+    } finally { [System.Threading.Monitor]::Exit($Monitor.Lock) }
+}

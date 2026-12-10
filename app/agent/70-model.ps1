@@ -393,6 +393,18 @@ function Invoke-ModelTurn {
     }
     $json = ConvertTo-Json -InputObject $body -Depth 12 -Compress
 
+    # Instrument this turn for the LLM tab. A run calls the engine directly, so
+    # the proxy never saw it; these helpers live in this module because a job
+    # runspace imports only this module. Every call is wrapped, because a monitor
+    # fault must never fail a run.
+    $mon = $null
+    try { $mon = $A.Monitor } catch { }
+    $turnExch = $null
+    $turnStart = Now-Unix
+    if ($mon) {
+        try { $turnExch = Start-AgentModelCall $mon ([string]$Job.model) ([string]$Job.objective) } catch { }
+    }
+
     $client = [System.Net.Http.HttpClient]::new()
     $client.Timeout = [TimeSpan]::FromSeconds(600)
 
@@ -439,6 +451,11 @@ function Invoke-ModelTurn {
         }
 
         $client.Dispose()
+        if ($mon -and $turnExch) {
+            try {
+                Complete-AgentModelCall $mon $turnExch $null $null ([math]::Max(0.0, ((Now-Unix) - $turnStart))) $code ('HTTP ' + $code + ' ' + (Clip-Text $errBody 200))
+            } catch { }
+        }
         throw ("model call failed: HTTP " + $code + " " + (Clip-Text $errBody 600))
     }
 
@@ -514,6 +531,11 @@ function Invoke-ModelTurn {
                 $deltaCount++
                 $Job.live += $piece
                 $Job.liveThink = $think
+                # Batch the monitor feed: a per-token lock would fight the /events
+                # loop for the same state every few milliseconds.
+                if ($mon -and $turnExch -and ($deltaCount % 8 -eq 0)) {
+                    try { Add-AgentLiveText $mon $turnExch $piece } catch { }
+                }
             }
 
             if ($delta.tool_calls) {
@@ -539,6 +561,15 @@ function Invoke-ModelTurn {
     try { $stream.Dispose() } catch { }
     try { $resp.Dispose() } catch { }
     try { $client.Dispose() } catch { }
+
+    # Close the monitor exchange and count the call. $completionTokens is filled
+    # from the usage chunk, or from the delta count when the engine omits it.
+    $turnSecs = [math]::Max(0.0, ((Now-Unix) - $turnStart))
+    if ($mon -and $turnExch) {
+        try {
+            Complete-AgentModelCall $mon $turnExch $promptTokens $completionTokens $turnSecs 200
+        } catch { }
+    }
 
     if ($null -eq $completionTokens) { $completionTokens = $deltaCount }
 

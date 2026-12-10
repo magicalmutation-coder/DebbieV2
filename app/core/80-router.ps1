@@ -716,6 +716,25 @@ function Invoke-AgentScheduler {
             }
         }
 
+        # Whatever route picked the model, it has to exist on the engine that will
+        # be called. A routine pinned to a model that was never pulled 404'd every
+        # tick in silence - the run list showed "email-replies" failing five times
+        # an hour with no clue why. Fall back to the task model (or the engine's
+        # first model) and say so in the monitor log.
+        try {
+            $have = @(Snapshot $S.Engines[$engineName].installed | ForEach-Object { [string]$_.name })
+            if ($have.Count -gt 0 -and $have -notcontains $model) {
+                $was = $model
+                $task2 = [string]$entry.task
+                if (-not $task2) { $task2 = 'automation' }
+                $fb = $null
+                try { $fb = Get-TaskModel -A $S.Agent -Task $task2 -FallbackModel $have[0] -FallbackEngine $engineName } catch { }
+                if ($fb -and $fb.model -and ($have -contains [string]$fb.model)) { $model = [string]$fb.model }
+                elseif ($have.Count) { $model = $have[0] }
+                try { Write-MonitorLog ('schedule ' + $key + ': model ' + $was + ' is not installed on ' + $engineName + ' - using ' + $model) } catch { }
+            }
+        } catch { }
+
         try {
             # A routine that names its bot is a pinned run: no foreman, no routing
             # decision, the bot's own prompt and folder. The crawler and the nightly
@@ -738,6 +757,11 @@ function Invoke-AgentScheduler {
             # A tick that arrives while the previous one is still running is
             # skipped rather than queued: a slow model must not build a backlog of
             # the same task.
+            # Where a routine's run is filed. A routine may name one; the default
+            # is Automated, so the machine's recurring work never lands in Unsorted
+            # - which is where the morning brief used to appear.
+            $routineProject = [string]$entry.project
+            if (-not $routineProject.Trim()) { $routineProject = 'Automated' }
             $prevId = ''
             try {
                 $rs0 = Read-RoutineState $S
@@ -761,11 +785,15 @@ function Invoke-AgentScheduler {
                 $prev.engine = $engineName
                 Set-DeclaredContext $S $prev ([string]$prev.engine)
                 $job = $prev
+                # A run created before routines were filed under Automated is still
+                # sitting in Unsorted; reopening it must move it, not preserve the
+                # mistake for ever.
+                if (-not [string]$job.project) { $job.project = $routineProject }
                 try { Write-MonitorLog ('schedule ' + $key + ': continuing ' + $job.id + ' (' + (@($job.messages).Count) + ' messages)') } catch { }
             } else {
                 # A routine runs under the Automated project, so the run list keeps
                 # the operator's own work and the machine's recurring work apart.
-                $autoProject = $(if ($pinMember) { $project } else { 'Automated' })
+                $autoProject = $routineProject
                 $job = New-AgentJob -A $S.Agent -Objective $objective -Model $model -Engine $engineName `
                     -Host_ ([string]$S.Engines[$engineName].host) -ApiKey ([string]$S.Engines[$engineName].apiKey) -System $sys `
                     -MaxSteps 12 -MaxSeconds 600 -AutoApprove ([bool]$S.Yolo) `

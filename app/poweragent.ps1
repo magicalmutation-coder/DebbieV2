@@ -145,6 +145,11 @@ if (Test-Path -LiteralPath $agentModulePath) {
     # runspace. A holder that shares the config hashtable, not the whole state:
     # no cycle, and Set-ConfigValues mutates the same object in place.
     $agentState.Settings = [pscustomobject]@{ Config = $S.Config; Engines = $S.Engines }
+    # The monitor state, so a run's own model calls can be counted. The agent calls
+    # the engine directly (not through this app's /v1 proxy), which is why the LLM
+    # tab used to show an empty page while runs were burning tokens: only the
+    # proxy was instrumented. Same object, no copy, no cycle in the JSON views.
+    $agentState.Monitor = $S
     $S.Agent = $agentState
     $S.AgentModulePath = $agentModulePath
 

@@ -333,11 +333,22 @@ function Invoke-RoutineAction {
         } else {
             $eng = [string]$S.Backend
             if (-not $S.Engines.ContainsKey($eng)) { $eng = 'ollama' }
-            $job = New-AgentJob -A $S.Agent -Objective ('routine: ' + $key) -Model '' -Engine $eng `
-                -Host_ ([string]$S.Engines[$eng].host) -System '' -MaxSteps 1 -MaxSeconds 180 `
-                -AutoApprove $true -Tools ([string]$Entry.profile)
-            $job.id = ('routine-' + $key)
+            # One run per routine, not one per tick. The id is the routine's name,
+            # and an existing run is reopened so the list shows a single "games tick"
+            # that keeps its history instead of a new entry every five minutes.
+            $routineId = 'routine-' + $key
+            $job = $null
+            try { $job = Get-AgentJob $S.Agent $routineId } catch { $job = $null }
+            if (-not $job) {
+                $job = New-AgentJob -A $S.Agent -Objective ('routine: ' + $key) -Model '' -Engine $eng `
+                    -Host_ ([string]$S.Engines[$eng].host) -System '' -MaxSteps 1 -MaxSeconds 180 `
+                    -AutoApprove $true -Tools ([string]$Entry.profile)
+                $job.id = $routineId
+            }
             $job.schedule = $key
+            # File it where the machine's own work lives, so it is not an unsorted
+            # chat beside the operator's conversations.
+            if (-not [string]$job.project) { $job.project = 'Automated' }
             $text = [string](Invoke-AgentTool $S.Agent $job $toolName $Entry.actionArgs)
         }
         if ($text -match '^tool error:|^unknown tool:|^unimplemented tool:') { $status = 'failed' }

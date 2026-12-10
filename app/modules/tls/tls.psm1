@@ -32,6 +32,17 @@ function Get-TlsCaddyExe {
     param($S)
     $configured = ([string](Get-TlsValue $S 'tls.caddyExe' '')).Trim()
     if ($configured) { return $configured }
+    # The container ships Caddy on PATH and the entrypoint starts it. The old
+    # windows\bin\caddy.exe path only matters on a Windows host install, so look
+    # for the real binary first - otherwise the page says "not installed" while
+    # the front door that is actually serving 443 is running.
+    try {
+        $cmd = Get-Command caddy -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($cmd -and $cmd.Source) { return [string]$cmd.Source }
+    } catch { }
+    foreach ($p in @('/usr/local/bin/caddy', '/usr/bin/caddy', '/usr/sbin/caddy')) {
+        if (Test-Path -LiteralPath $p) { return $p }
+    }
     return (Join-Path (Join-Path $PSScriptRoot 'bin') 'caddy.exe')
 }
 
@@ -135,13 +146,51 @@ function Get-TlsPid {
 function Test-TlsRunning {
     param([int]$ProcId = 0)
     if ($ProcId -le 0) { $ProcId = Get-TlsPid }
-    if ($ProcId -le 0) { return $false }
-    try { $null = Get-Process -Id $ProcId -ErrorAction Stop; return $true } catch { return $false }
+    if ($ProcId -gt 0) {
+        if (Test-Path -LiteralPath ('/proc/' + $ProcId)) { return $true }
+        try { $null = Get-Process -Id $ProcId -ErrorAction Stop; return $true } catch { }
+    }
+    # No pid file: the container's entrypoint owns Caddy, so ask the port instead.
+    # A front door that serves 443 is running, whatever the pid file says.
+    foreach ($port in @(443, 8443)) {
+        try {
+            $tcp = New-Object System.Net.Sockets.TcpClient
+            $iar = $tcp.BeginConnect('127.0.0.1', $port, $null, $null)
+            $ok = $iar.AsyncWaitHandle.WaitOne(300)
+            if ($ok) { $tcp.EndConnect($iar) }
+            $tcp.Close()
+            if ($ok) { return $true }
+        } catch { }
+    }
+    try {
+        foreach ($d in @(Get-ChildItem -LiteralPath '/proc' -Directory -ErrorAction SilentlyContinue)) {
+            if ($d.Name -notmatch '^\d+$') { continue }
+            try {
+                $cmd = [System.IO.File]::ReadAllText(('/proc/' + $d.Name + '/cmdline'))
+                if ($cmd -match '(^|/)caddy(\s|\0|$)') { return $true }
+            } catch { }
+        }
+    } catch { }
+    return $false
+}
+
+function Test-TlsManaged {
+    # True when the container's entrypoint owns Caddy: it starts `caddy run` from
+    # /data/caddy/Caddyfile and keeps it alive. This module used to start a second
+    # Caddy from bin\caddy.exe, which either failed with "not installed" or fought
+    # the first one for port 443.
+    if (-not (Test-Path -LiteralPath '/data/caddy/Caddyfile')) { return $false }
+    $exe = Get-TlsCaddyExe @{}
+    return ([string]$exe -eq '/usr/local/bin/caddy' -or [string]$exe -eq 'caddy')
 }
 
 function Start-TlsProxy {
     param($S, [switch]$Manual)
 
+    if (Test-TlsManaged) {
+        return [pscustomobject]@{ ok = $true; managed = $true; skipped = $true;
+            reason = 'the container entrypoint runs the front door from /data/caddy/Caddyfile; add or remove a site in the Caddy app' }
+    }
     if (-not $Manual) {
         if (-not [bool](Get-TlsValue $S 'tls.enabled' $false)) {
             return [pscustomobject]@{ ok = $true; skipped = $true; reason = 'tls.enabled is off' }
@@ -191,6 +240,10 @@ function Start-TlsProxy {
 }
 
 function Stop-TlsProxy {
+    if (Test-TlsManaged) {
+        return [pscustomobject]@{ ok = $true; managed = $true; skipped = $true;
+            reason = 'the container entrypoint owns Caddy; restart the container to restart the front door' }
+    }
     $pidN = Get-TlsPid
     if ($pidN -gt 0) {
         try { & taskkill /T /F /PID $pidN 2>&1 | Out-Null } catch { }
@@ -229,8 +282,7 @@ function Get-TlsLog {
     param([int]$Lines = 12)
     $data = Get-TlsDataDir
     $out = @()
-    foreach ($name in @('caddy.err', 'caddy.out')) {
-        $path = Join-Path $data $name
+    foreach ($path in @('/data/logs/caddy.log', (Join-Path $data 'caddy.err'), (Join-Path $data 'caddy.out'))) {
         if (Test-Path -LiteralPath $path) {
             try { $out += @(Get-Content -LiteralPath $path -Tail $Lines -ErrorAction SilentlyContinue) } catch { }
         }
@@ -238,13 +290,27 @@ function Get-TlsLog {
     return @($out | Select-Object -Last $Lines)
 }
 
+function Get-TlsSites {
+    # The named sites the front door serves. The Caddy app owns the list; reading
+    # it here is what lets this page say what 443 is actually answering for.
+    $path = '/data/caddy/sites.json'
+    if (-not (Test-Path -LiteralPath $path)) { return @() }
+    try { return @(Get-Content -LiteralPath $path -Raw | ConvertFrom-Json) } catch { return @() }
+}
+
 function Get-TlsStatus {
     param($S)
     $exe = Get-TlsCaddyExe $S
     $pidN = Get-TlsPid
+    $managed = Test-TlsManaged
     $running = Test-TlsRunning $pidN
     $port = [int](Get-TlsValue $S 'tls.httpsPort' 443)
     $domain = [string](Get-TlsValue $S 'tls.domain' '')
+    if (-not $domain) {
+        $sites = @(Get-TlsSites)
+        $first = @($sites | Where-Object { $_.host } | Select-Object -First 1)
+        if ($first.Count) { $domain = [string]$first[0].host }
+    }
     $bind = [string](Get-TlsValue $S 'tls.bind' '0.0.0.0')
     # Caddy binds the LAN address, not loopback. A probe to 127.0.0.1 finds
     # nothing and used to report "no certificate" while https worked perfectly.
@@ -254,23 +320,55 @@ function Get-TlsStatus {
         if ($first.Count) { $probeHost = [string]$first[0] }
     }
     $cert = $null
-    if ($running) { $cert = Get-TlsCertificate $domain $port $probeHost }
+    # The PEM in /data/caddy is the front door's own certificate (the one Caddy
+    # serves for PA_TLS_DOMAIN). Prefer it over a probe: the first site may be a
+    # LAN name on Caddy's internal CA, whose leaf is deliberately short-lived, and
+    # reporting that as "the certificate" says "expires in 0 days" while the real
+    # one has months left.
+    foreach ($pem in @('/data/caddy/cert.pem', (Join-Path (Get-TlsDataDir) 'cert.pem'))) {
+        if (-not (Test-Path -LiteralPath $pem)) { continue }
+        try {
+            $c = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($pem)
+            $left = ($c.NotAfter - (Get-Date)).TotalDays
+            $cert = [pscustomobject]@{
+                subject   = $c.Subject
+                issuer    = $c.Issuer
+                expires   = $c.NotAfter.ToString('s')
+                daysLeft  = [int][math]::Ceiling($left)
+                hoursLeft = [int][math]::Ceiling($left * 24)
+                source    = $pem
+            }
+            break
+        } catch { }
+    }
+    if (-not $cert -and $running) {
+        $probe = Get-TlsCertificate $domain $port $probeHost
+        if ($probe) {
+            $left = ([datetime]$probe.expires - (Get-Date)).TotalDays
+            $probe | Add-Member -NotePropertyName hoursLeft -NotePropertyValue ([int][math]::Ceiling($left * 24)) -Force
+            $probe | Add-Member -NotePropertyName source -NotePropertyValue 'probe' -Force
+            $cert = $probe
+        }
+    }
     return [pscustomobject]@{
         ok         = $true
         installed  = (Test-Path -LiteralPath $exe)
         exe        = $exe
+        managed    = $managed
         running    = $running
         pid        = $pidN
         port       = $port
         domain     = $domain
+        sites      = [object[]](Get-TlsSites)
         email      = [string](Get-TlsValue $S 'tls.email' '')
         upstream   = [string](Get-TlsValue $S 'tls.upstream' '127.0.0.1:7795')
         bind       = [string](Get-TlsValue $S 'tls.bind' '0.0.0.0')
         httpPort   = [int](Get-TlsValue $S 'tls.httpPort' 80)
         staging    = [bool](Get-TlsValue $S 'tls.staging' $true)
         autoStart  = [bool](Get-TlsValue $S 'tls.autoStart' $true)
-        enabled    = [bool](Get-TlsValue $S 'tls.enabled' $false)
-        config     = (Get-TlsCaddyfilePath)
+        enabled    = [bool](Get-TlsValue $S 'tls.enabled' $true)
+        config     = '/data/caddy/Caddyfile'
+        logPath    = '/data/logs/caddy.log'
         certificate = $cert
         log        = @(Get-TlsLog 10)
     }
@@ -294,8 +392,12 @@ function Invoke-TlsStatusTool {
     try { $config = $A.Settings.Config } catch { }
     $st = Get-TlsStatus @{ Config = $config }
     $lines = @()
-    $lines += ('TLS: ' + $(if ($st.running) { 'running' } else { 'stopped' }) + ' | domain ' + $st.domain + ' | port ' + $st.port + ' | ' + $(if ($st.staging) { 'staging' } else { 'production' }))
-    $lines += ('Caddy: ' + $(if ($st.installed) { $st.exe } else { 'not installed - press Install on the TLS page' }))
+    $lines += ('TLS: ' + $(if ($st.running) { 'running' } else { 'stopped' }) +
+        $(if ($st.managed) { ' (front door managed by the container entrypoint)' } else { '' }) +
+        ' | domain ' + $st.domain + ' | port ' + $st.port + ' | ' + $(if ($st.staging) { 'staging' } else { 'production' }))
+    $lines += ('Caddy: ' + $(if ($st.installed) { $st.exe } else { 'not installed' }) +
+        ' | config ' + $st.config + ' | log ' + $st.logPath)
+    if (@($st.sites).Count) { $lines += ('sites: ' + ((@($st.sites) | ForEach-Object { [string]$_.host }) -join ', ')) }
     if ($st.certificate) {
         $lines += ('certificate: ' + $st.certificate.subject + ' | expires ' + $st.certificate.expires + ' (' + $st.certificate.daysLeft + ' days)')
     } elseif ($st.running) {

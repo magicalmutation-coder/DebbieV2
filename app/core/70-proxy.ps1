@@ -46,6 +46,34 @@ function Get-AgentStateSignature {
     }
 }
 
+function Get-EngineStateSignature {
+    # The engine block was the largest constant in every tick - ten kilobytes of
+    # model lists that change when a settings page is saved, not when a token is
+    # generated. Fingerprint the parts that matter and omit the block otherwise.
+    param($State)
+
+    try {
+        if (-not $State) { return '' }
+        $parts = @()
+        $engines = $State.engines
+        if ($engines) {
+            foreach ($name in @($engines.PSObject.Properties.Name)) {
+                $en = $engines.$name
+                if ($null -eq $en) { continue }
+                $parts += ('{0}={1}/{2}/{3}/{4}' -f $name, [string]$en.host, [string]$en.ok,
+                    [string]$en.error, @($en.models).Count)
+            }
+        }
+        $parts += ('models=' + (@($State.models | ForEach-Object { [string]$_.name }) -join ','))
+        # The active engine decides which model list the pickers show. Switching it
+        # must reach the page even though no host changed.
+        $parts += ('backend=' + [string]$State.backend)
+        return ($parts -join '|')
+    } catch {
+        return ''
+    }
+}
+
 function Invoke-EventStream {
     param($Ctx, $S)
 
@@ -72,6 +100,7 @@ function Invoke-EventStream {
         # most of every tick, and it only changes when a run moves - so send it on
         # change and let the page keep the last one (it does).
         $lastAgentSig = Get-AgentStateSignature $payload.state
+        $lastEngSig = Get-EngineStateSignature $payload.state
 
         # Notices are rare and tiny, and they are the one thing that has to reach
         # the page between ticks. Start from the newest existing id so opening the
@@ -83,13 +112,22 @@ function Invoke-EventStream {
         } catch { }
 
         while ($true) {
-            Start-Sleep -Milliseconds 600
+            Start-Sleep -Milliseconds 800
             $state = Get-MonitorState $S
             $sig = Get-AgentStateSignature $state
             if ($sig -eq $lastAgentSig) {
                 try { $state.agent = $null } catch { }
             } else {
                 $lastAgentSig = $sig
+            }
+            $engSig = Get-EngineStateSignature $state
+            if ($engSig -eq $lastEngSig) {
+                # Two thirds of every frame was this block. The page keeps the
+                # last one it saw, and reloads the whole state on a settings save.
+                try { $state.engines = $null } catch { }
+                try { $state.models = $null } catch { }
+            } else {
+                $lastEngSig = $engSig
             }
             $notices = @()
             try {

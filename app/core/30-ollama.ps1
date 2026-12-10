@@ -481,6 +481,8 @@ function Get-MonitorState {
             log            = [pscustomobject]@{
                 path    = $S.LogPath
                 present = [bool]$S.LogPresent
+                stale   = [bool]$S.LogStale
+                ageMin  = $S.LogAgeMin
             }
         }
     } finally { Exit-StateLock $S }

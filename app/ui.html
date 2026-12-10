@@ -942,6 +942,10 @@ section.card.agent.drop{outline:2px dashed rgba(167,139,250,.6);outline-offset:3
 .appmenu button.danger .aic{color:#f87171}
 .appmenu button.danger:hover{background:rgba(248,113,113,.13)}
 .appmenu .amsep{height:1px;background:var(--line-soft);margin:4px 2px}
+.appmenu .amplace{display:flex;align-items:center;gap:8px;padding:5px 9px}
+.appmenu .amplace span{font:11.5px var(--mono);color:var(--dim2);flex:0 0 auto}
+.appmenu .amplace select{flex:1 1 auto;min-width:0;background:#0b1220;color:var(--txt);
+  border:1px solid var(--line);border-radius:7px;padding:4px 6px;font:12px var(--sans)}
 .tabbar button.on{
   color:#c9f7ff;background:linear-gradient(180deg,rgba(34,211,238,.18),rgba(34,211,238,.06));
   box-shadow:inset 0 0 0 1px rgba(34,211,238,.3);
@@ -1482,7 +1486,9 @@ section.card.agent.drop{outline:2px dashed rgba(167,139,250,.6);outline-offset:3
   position:absolute;top:6px;right:6px;z-index:3;display:grid;place-items:center;
   width:22px;height:22px;border-radius:7px;border:1px solid transparent;
   color:var(--dim);font:600 15px/1 var(--sans);cursor:pointer;
-  opacity:0;transition:opacity .15s,border-color .15s,color .15s,background .15s;
+  /* Always faintly visible. Hidden until hover, the only way to uninstall an app
+     was a right-click nobody was told about. */
+  opacity:.42;transition:opacity .15s,border-color .15s,color .15s,background .15s;
 }
 .apptile:hover .appmore,.apptile:focus-within .appmore,
 .megaapp:hover .appmore,.megaapp:focus-within .appmore{opacity:1}
@@ -2781,10 +2787,15 @@ function connect() {
       notifyJobs(S.st.agent);
       showNotices(m.notices);
     } else {
-      // The job list only changes when a run moves, so the server leaves `agent`
-      // out of most ticks; keep the one we already have rather than blanking the
-      // run list every 600 ms.
-      if (!m.state.agent && S.st && S.st.agent) m.state.agent = S.st.agent;
+      // Some blocks only change when something moves: the run list, the engine
+      // list, the installed models. The server leaves them out of most ticks -
+      // they were two thirds of every frame - so keep the last one we saw
+      // instead of blanking it every second.
+      if (S.st) {
+        for (const k of ["agent", "engines", "models"]) {
+          if (m.state[k] == null && S.st[k] != null) m.state[k] = S.st[k];
+        }
+      }
       S.st = m.state;
       notifyJobs(S.st.agent);
       showNotices(m.notices);
@@ -3018,6 +3029,8 @@ function updateConn() {
   const banner = $("banner");
   if (!S.conn) {
     banner.classList.add("show"); $("bannerTxt").textContent = "dashboard server not reachable - the PowerShell process stopped or is restarting. Run start-agent.cmd (or poweragent.ps1) and this page reconnects by itself.";
+  } else if (ollamaInUse && st && st.log && st.log.stale) {
+    banner.classList.add("show"); $("bannerTxt").textContent = "the Ollama log at " + st.log.path + " has not changed for " + Math.round(Number(st.log.ageMin) || 0) + " min, so it is not live. Token stats come from this app's own calls; point Settings > Engines > Ollama server log at the file the host is actually writing.";
   } else if (ollamaInUse && st && st.log && !st.log.present && !isRemoteOllama(st)) {
     banner.classList.add("show"); $("bannerTxt").textContent = "ollama server log not found at " + st.log.path + " - token metrics will stay empty. Set Settings > Engines > Ollama server log (a UNC path works for a remote Ollama).";
   } else if (ollamaDown) {
@@ -3714,6 +3727,8 @@ async function sendPrompt() {
 
 /* ---------------- agent ---------------- */
 let agSelected = null, agFetching = false, agSig = "", AG = { tools: [], workspace: "" };
+// Only the newest transcript request may paint; see refreshAgent.
+let AG_FETCH_SEQ = 0;
 // The full view of the selected run, kept so the current-chat bar and "new chat
 // from this" can read the fields the run list summary does not carry (persona,
 // offload, the exact model that was used).
@@ -4091,7 +4106,10 @@ function renderAgentProjectTiles() {
   // expands to its chats; clicking the name scopes the run list to it.
   const box = $("projTreeList");
   if (!box) return;
-  const allJobs = ((S.st && S.st.agent && arr(S.st.agent.jobs)) || []).filter(j => AG_AUTO || !j.schedule);
+  // A scheduled run that names a project is filed work, not noise: it belongs in
+  // that project (Automated) whether or not the automation filter is on. Only
+  // unfiled routine runs are hidden by default.
+  const allJobs = ((S.st && S.st.agent && arr(S.st.agent.jobs)) || []).filter(j => AG_AUTO || !j.schedule || j.project);
   const unfiled = allJobs.filter(j => !j.project);
   const label = n => n === "crew-meeting" ? "Crew" : (n === "unfiled" ? "Unsorted" : n);
   const entries = (PROJECTS.list || [])
@@ -4099,6 +4117,12 @@ function renderAgentProjectTiles() {
     .map(p => ({ key: p.name, display: label(p.name), jobs: p.name === "unfiled" ? unfiled.length : (Number(p.jobs) || 0), folder: p.folder }));
   const q = (PROJTREE.q || "").trim().toLowerCase();
   const shown = q ? entries.filter(e => e.display.toLowerCase().includes(q) || e.key.toLowerCase().includes(q)) : entries;
+  // First paint: open the project that holds the selected (or newest) run, so the
+  // run the page just picked is on screen rather than behind a collapsed row.
+  if (!Object.keys(PROJTREE.open).length && allJobs.length) {
+    const sel = allJobs.find(j => j.id === agSelected) || allJobs[allJobs.length - 1];
+    if (sel) PROJTREE.open[sel.project || "unfiled"] = true;
+  }
   if (!shown.length) {
     box.innerHTML = '<div class="projempty">' + (q ? "no project matches" : "no projects yet") + "</div>";
     return;
@@ -4879,6 +4903,7 @@ function selectAgentRun(id) {
   // from another project (or another bot's channel) would be selected while
   // filtered out of the list on the left.
   if (!id) return;
+  const changed = String(id) !== String(agSelected || "");
   agSelected = id;
   agSig = "";
   AG_SCOPE = "";
@@ -4886,6 +4911,12 @@ function selectAgentRun(id) {
   try { localStorage.setItem("pa.agentScope", ""); } catch (e) { }
   const scope = $("agScope");
   if (scope) scope.hidden = true;
+  // Say "loading" in the transcript at once. A run whose transcript is large can
+  // take a moment, and an unchanged box is indistinguishable from a dead click.
+  if (changed) {
+    const box = $("agStepsBox");
+    if (box) box.innerHTML = '<div class="empty">loading ' + esc(id) + "\u2026</div>";
+  }
   renderAgentProjectTiles();
   renderAgentJobs();
   showTab("agent");
@@ -4908,14 +4939,16 @@ function renderAgentJobs() {
   if (autoWrapEl) autoWrapEl.hidden = !showFlat;
   const all = (S.st && S.st.agent && arr(S.st.agent.jobs)) || [];
   // Automation first, so the project scope and the filter work on what is left.
-  const autoHidden = AG_AUTO ? 0 : all.filter(j => j.schedule).length;
+  // A scheduled run filed under a project is visible in that project; only an
+  // unfiled routine run is "automation" that the toggle reveals.
+  const autoHidden = AG_AUTO ? 0 : all.filter(j => j.schedule && !j.project).length;
   const autoWrap = $("agAutoWrap"), autoBox = $("agAuto"), autoLbl = $("agAutoLbl");
   if (autoBox) autoBox.checked = AG_AUTO;
   if (autoLbl) autoLbl.textContent = autoHidden ? ("automation (" + autoHidden + " hidden)") : "automation";
   if (autoWrap) autoWrap.classList.toggle("on", AG_AUTO);
   // "open in agent" from the Library scopes this list to one project's chats,
   // which is what makes the project the unit you work in rather than a label.
-  let jobs = AG_AUTO ? all : all.filter(j => !j.schedule);
+  let jobs = AG_AUTO ? all : all.filter(j => !j.schedule || j.project);
   if (AG_SCOPE) jobs = jobs.filter(j => AG_SCOPE === "unfiled" ? !(j.project || "") : (j.project || "") === AG_SCOPE);
   // A crew channel shows the agent and its swarm: a helper inherits the slug.
   if (AG_CREW) jobs = jobs.filter(j => (j.crew || "") === AG_CREW);
@@ -5216,22 +5249,33 @@ async function refreshAgent(force) {
   syncEngineBoxes();
   syncProfile();
   loadCaps();
-  if (!agSelected || agFetching) return;
+  if (!agSelected) return;
 
+  // A slow fetch used to swallow the next click: `agFetching` said "busy" and
+  // the newly selected run was never requested, so the transcript sat on the old
+  // one for ever. Every fetch carries a sequence number and only the newest
+  // answer is allowed to paint.
+  const want = agSelected;
   const jobs = (S.st && S.st.agent && arr(S.st.agent.jobs)) || [];
-  const summary = jobs.find(j => j.id === agSelected);
+  const summary = jobs.find(j => j.id === want);
   const active = !!(summary && (summary.status === "running" || summary.status === "waiting_approval"));
   const sig = agentSignature();
   if (!force && !active && sig === agSig) return;
 
   agSig = sig;
+  const seq = ++AG_FETCH_SEQ;
   agFetching = true;
   try {
-    const r = await fetch("/api/agent/jobs/" + encodeURIComponent(agSelected));
+    const r = await fetch("/api/agent/jobs/" + encodeURIComponent(want), { cache: "no-store" });
     const o = await r.json();
+    if (seq !== AG_FETCH_SEQ) return;
     if (o && o.ok) { WIZ.job = o.job; renderAgentJob(o.job); }
-  } catch (e) { }
-  agFetching = false;
+    else if (o && o.error) { $("agStatus").textContent = String(o.error); }
+  } catch (e) {
+    if (seq === AG_FETCH_SEQ) $("agStatus").textContent = "could not load that run";
+  } finally {
+    if (seq === AG_FETCH_SEQ) agFetching = false;
+  }
 }
 
 async function agentStart() {
@@ -6219,8 +6263,10 @@ $("agTurnFileList").addEventListener("click", ev => {
 $("agNewChat").addEventListener("click", () => agCompose(true));
 $("agComposeClose").addEventListener("click", () => agCompose(false));
 $("navGames").addEventListener("click", () => {
-  const tab = document.querySelector('#tabs button[data-tab="games"]');
-  if (tab) { showTab("games"); tab.focus(); return; }
+  // The Game House is a custom tab ("custom:games"); older builds used "games".
+  const tab = document.querySelector('#tabs button[data-tab="custom:games"]') ||
+              document.querySelector('#tabs button[data-tab="games"]');
+  if (tab) { showTab(tab.dataset.tab); tab.focus(); return; }
   window.location.href = "/games";
 });
 setInterval(syncGamesBadge, 30000);
@@ -6381,7 +6427,15 @@ if ($projTree) {
     const chat = ev.target.closest("[data-projchat]");
     if (chat) { ev.preventDefault(); selectAgentRun(chat.dataset.projchat); return; }
     const name = ev.target.closest("[data-agproj]");
-    if (name) { setAgentScope(name.dataset.agproj || ""); return; }
+    if (name) {
+      const key = name.dataset.agproj || "";
+      // Scope the list and open the project in one press. Clicking the name to
+      // "navigate" and then having to find a tiny chevron to see the chats was
+      // the reason a click looked like it did nothing.
+      setAgentScope(key);
+      if (key) { PROJTREE.open[key] = true; renderAgentProjectTiles(); }
+      return;
+    }
   });
   const search = $("projSearch");
   if (search) search.addEventListener("input", () => { PROJTREE.q = search.value; renderAgentProjectTiles(); });
@@ -7128,7 +7182,7 @@ function appMegaBodyHtml(term) {
           (on ? "" : ' disabled') +
           ' title="' + esc((a.description || a.label) + (on ? "" : " - switched off in Settings")) + '">' +
           '<span class="appmore" role="button" tabindex="0" data-appmore="' + esc(a.name) + '"' +
-            ' title="App actions - move it under any menu on the bar">\u22EF</span>' +
+            ' title="App actions: open, pin, disable, uninstall">\u22EF</span>' +
           '<span class="mico">' + appIcon(a) + '</span>' +
           '<span class="mlab">' + esc(a.label) + '<i>' + esc(hint) + '</i></span></button>';
       }).join("") + '</div></div>';
@@ -8444,7 +8498,9 @@ function updateBlock() {
   const dirty = /local changes present/i.test(out);
 
   let state;
-  if (noGit) {
+  if (i.mode === "image") {
+    state = '<span class="vmeta">code is baked into the container image</span>';
+  } else if (noGit) {
     state = '<span class="vmeta">not a git checkout</span>';
   } else if (avail) {
     state = '<span class="depmiss">update available</span> <span class="vmeta">' +
@@ -8455,7 +8511,7 @@ function updateBlock() {
     state = '<span class="vmeta">' + esc(out.split("\n").pop() || "no report") + "</span>";
   }
 
-  const button = (noGit || upTo)
+  const button = (i.mode === "image" || noGit || upTo)
     ? ""
     : '<button class="btn small primary" type="button" data-updateapply' + (UPDATE.busy ? " disabled" : "") + '>' +
       (UPDATE.busy ? "updating&hellip;" : "update and restart") + "</button>";
@@ -8471,6 +8527,10 @@ function updateBlock() {
     "pushed from here and never replaced by a pull. A tree with uncommitted changes is refused rather " +
     "than merged" + (dirty ? " &mdash; <b>this copy has local changes, so a pull will wait</b>" : "") +
     ". The restart happens between jobs, never mid-turn." +
+    (i.mode === "image" ? '<br><b>This install is a container built from an image.</b> Update it by ' +
+      "rebuilding the image from the clone and recreating the container; a pull inside the running " +
+      "container would be undone by the next rebuild. Your data, settings and jobs live in the volume " +
+      "and are not touched." : "") +
     (noGit ? '<br><b>This copy was installed as files, not a clone</b>, so it has nothing to pull from. ' +
       (i.store ? "It can still be updated from the store package above: fetch the store, check " +
         "<code>release.json</code> against this build, and unpack <code>poweragent-latest.zip</code> over the " +
@@ -8819,21 +8879,29 @@ function tlsBlock() {
   }
   const s = TLS.state;
   const cert = s.certificate;
+  const managed = !!s.managed;
+  const sites = (s.sites || []).map(x => esc(x.host)).join(", ");
   return '<div class="setrow"><label>Certificate and proxy</label><div class="setctl">' +
-    '<div class="vstatus ' + (s.installed ? 'ok' : 'bad') + '">' +
+    '<div class="vstatus ' + (s.running ? 'ok' : 'bad') + '">' +
       (s.installed ? 'Caddy installed' : 'Caddy not installed') + ' &middot; ' +
-      (s.running ? 'proxy running' : 'proxy stopped') + ' &middot; ' +
-      (s.staging ? 'staging certificate' : 'production certificate') +
-      (cert ? ' &middot; expires in ' + esc(cert.daysLeft) + ' days' : '') +
+      (s.running ? 'front door running' : 'front door stopped') +
+      (managed ? ' &middot; run by the container' : '') + ' &middot; ' +
+      (s.staging ? 'staging certificate' : 'certificate') +
+      (cert ? ' &middot; expires in ' + (cert.daysLeft > 1 ? esc(cert.daysLeft) + ' days' : esc(cert.hoursLeft || 0) + ' hours') +
+        (cert.subject ? ' (' + esc(cert.subject) + ')' : '') : '') +
     '</div>' +
+    (sites ? '<div class="sethelp">serving: ' + sites + '</div>' : '') +
     '<div class="vgap" style="margin-top:8px;flex-wrap:wrap">' +
-      '<button class="btn small" type="button" data-tlsinstall>install Caddy</button>' +
-      '<button class="btn small primary" type="button" data-tlsstart>start proxy</button>' +
-      '<button class="btn small" type="button" data-tlsstop>stop proxy</button>' +
+      (managed
+        ? '<span class="sethelp">The front door is run by the container. Add or remove a host in <b>Settings &rsaquo; Caddy sites</b>.</span>'
+        : '<button class="btn small" type="button" data-tlsinstall>install Caddy</button>' +
+          '<button class="btn small primary" type="button" data-tlsstart>start proxy</button>' +
+          '<button class="btn small" type="button" data-tlsstop>stop proxy</button>') +
       '<button class="btn small" type="button" data-tlsrefresh>refresh</button>' +
       '<a class="btn small" href="/tls" target="_blank" rel="noopener">open HTTPS page</a>' +
     '</div>' +
     '<div class="sethelp">' + (s.installed ? esc(s.exe) : 'Caddy is downloaded by the Install button; it is not in the package.') +
+      (managed ? ' &middot; started by the container entrypoint from ' + esc(s.config || '/data/caddy/Caddyfile') + '; ' + esc(s.logPath || '/data/logs/caddy.log') : '') +
       (s.error ? ' <b style="color:var(--red)">' + esc(s.error) + '</b>' : '') + '</div>' +
     '</div></div>';
 }
@@ -11428,7 +11496,7 @@ function renderApps() {
           (a.kind === "tab" ? "" : ' data-enabled="' + (on ? "1" : "0") + '"') +
           ' title="' + esc((a.description || a.label) + (on ? "" : " — " + (a.status || "off")) + " (" + action + ")") + '">' +
           '<span class="appmore" role="button" tabindex="0" data-appmore="' + esc(a.name) + '"' +
-            ' title="App actions - move it under any menu on the bar">\u22EF</span>' +
+            ' title="App actions: open, pin, disable, uninstall">\u22EF</span>' +
           '<span class="atTag">' + esc(a.kind === "tab" ? "pane" : a.kind === "module" ? (a.url ? "app" : "tools") : a.kind) + "</span>" +
           '<span class="atDot"></span>' +
           '<span class="atIco">' + appIcon(a) + "</span>" +
@@ -11544,17 +11612,16 @@ function appMenuItems(a) {
   const push = (act, label, icon, extra) => items.push(Object.assign({ act, label, icon }, extra || {}));
   push("open", a.kind === "tab" ? "Switch to it"
     : (a.kind === "module" && !a.pane && a.url ? "Open in its own window" : "Open"), "\u2197");
-  // Pin this tab into one of the operator's own menus. Near the top, because it
-  // is the action people right-click for; a menu with no room below the fold is
-  // a menu nobody finds. One entry per menu, plus one per submenu.
-  if (CUSTOM_MENUS.length) {
+  // Uninstall belongs at the top, not under a screenful of placement options:
+  // the menu grew long enough that the one action people came for was the one
+  // they had to scroll to find.
+  if (a.canRemove) push("delete", "Uninstall (move to trash)\u2026", "\u2715", { danger: true });
+  // A tab can be pinned into a menu. Modules have the "Under <menu>" list below,
+  // which both moves them and pins them - listing every menu twice (once per
+  // submenu) made this menu taller than the screen.
+  if (CUSTOM_MENUS.length && a.kind === "tab") {
     items.push({ sep: true });
-    for (const m of CUSTOM_MENUS) {
-      push("pin|" + m.id + "|", "Add to " + m.label, "+");
-      (m.items || []).forEach((it, ix) => {
-        if (it.kind === "menu") push("pin|" + m.id + "|" + ix, "Add to " + m.label + " / " + it.label, "\u21B3");
-      });
-    }
+    for (const m of CUSTOM_MENUS) push("pin|" + m.id + "|", "Add to " + m.label, "+");
   }
   if (a.kind === "module" && a.url) {
     push("chat", "Edit this app in the chat", "\u270E");
@@ -11563,15 +11630,17 @@ function appMenuItems(a) {
     // made (Games, Brain, ...) is a home like Apps or Comms, not only a place to
     // pin a second copy of the tab. The tick shows where the app lives now.
     const targets = appMenuTargets();
+    // One picker instead of ten rows. "Under X" repeated for every menu on the bar
+    // was two thirds of this menu's height; a select says the same thing in 30px.
+    const opts = [];
     if (a.pane) {
-      push("menu-off", "Remove from the menu bar", "\u2212");
-      push("group-none", "Give it its own tab", "\u25A3", { on: !a.group });
-      for (const t of targets) {
-        push("group-" + t.group, "Under " + t.label, "\u25BE", { on: a.group === t.group });
-      }
+      opts.push({ act: "group-none", label: "its own tab", on: !a.group });
+      for (const t of targets) opts.push({ act: "group-" + t.group, label: t.label, on: a.group === t.group });
+      items.push({ place: true, label: "Place it", opts: opts });
     } else {
-      push("menu-on", "Add to the menu bar", "+");
-      for (const t of targets) push("menu-on-" + t.group, "Add under " + t.label, "\u25BE");
+      opts.push({ act: "menu-on", label: "the menu bar" });
+      for (const t of targets) opts.push({ act: "menu-on-" + t.group, label: "under " + t.label });
+      items.push({ place: true, label: "Show it", opts: opts });
     }
     items.push({ sep: true });
     if (a.pane) push("reload", "Reload the page", "\u21BB");
@@ -11581,7 +11650,6 @@ function appMenuItems(a) {
     items.push({ sep: true });
     push(a.enabled ? "disable" : "enable", a.enabled ? "Disable the app" : "Enable the app",
       a.enabled ? "\u25CB" : "\u25CF");
-    if (a.canRemove) push("delete", "Delete the app\u2026", "\u2715", { danger: true });
   }
   return items;
 }
@@ -11594,6 +11662,12 @@ function renderAppMenu(a) {
     esc(a.kind === "module" ? "modules\\" + String(a.name).replace(/^module:/, "") : a.kind) + '</span></div>'];
   for (const it of appMenuItems(a)) {
     if (it.sep) { html.push('<div class="amsep"></div>'); continue; }
+    if (it.place) {
+      html.push('<label class="amplace"><span>' + esc(it.label) + '</span><select data-appplace>' +
+        it.opts.map(o => '<option value="' + esc(o.act) + '"' + (o.on ? " selected" : "") + '>' +
+          esc(o.label) + '</option>').join("") + '</select></label>');
+      continue;
+    }
     const label = it.act === "delete" && confirming ? "Really delete this app?" : it.label;
     html.push('<button type="button" role="menuitem" data-appact="' + esc(it.act) + '"' +
       (it.danger ? ' class="danger"' : '') + '>' +
@@ -11736,6 +11810,15 @@ async function appMenuAct(act, a) {
     toast("app action failed", String((e && e.message) || e), "bad");
   }
 }
+
+$("appMenu").addEventListener("change", ev => {
+  // The placement picker. One select instead of a row per menu; the value is the
+  // same act string the buttons used to carry.
+  const sel = ev.target.closest("[data-appplace]");
+  if (!sel) return;
+  const a = APPCTX.app;
+  if (a && sel.value) appMenuAct(sel.value, a);
+});
 
 $("appMenu").addEventListener("click", async ev => {
   // The confirm step re-renders the menu, which detaches the clicked button.
@@ -13694,19 +13777,26 @@ async function syncGamesBadge() {
   const n = Number(o.live) || 0;
   const yours = Number(o.yourTurn) || 0;
   const bots = Number(o.botDue) || 0;
+  // Name the table and say whose move: "1 live game" with no name is exactly the
+  // question the badge raised and never answered.
+  const list = arr(o.games).map(g => {
+    const name = String(g.title || "a table");
+    const pack = g.pack ? " (" + String(g.pack) + ")" : "";
+    const turn = (String(g.kind) === "human") ? " \u2014 your move" : " \u2014 " + String(g.who || "bot") + " to move";
+    return name + pack + turn;
+  });
+  const detail = list.join("; ");
   const badge = document.getElementById("badgeGames");
   const btn = document.getElementById("navGames");
   if (badge) { badge.textContent = n; badge.hidden = n <= 0; }
   if (btn) {
     btn.title = n
-      ? (n + (n === 1 ? " live game" : " live games") + " \u00b7 " + yours + " waiting on you \u00b7 " + bots + " bot moves to run")
+      ? (n + (n === 1 ? " live game: " : " live games: ") + detail)
       : "no live games";
     btn.classList.toggle("on", n > 0);
   }
   const line = n
-    ? (n + (n === 1 ? " game live" : " games live") +
-       (yours ? " \u00b7 " + yours + " waiting on you" : "") +
-       (bots ? " \u00b7 " + bots + " bot " + (bots === 1 ? "move" : "moves") + " queued" : ""))
+    ? (n + (n === 1 ? " game live: " : " games live: ") + detail)
     : "";
   if (line !== GAMES_LIVE) {
     GAMES_LIVE = line;

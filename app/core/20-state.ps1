@@ -117,6 +117,8 @@ function New-MonitorState {
         VersionAt     = 0.0
         PsAt          = 0.0
         LogPresent    = (Test-Path -LiteralPath $LogPath)
+        LogStale      = $false
+        LogAgeMin     = 0.0
         ReqsLastMin   = 0
         SysStatic     = @{ TotalRamKb = $null }
         ProcLastAt    = 0.0
