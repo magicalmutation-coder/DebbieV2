@@ -494,6 +494,12 @@ function Invoke-ModelTurn {
                 Complete-AgentModelCall $mon $turnExch $null $null ([math]::Max(0.0, ((Now-Unix) - $turnStart))) $code ('HTTP ' + $code + ' ' + (Clip-Text $errBody 200))
             } catch { }
         }
+        # Keep the exact body a provider rejected. "HTTP 500" on its own is
+        # unactionable, and in practice it is one bad tool schema among a hundred -
+        # with the body in hand it can be replayed and bisected in a minute.
+        try {
+            [System.IO.File]::WriteAllText('/data/logs/last-request-failed.json', ('# HTTP ' + $code + "`n" + $json))
+        } catch { }
         throw ("model call failed: HTTP " + $code + " " + (Clip-Text $errBody 600))
     }
 
