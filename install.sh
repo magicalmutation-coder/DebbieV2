@@ -77,7 +77,12 @@ lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 # /dev/urandom -> alphanumerics. Both xxd and base64 are missing on some NAS
 # firmwares (QNAP ships base64 but not xxd), and an empty secret is worse than
 # one that is merely shorter than the comment says.
-rand_alnum() { tr -dc 'A-Za-z0-9' < /dev/urandom | head -c "$1"; }
+#
+# '|| true' is load-bearing: head closes the pipe when it has its bytes, tr dies of
+# SIGPIPE (141), and under this script's 'set -o pipefail' that status propagates
+# into whatever it is assigned to - which is how the first successful install
+# stopped without a word at "the first sign-in account".
+rand_alnum() { tr -dc 'A-Za-z0-9' < /dev/urandom 2>/dev/null | head -c "$1" 2>/dev/null || true; }
 
 # ---------------------------------------------------------------- 1. preflight
 step "checking this machine"
