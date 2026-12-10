@@ -638,6 +638,23 @@ function Invoke-AgentScheduler {
             if ($waiting -le 0) { continue }
         }
 
+        # "games-live": the games tick is a direct tool call, but with no live game it
+        # can only answer "nothing to move". Ask the games store first, so an idle
+        # house does not run a tool every five minutes for the whole night.
+        if ([string]$entry.precheck -eq 'games-live') {
+            $live = 0
+            try {
+                $exe = Get-SqliteExe $S.Agent
+                $db = Join-Path (Join-Path ([string]$S.Agent.Root) 'jobs') 'games.db'
+                if ($exe -and (Test-Path -LiteralPath $db)) {
+                    $out = & $exe -json $db "SELECT COUNT(*) AS n FROM games WHERE status = 'live';" 2>$null
+                    $row = (@($out) | Out-String).Trim() | ConvertFrom-Json
+                    $live = [int]$row.n
+                }
+            } catch { $live = 0 }
+            if ($live -le 0) { continue }
+        }
+
         # A routine that is one tool call runs it here, with no model and no job -
         # see Invoke-RoutineAction (core\75-routines.ps1).
         if ([string]$entry.action) {

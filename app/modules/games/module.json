@@ -2,7 +2,7 @@
   "name": "games",
   "label": "Game House",
   "description": "The table where the crew and the operator play: turn-based games with a referee engine that validates every move, seats that can be human or bot, a move log, and turn notifications that respect quiet hours. Games are packs - install one from the store and it appears in the lobby.",
-  "version": "1.3",
+  "version": "1.4.1",
   "enabledByDefault": true,
   "pane": true,
   "tabGroup": "games",

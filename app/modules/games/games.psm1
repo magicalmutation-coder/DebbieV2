@@ -1074,18 +1074,20 @@ function Sync-GamesSetup {
         if ([string]$e.action -ne $action) { $changed = $true }
         if (-not [bool]$e.enabled) { $changed = $true }
         if ([string]$e.from -ne 'games') { $changed = $true }
+  if ([string]$e.precheck -ne 'games-live') { $changed = $true }
         $e | Add-Member -NotePropertyName every_minutes -NotePropertyValue $minutes -Force
         $e | Add-Member -NotePropertyName objective -NotePropertyValue $objective -Force
         $e | Add-Member -NotePropertyName action -NotePropertyValue $action -Force
         $e | Add-Member -NotePropertyName enabled -NotePropertyValue $true -Force
         $e | Add-Member -NotePropertyName from -NotePropertyValue 'games' -Force
+  $e | Add-Member -NotePropertyName precheck -NotePropertyValue 'games-live' -Force
         $out += $e
     }
     if (-not $found) {
         $out += [pscustomobject]@{
             name = 'games tick'; every_minutes = $minutes; objective = $objective; model = ''
             enabled = $true; offload = $false; matrix = $false; category = 'Play'
-            agent = ''; task = ''; precheck = ''; profile = ''; cooldown_minutes = 2
+            agent = ''; task = ''; precheck = 'games-live'; profile = ''; cooldown_minutes = 2
             trigger = $null; from = 'games'; action = $action
         }
         $changed = $true
