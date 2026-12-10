@@ -6229,9 +6229,26 @@ $("agRunDelete").addEventListener("click", async () => {
     }).then(x => x.json());
   } catch (e) {}
   if (!r || !r.ok) { const st = $("agStatus"); if (st) st.textContent = "could not delete that run"; return; }
+  // The run is gone on the server; make the page say so now rather than at the next
+  // SSE tick. refreshAgent() cannot do it: it returns early when nothing is selected,
+  // which is exactly the state we just put the page in.
   agSelected = "";
+  agView = null;
   agSig = "";
-  await refreshAgent(true);
+  try {
+    const fresh = await fetch("/api/agent").then(x => x.json());
+    if (fresh && fresh.jobs) {
+      S.st = S.st || {};
+      S.st.agent = S.st.agent || {};
+      S.st.agent.jobs = fresh.jobs;
+    }
+  } catch (e) {}
+  renderAgentJobs();
+  const box = $("agStepsBox");
+  if (box) box.innerHTML = wizEmpty("agent", "that run is deleted - pick another on the left");
+  const st = $("agStatus");
+  if (st) st.textContent = "run deleted (" + choice + ")";
+  if (typeof loadLibrary === "function") { try { await loadLibrary(); } catch (e) {} }
 });
 $("agRunNew").addEventListener("click", agentNewFromCurrent);
 $("agRunProjectSet").addEventListener("click", () => fileCurrentChat($("agRunProject").value));
@@ -12981,6 +12998,16 @@ $("libBulkDelete").addEventListener("click", async () => {
     }).then(x => x.json());
   } catch (e) {}
   if (!r || !r.ok) { $("libInfo").textContent = "could not delete those runs"; return; }
+  // If the run open in Chat was one of them, empty that panel now: leaving a
+  // deleted transcript on screen is what makes delete look like it did nothing.
+  if (ids.indexOf(agSelected) >= 0) {
+    agSelected = "";
+    agView = null;
+    agSig = "";
+    const box = $("agStepsBox");
+    if (box) box.innerHTML = wizEmpty("agent", "that run is deleted - pick another on the left");
+    renderAgentJobs();
+  }
   $("libInfo").textContent = r.removed.length + (choice === "purge" ? " purged" : " moved to trash") +
     (r.refused.length ? ", " + r.refused.length + " refused" : "");
   LIB.sel.clear();
