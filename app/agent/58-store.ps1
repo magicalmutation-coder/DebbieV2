@@ -435,13 +435,12 @@ function Repair-JobIndex {
     if ($script.Length -gt 0) { $null = Invoke-Sqlite $A $script.ToString() }
 
     # Rows whose transcript is gone (deleted outside the app, or moved by the
-    # retention setting into archive\).
+    # retention setting into archive\). Ask the same lookup the rest of the code
+    # uses: it knows that a routine id with a space is stored sanitised, and a raw
+    # path check was dropping "routine-games tick" on every restart.
     $gone = @()
-    $archive = Join-Path $A.JobsDir 'archive'
     foreach ($id in @($known.Keys)) {
-        $live = Join-Path $A.JobsDir ($id + '.json')
-        $arch = Join-Path $archive ($id + '.json')
-        if (-not (Test-Path -LiteralPath $live) -and -not (Test-Path -LiteralPath $arch)) {
+        if (-not (Get-AgentJobFile $A ([string]$id))) {
             $gone += (ConvertTo-SqlText $id)
         }
     }

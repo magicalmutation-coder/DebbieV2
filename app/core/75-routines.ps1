@@ -309,6 +309,7 @@ function Invoke-RoutineAction {
     $at = Now-Sec
     $status = 'ok'
     $text = ''
+    $job = $null
     try {
         if (-not $toolName) { throw 'no action tool named' }
         $tool = Get-ToolByName $toolName
@@ -347,10 +348,10 @@ function Invoke-RoutineAction {
             } else {
                 # The row is this tick, not the history of every tick. Without the
                 # reset a five-minute routine turns one entry into a transcript
-                # with a step per tick and 288 a day.
-                try { $job.steps.Clear() } catch { $job.steps = @() }
-                try { $job.messages.Clear() } catch { $job.messages = @() }
-                try { $job.attachments.Clear() } catch { }
+                # with a step per tick and 288 a day. A transcript read back from
+                # disk has arrays, not Lists, so replace rather than Clear().
+                $job.steps = [System.Collections.Generic.List[object]]::new()
+                $job.messages = [System.Collections.Generic.List[object]]::new()
             }
             $job.schedule = $key
             $job.objective = 'routine: ' + $key
@@ -366,10 +367,6 @@ function Invoke-RoutineAction {
             # chat beside the operator's conversations.
             if (-not [string]$job.project) { $job.project = 'Automated' }
             $text = [string](Invoke-AgentTool $S.Agent $job $toolName $Entry.actionArgs)
-            $job.ended = Now-Sec
-            $job.status = $(if ($text -match '^tool error:|^unknown tool:|^unimplemented tool:') { 'failed' } else { 'done' })
-            $job.finishWhy = 'completed'
-            try { [void](Save-AgentJob $S.Agent $job) } catch { }
         }
         if ($text -match '^tool error:|^unknown tool:|^unimplemented tool:') { $status = 'failed' }
     } catch {
@@ -379,6 +376,30 @@ function Invoke-RoutineAction {
 
     $snippet = ([string]$text -replace '\s+', ' ').Trim()
     if ($snippet.Length -gt 200) { $snippet = $snippet.Substring(0, 200) + '...' }
+
+    # The run exists to be opened. A tool call leaves no step of its own, so the
+    # transcript was an empty box with a status; write the one thing that happened.
+    # Add-AgentStep is not exported by the agent module, and this file runs in the
+    # core module, so the step is added here - to a List, because a transcript read
+    # back from disk carries arrays.
+    if ($job) {
+        try {
+            if (-not ($job.steps -is [System.Collections.Generic.List[object]])) {
+                $job.steps = [System.Collections.Generic.List[object]]::new()
+            }
+            $line = $snippet
+            if ($line.Length -gt 300) { $line = $line.Substring(0, 300) + '...' }
+            $job.steps.Add([pscustomobject]@{
+                i    = 0
+                kind = 'note'
+                text = ($toolName + ': ' + $(if ($line) { $line } else { 'no output' }))
+            })
+            $job.ended = Now-Sec
+            $job.status = $(if ($status -eq 'ok') { 'done' } else { 'failed' })
+            $job.error = $(if ($status -eq 'ok') { '' } else { $line })
+            [void](Save-AgentJob $S.Agent $job)
+        } catch { }
+    }
 
     $S.ScheduleState[$key] = $at
     try {

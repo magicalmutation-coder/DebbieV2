@@ -541,7 +541,11 @@ function Save-AgentJob {
     # to jobs\save-errors.log with the reason.
     try {
         $view = Get-AgentJobView $A $Job
-        $path = Join-Path $A.JobsDir ($Job.id + '.json')
+        # The same sanitiser Get-AgentJobFile reads with. Writing the raw id here
+        # ("routine-games tick.json") left a file no lookup could find.
+        $safeId = ($Job.id -replace '[^A-Za-z0-9._-]', '')
+        if (-not $safeId) { return }
+        $path = Join-Path $A.JobsDir ($safeId + '.json')
 
         # The transcript goes to disk but not into the API view: it is what makes
         # a run continuable after the server restarts.
@@ -597,6 +601,13 @@ function Get-AgentJobFile {
     foreach ($dir in @($A.JobsDir, (Join-Path $A.JobsDir 'archive'))) {
         $p = Join-Path $dir ($safe + '.json')
         if (Test-Path -LiteralPath $p) { return $p }
+        # Save-AgentJob used to write the raw id ("routine-games tick.json") while
+        # this reader looked for the sanitised one, so a routine run saved and then
+        # answered 404 when opened. Accept either name; no separators, no traversal.
+        if ($Id -notmatch '[\\/]' -and $Id -ne $safe) {
+            $raw = Join-Path $dir ($Id + '.json')
+            if (Test-Path -LiteralPath $raw) { return $raw }
+        }
     }
     return ''
 }
@@ -643,11 +654,7 @@ function Remove-AgentJobs {
         if ($job) { try { $job.deleted = $true } catch { } }
 
         # Transcript: either the live file or the archived copy.
-        $file = $null
-        foreach ($dir in @($A.JobsDir, (Join-Path $A.JobsDir 'archive'))) {
-            $candidate = Join-Path $dir ($id + '.json')
-            if (Test-Path -LiteralPath $candidate) { $file = $candidate; break }
-        }
+        $file = Get-AgentJobFile $A $id
         if ($file) {
             try {
                 if ($Mode -eq 'purge') {
