@@ -6244,6 +6244,7 @@ $("agRunDelete").addEventListener("click", async () => {
     }
   } catch (e) {}
   renderAgentJobs();
+  try { renderAgentProjectTiles(); } catch (e) {}
   const box = $("agStepsBox");
   if (box) box.innerHTML = wizEmpty("agent", "that run is deleted - pick another on the left");
   const st = $("agStatus");
@@ -13007,6 +13008,7 @@ $("libBulkDelete").addEventListener("click", async () => {
     const box = $("agStepsBox");
     if (box) box.innerHTML = wizEmpty("agent", "that run is deleted - pick another on the left");
     renderAgentJobs();
+    try { renderAgentProjectTiles(); } catch (e) {}
   }
   $("libInfo").textContent = r.removed.length + (choice === "purge" ? " purged" : " moved to trash") +
     (r.refused.length ? ", " + r.refused.length + " refused" : "");
