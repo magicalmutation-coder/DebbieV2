@@ -235,7 +235,23 @@ function Read-Routines {
     if (-not $path -or -not (Test-Path -LiteralPath $path)) { return @() }
     try {
         $doc = Get-Content -LiteralPath $path -Raw -ErrorAction Stop | ConvertFrom-Json
-        if ($doc -and $doc.schedules) { return @($doc.schedules) }
+        if ($doc -and $doc.schedules) {
+            # One routine per name, first wins. A duplicate in this file ran twice on
+            # the sampler, and three of them kept reappearing whatever cleaned the
+            # list - so the reader refuses to see two, and the scheduler cannot run
+            # the same routine twice however the file got that way.
+            $seen = @{}
+            $out = @()
+            foreach ($r in @($doc.schedules)) {
+                if (-not $r) { continue }
+                $k = ([string]$r.name).Trim()
+                if (-not $k) { continue }
+                if ($seen.ContainsKey($k)) { continue }
+                $seen[$k] = $true
+                $out += $r
+            }
+            return @($out)
+        }
     } catch { }
     return @()
 }
