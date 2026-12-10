@@ -396,7 +396,13 @@ function Select-ToolGroups {
     # 3. intent phrases that the keyword table cannot read on its own
     $boost = @{}
     if ($t -match '\b(where to buy|near me|nearest|shop|shopping|price|cheapest|compare)\b') { $boost['web'] = 3 }
+    # Explicit browser intent should win the family. "Open X in the browser" was
+    # scoring browser and web about equally, and the top-two cut could leave the
+    # browser out - so the run had no Playwright tools and fell back to fetching
+    # HTML or searching instead of clicking the page.
+    if ($t -match '\b(browser|playwright|chromium|navigate|click|snapshot|screenshot|webpage|web page)\b') { $boost['browser'] = 4 }
     if ($t -match '\b(weather|forecast|rain|temperature)\b') { $boost['home'] = 1 }
+
     if ($t -match '\b(email|inbox|mail)\b') { $boost['mail'] = 1 }
     if ($t -match '\b(container|docker)\b') { $boost['docker'] = 1 }
     foreach ($g in @($boost.Keys)) {
