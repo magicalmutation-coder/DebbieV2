@@ -238,9 +238,17 @@ function Invoke-UpdateRollback {
 function Restart-AppSoon {
     # Answer first, then leave. The entrypoint ends with `exec pwsh`, so this process IS
     # the container: exiting it makes Docker's restart policy start a fresh one on the
-    # files we just wrote.
-    $script = 'Start-Sleep -Seconds 2; Stop-Process -Id 1 -Force'
-    try { Start-Process -FilePath 'pwsh' -ArgumentList @('-NoProfile', '-Command', $script) -WindowStyle Hidden | Out-Null } catch { }
+    # files we just wrote - which also re-runs the entrypoint, linking /data/mcp.json
+    # and friends into /app.
+    #
+    # It has to be this process that exits. A child cannot: the kernel refuses signals to
+    # PID 1, so `Stop-Process -Id 1` from a helper silently did nothing, every pull
+    # updated the files and left the old process serving them.
+    try {
+        $null = New-Object System.Threading.Timer(
+            [System.Threading.TimerCallback] { [Environment]::Exit(0) },
+            $null, 2000, [System.Threading.Timeout]::Infinite)
+    } catch { }
 }
 
 function Invoke-UpdateApi {
