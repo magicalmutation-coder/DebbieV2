@@ -275,7 +275,7 @@ function Invoke-ModelTurn {
         } elseif (Test-ToolRoutingEnabled) {
             $catalogTools = @()
             try { $catalogTools = @(Get-AgentTools -A $A -Profile 'full') } catch { }
-            $maxGroups = Get-ToolRoutingLimit -Name 'DEBBIE_MAX_TOOL_GROUPS_PER_REQUEST' -Default 3 -Max 10
+            $maxGroups = Get-ToolRoutingLimit -Name 'DEBBIE_MAX_TOOL_GROUPS_PER_REQUEST' -Default 4 -Max 10
             $pick = $null
             # Optional second opinion from a small model, when one is configured.
             # It reads the compact catalogue, not the schemas; any failure falls
