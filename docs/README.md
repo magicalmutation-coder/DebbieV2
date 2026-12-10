@@ -39,6 +39,29 @@ on the container, the games and the store.
 | an install-specific value (email, place, URLs) | `.env`, not settings or code | restart; `apply-env.py` writes it |
 | anything secret | never the repo — see `SECRETS.md` | rotate, then audit |
 | what may leave the machine | `app/agent/20-jobs.ps1` (`New-AgentJob`), `app/agent/10-helpers.ps1` (`Test-EngineOffDevice`) — see `PRIVACY.md` | rebuild the image |
+| what the LLM tab counts | `app/agent/10-helpers.ps1` (`Complete-AgentModelCall`) and `app/core/40-hardware.ps1` (`Start-LogTailLoop`) | rebuild; see below |
+| how long an SSE tick takes | `app/core/70-proxy.ps1` (`Invoke-EventStream`) — the agent and engine blocks go on change only | rebuild |
+
+### The LLM monitor has two sources
+
+A run calls the engine **directly**, so it never passes the dashboard's `/v1`
+proxy. The monitor therefore counts two things:
+
+1. **the run's own turns** — `Start-AgentModelCall` / `Complete-AgentModelCall` in
+   `app/agent/10-helpers.ps1`, which write requests, prompt and generated tokens,
+   busy time and a recent-request row with `ip = "agent"`. They live in the agent
+   module because a job runspace imports only that module: core's `Start-Exchange`
+   is not a command there. The lock is the same `System.Threading.Monitor` object,
+   so the two sides serialise without sharing a function.
+2. **the engine's own log** — the tail loop in `app/core/40-hardware.ps1`, which is
+   what gives tokens/second and slot timing for anything else on the engine.
+
+The log half is only trustworthy when the file is being written. On the Docker
+host the engine runs on Windows and the container sees a copy: on 2026-12-10 that
+copy was three days old, and the monitor seeded eight old errors and no tokens
+from it. A log older than ten minutes is now marked `stale`, is **not** seeded,
+and the banner says so instead of presenting history as activity. If the tab is
+empty, check `log.stale` in the `/events` init frame before touching the agent.
 
 ## House rules
 

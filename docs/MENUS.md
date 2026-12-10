@@ -96,24 +96,29 @@ Opened by:
 - **right-click** on an app tile, a module tab, or a row in the Apps menu;
 - **left-click** on the **⋯** button shown on every tile and Apps-panel row
   (added because a one-button trackpad should not need to know about
-  right-click).
+  right-click). It is faintly visible at rest (`opacity:.42`) rather than hidden
+  until hover: uninstall used to live behind a control nobody could see.
 
 It offers, in order:
 
 | Entry | What it does |
 |---|---|
 | Open / Switch to it | normal activation |
-| Add to &lt;menu&gt; (`pin|…`) | adds a **pointer** to an operator menu, leaving the app where it is |
+| **Uninstall (move to trash)…** | second item, with a confirm press - it was the last row of a menu that had grown past the screen |
+| Add to &lt;menu&gt; (`pin|…`) | adds a **pointer** to an operator menu, leaving the app where it is (tabs only) |
 | Edit this app in the chat | opens Chat with the absolute folder |
-| Remove from the menu bar | `pane: false` (the page and tile stay) |
-| Give it its own tab | `pane: true`, no `tabGroup` |
-| **Under &lt;menu&gt;** | files the app under that menu (`tabGroup`) — one entry per menu on the bar, with a tick on its current home |
+| **Place it** / **Show it** | one `<select>` instead of ten rows: its own tab, or one of the menus on the bar, with the current home selected |
 | Reload / Open in its own window | page actions |
 | Move to a category… | tidy-up group in Apps |
 | Export as a package (.zip) | see `STORE.md` |
-| Disable / Delete | Settings > Features toggle / move the folder to trash |
+| Disable / Enable | Settings > Features toggle |
 
-### The "Under …" list is dynamic
+The placement list used to be a row per menu ("Under the Apps menu", "Under the
+Links menu", …) plus a row per *submenu* in the pin list. That made the menu
+605 px tall on this box, with Uninstall at the bottom. It is a select and one
+line now, and the menu is about 337 px.
+
+### The "Place it" list is dynamic
 
 `appMenuTargets()` builds it at open time: the built-in drop-downs and sub-tab
 strips, then **every menu in `CUSTOM_MENUS`**. Make a menu and it is in this list

@@ -222,11 +222,47 @@ lock the owner out. A move made in the game appears within that window;
 
 StarLanes is filed under the **Games** menu (`"tabGroup": "custom:games"`), not
 under Apps, so it sits beside Game House. Any app can be moved to any menu on
-the bar: right-click its tile (or left-click the **⋯** button on it) and pick
-**Under the Games menu** — the list is read from the bar, so a menu you make is
-offered immediately, and a tick shows the current home. If a menu is deleted,
-its apps move back under Apps; if a manifest names a menu that does not exist,
-the app gets its own tab instead of disappearing.
+the bar: open its **App actions** menu (the **⋯** on the tile, always visible now,
+or a right-click) and use the **Place it** picker. It is one select rather than a
+row per menu - ten "Under X" rows made that menu taller than the screen - and it
+shows the app's current home with a tick. If a menu is deleted, its apps move back
+under Apps; if a manifest names a menu that does not exist, the app gets its own
+tab instead of disappearing. **Uninstall (move to trash)** is the second item,
+directly under Open.
+
+## The live badge and the tick
+
+Two different questions, one route. `GET /api/modules/games/live` answers both:
+
+```json
+{"ok":true,"live":1,"botDue":0,"yourTurn":1,
+ "games":[{"id":1,"pack":"chess","title":"First table","turn":0,"kind":"human","who":"operator"}]}
+```
+
+- **The header badge and the ticker** name the table and whose move it is:
+  *"1 live game: First table (chess) - your move"*, not a bare count. Clicking it
+  opens the Game House tab.
+- **The `games tick` routine** only starts a move for a game where a **bot** is on
+  turn (`botDue`), not merely where a game is live. The precheck `games-live`
+  runs first, so a table waiting on the operator costs nothing: no model call, no
+  run, no log line. This box spent days ticking a chess game nobody was playing.
+- The tick is one run, `routine-games tick`, filed under **Automated**. It reopens
+  the same transcript instead of leaving a new run in the list every five minutes,
+  and it runs the tool directly - no model turn to decide to call one tool.
+
+## Pausing both games
+
+`POST /api/modules/games/power` `{"paused":true|false}` writes or removes
+`/data/games-off` and stops or starts the processes. The Game House header has the
+button ("pause games" / "resume games"). The marker is the part that matters: both
+games are supervised by restart loops in `entrypoint.sh`, so killing the process
+alone brings it back five seconds later. With the marker in place they stay down;
+removing it brings them back without a restart. `GET` on the same route reports
+the state plus live port probes for 3100 and 3001.
+
+Verified: pause -> both ports down and still down after fifteen seconds, marker
+present; resume -> StarLanes 200 within about ten seconds, Tap-Tap follows as its
+MariaDB and Next processes come up.
 
 ## Installing the app from the store
 

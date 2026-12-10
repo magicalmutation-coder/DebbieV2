@@ -166,6 +166,26 @@ The game's own registration stays closed (`STARLANES_ALLOW_REGISTER: "false"` in
 the same compose file) so the hub's signed hand-off is the only way in. See
 `GAMES.md` for the details, including why the target is 13100 and not 3100.
 
+## The live contract test
+
+Unit tests cover the parts; `app/tools/test-live.ps1` covers the thing the
+operator actually uses. It runs against a live server and refuses to pretend:
+
+```powershell
+pwsh -File app/tools/test-live.ps1 -Token <bearer token>
+# 20 passed, 0 failed   (exit 0)
+```
+
+It checks the page is served and gzipped, that the SSE stream opens with an init
+frame and a steady tick stays under 8 KB (the engine block and the run list are
+sent on change only), that **every run in the list can be opened**, that routines
+are one per name and none is unsorted, that `Automated` exists, that the games
+routes answer with table names, that `Settings > HTTPS` finds the real Caddy, and
+that the plain pages (`/starlanes`, `/games`, `/taptap`, `/api/tools`, …) are 200.
+A failing check prints what it got, so "it is broken" becomes a line to fix.
+
+Run it after every rebuild, before saying a change is deployed.
+
 ## Shipping a change to a module
 
 `app/modules/` is a **seed**, not the live code. On boot the entrypoint replaces
