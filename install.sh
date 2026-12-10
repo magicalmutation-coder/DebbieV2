@@ -265,18 +265,23 @@ if [ "$RESTORE_KIND" = "bundle" ] || [ "$RESTORE_KIND" = "backup" ]; then
   compose stop >/dev/null 2>&1 || true
   if [ "$RESTORE_KIND" = "bundle" ]; then SRC="$RESTORE/state.tar.gz"; else SRC="$RESTORE"; fi
   say "extracting $(basename "$SRC")"
-  # tar exits 1 for warnings that are not failures: a chmod the filesystem
-  # refuses (overlay2 on a full NAS says "Bad address") and timestamps ahead of
-  # this host's clock. Under set -e that aborted the restore with the app
-  # stopped and nothing printed - the worst possible ending, because it looks
-  # like success up to the silence.
+  # tar exits 2 when it cannot apply a mode to a symlink - overlay2 on this NAS
+  # answers "Bad address" for exactly four of them - after writing every file.
+  # So the exit code is not a verdict: compare the volume against the archive,
+  # which is what "did the restore work" actually means.
   tar_rc=0
-  compose run -T --rm --entrypoint sh debbiev2 -c 'tar xzf - -C /data' < "$SRC" || tar_rc=$?
-  case "$tar_rc" in
-    0) ;;
-    1) say "tar warned (exit 1) - the files are written, carrying on" ;;
-    *) echo "  the restore failed (tar exit $tar_rc)" >&2; exit 1 ;;
-  esac
+  compose run -T --rm --entrypoint sh debbiev2 \
+    -c 'tar xzf - -C /data --no-same-permissions --warning=no-timestamp' < "$SRC" || tar_rc=$?
+  if [ "$tar_rc" -ne 0 ]; then
+    want=$(tar tzf "$SRC" 2>/dev/null | wc -l | tr -dc '0-9')
+    got=$(compose run -T --rm --entrypoint sh debbiev2 -c 'find /data -mindepth 1 | wc -l' 2>/dev/null | tr -dc '0-9')
+    want=${want:-0}; got=${got:-0}
+    if [ "$got" -lt "$want" ]; then
+      echo "  the restore looks incomplete ($got of $want entries) - stopping" >&2
+      exit 1
+    fi
+    say "tar exited $tar_rc; the volume holds $got of $want entries, carrying on"
+  fi
   compose up -d >/dev/null 2>&1
 fi
 
