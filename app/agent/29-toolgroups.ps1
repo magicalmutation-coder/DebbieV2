@@ -649,6 +649,10 @@ $script:ToolScopes += @(
     # and the run could look but not tell anyone - the curiosity check-in spent its
     # steps retrying refused writes.
     @{ id = 'webwork';  groups = @('browser', 'web', 'files', 'memory', 'comms'); description = 'Browse a site, keep a note of it, and report what changed' }
+    # A daily update reads the calendar, the mail and then says something. Routed
+    # auto picks two families per turn, so "check my calendar and email and send me
+    # a message" could read mail and then be refused the calendar - or the message.
+    @{ id = 'digest';   groups = @('home', 'mail', 'comms');        description = 'Calendar, mail and messages - the daily update' }
     @{ id = 'vm';       groups = @('vm', 'shell');                  description = 'Throwaway containers and VMs' }
 )
 
