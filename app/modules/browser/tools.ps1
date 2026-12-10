@@ -320,6 +320,15 @@ function Get-BrowserTools {
     # Descriptions are what the model reads, so each says WHEN to use it and what
     # it is not for. web_fetch is cheaper for a static page; this is for pages
     # that need JavaScript or a click.
+    #
+    # These tools drive Edge over CDP on Windows. In a Linux container there is no
+    # Edge, so every call failed with "Cannot bind argument to parameter 'Path'
+    # because it is null" and the model spent steps retrying them before falling
+    # back to the Playwright MCP server, which is the container's browser. Offer
+    # nothing when there is no browser to drive.
+    $hasEdge = $false
+    try { $hasEdge = [bool](Find-BrowserEdge) } catch { $hasEdge = $false }
+    if (-not $hasEdge -and -not $env:PA_BROWSER_FORCE) { return @() }
     @(
         [pscustomobject]@{
             name        = 'browser_open'
