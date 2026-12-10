@@ -745,6 +745,16 @@ function Invoke-AgentScheduler {
             if ($pinSlug) { try { $pinMember = Get-CrewMember -A $S.Agent -Key $pinSlug } catch { } }
             $sys = $(if ($pinMember) { Get-CrewJobSystem $S.Agent $pinMember } else { Get-BriefAgentSystem $S.Agent.Workspace })
             if ($pinMember -and $pinMember.model -and -not [string]$entry.model) { $model = [string]$pinMember.model }
+            # A model name is ONE name. This exact line is where a crew member whose
+            # model field held a list turned into "defiant-tools:32k defiant-tools:64k
+            # ...", which the engine rejects as an invalid model name - the two
+            # failures on 2026-12-10. Normalise after every route has had its say.
+            $model = ([string]$model).Trim()
+            if ($model -match '\s') {
+                $firstModel = @($model -split '\s+' | Where-Object { $_ }) | Select-Object -First 1
+                try { Write-MonitorLog ('schedule ' + $key + ': model field held a list - using ' + $firstModel) } catch { }
+                $model = [string]$firstModel
+            }
             $pinDir = ''
             if ($pinMember -and -not $project) { $pinDir = Join-Path (Join-Path $S.Agent.Workspace 'crew') ([string]$pinMember.slug) }
 

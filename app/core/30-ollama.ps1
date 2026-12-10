@@ -389,6 +389,22 @@ function Test-OllamaInUse {
     return $false
 }
 
+function Get-UiStamp {
+    # The mtime of ui.html, so an open tab can tell that a deploy replaced the page
+    # it is running. Re-stat at most every three seconds: the /events loop calls
+    # this several times a second and a file stat each time is pointless.
+    param($S)
+
+    $now = Now-Sec
+    if ([double]$S.UiStampAt -gt 0 -and ($now - [double]$S.UiStampAt) -lt 3) { return [string]$S.UiStamp }
+    try {
+        $p = Join-Path $script:AppRoot 'ui.html'
+        $S.UiStamp = [string](Get-Item -LiteralPath $p).LastWriteTimeUtc.Ticks
+    } catch { }
+    $S.UiStampAt = $now
+    return [string]$S.UiStamp
+}
+
 function Get-MonitorState {
     param($S)
 
@@ -501,6 +517,7 @@ function Get-MonitorState {
             engines        = [pscustomobject]$S.Engines
             agent          = (Get-AgentSummary $S.Agent)
             reqs_last_min  = $S.ReqsLastMin
+            ui             = (Get-UiStamp $S)
             ollama         = [pscustomobject]@{
                 ok       = [bool]$S.OllamaOk
                 version  = $S.Version

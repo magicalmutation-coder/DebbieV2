@@ -174,6 +174,35 @@ function Invoke-ModelTurn {
     param($A, $Job)
 
     $messages = Get-CleanMessages $Job
+    # A text-only model rejects image parts with HTTP 500 ("image input is not
+    # supported"). Drop them, leave a text marker, and let the run continue: the
+    # picture is still saved and shown in the chat.
+    try {
+        $hasImage = $false
+        foreach ($m in @($messages)) {
+            if ($m -and $m.content -isnot [string]) {
+                foreach ($p in (To-Array $m.content)) { if ([string]$p.type -eq 'image_url') { $hasImage = $true } }
+            }
+        }
+        if ($hasImage) {
+            $probe = [pscustomobject]@{ engine = [string]$Job.engine; model = [string]$Job.model; host = [string]$Job.host }
+            $caps = $null
+            try { $caps = Get-ModelCaps $probe } catch { $caps = $null }
+            if ($caps -and $null -ne $caps.vision -and -not $caps.vision) {
+                foreach ($m in @($messages)) {
+                    if ($m -and $m.content -isnot [string]) {
+                        $newParts = @()
+                        foreach ($p in (To-Array $m.content)) {
+                            if ([string]$p.type -eq 'image_url') {
+                                $newParts += [pscustomobject]@{ type = 'text'; text = '[an image was attached; this model has no vision, so only its filename was given]' }
+                            } else { $newParts += $p }
+                        }
+                        $m.content = $newParts
+                    }
+                }
+            }
+        }
+    } catch { }
     $limit = Get-ModelContext $Job
     $estimate = Get-TokenEstimate $messages
 

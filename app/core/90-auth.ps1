@@ -846,6 +846,40 @@ function Invoke-HttpRequest {
             return
         }
 
+        if ($path -eq '/api/file/raw' -and $method -eq 'GET') {
+            # Binary files for the transcript: a screenshot or an image the agent
+            # attached. Images only, plus PDF - serving HTML from this origin would
+            # let a model's output run script with the dashboard's session.
+            if (-not $S.Agent) {
+                Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = 'agent is not available' }) 503
+                return
+            }
+            $want = ''
+            try { $want = [string]$Ctx.Request.QueryString['path'] } catch { }
+            try { $file = Resolve-AgentPath $S.Agent $want -FallbackToRoot }
+            catch { Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = $_.Exception.Message }) 403; return }
+            if (-not (Test-Path -LiteralPath $file) -or (Test-Path -LiteralPath $file -PathType Container)) {
+                Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = 'not a file' }) 404
+                return
+            }
+            $ext = [System.IO.Path]::GetExtension($file).ToLowerInvariant()
+            $type = @{
+                '.png' = 'image/png'; '.jpg' = 'image/jpeg'; '.jpeg' = 'image/jpeg'
+                '.gif' = 'image/gif'; '.webp' = 'image/webp'; '.bmp' = 'image/bmp'
+                '.svg' = 'image/svg+xml'; '.pdf' = 'application/pdf'
+            }[$ext]
+            if (-not $type) {
+                Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = ('not an image: ' + $ext) }) 415
+                return
+            }
+            if ((Get-Item -LiteralPath $file).Length -gt 12MB) {
+                Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = 'file is larger than 12 MB' }) 413
+                return
+            }
+            Send-StaticFile $Ctx $file $type
+            return
+        }
+
         if ($path -eq '/api/file') {
             if (-not $S.Agent) {
                 Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = 'agent is not available' }) 503

@@ -80,12 +80,22 @@ function Save-AgentAttachments {
             $url = [string]$item.dataUrl
             if ($url -notmatch '^data:image/[a-zA-Z+]+;base64,') { continue }
             if ($url.Length -gt 8000000) { continue }
+            # Keep a copy on disk: the model gets the data URL, but the transcript
+            # keeps a path, so the chat can show the picture again without storing
+            # megabytes of base64 in the job file.
+            $rel = ''
+            try {
+                if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+                $b64 = $url.Substring($url.IndexOf(',') + 1)
+                [System.IO.File]::WriteAllBytes((Join-Path $dir $name), [Convert]::FromBase64String($b64))
+                $rel = '_attachments/' + $JobId + '/' + $name
+            } catch { }
             $parts += [pscustomobject]@{
                 type      = 'image_url'
                 image_url = [pscustomobject]@{ url = $url }
             }
             $imageCount++
-            $files += [pscustomobject]@{ name = $name; kind = 'image'; chars = 0 }
+            $files += [pscustomobject]@{ name = $name; kind = 'image'; chars = 0; path = $rel }
             continue
         }
 
@@ -109,7 +119,7 @@ function Save-AgentAttachments {
         $rel = '_attachments/' + $JobId + '/' + $name
         $text += "`n`n--- attached file: $name ($($saved.Length) chars, also readable at $rel) ---`n" +
                  $saved + "`n--- end $name ---"
-        $files += [pscustomobject]@{ name = $name; kind = 'text'; chars = $saved.Length }
+        $files += [pscustomobject]@{ name = $name; kind = 'text'; chars = $saved.Length; path = $rel }
     }
 
     return [pscustomobject]@{ text = $text; parts = $parts; files = $files }

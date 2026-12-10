@@ -101,6 +101,10 @@ $ollamaHost = ConvertTo-OllamaHost $Ollama
 if (-not $Log) { $Log = Get-DefaultLogPath }
 
 $S = New-MonitorState -LogPath $Log -OllamaHost $ollamaHost
+# The page compares this on every tick. Without it an open tab keeps running the
+# UI it loaded, so a deploy looks like "the change did not happen" until a hard
+# refresh. A change shows a Reload button instead.
+try { $S.UiStamp = [string](Get-Item -LiteralPath (Join-Path $PSScriptRoot 'ui.html')).LastWriteTimeUtc.Ticks } catch { $S.UiStamp = '' }
 # The agent's terminal tools talk to this server over loopback, so the port has to
 # be discoverable from a job runspace: one small file, rewritten on every start.
 # POWERAGENT_PORT_FILE lets the self-test point this at its own temp folder -

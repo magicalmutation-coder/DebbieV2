@@ -524,7 +524,35 @@ canvas{display:block;width:100%;height:100%}
 .filechip .x{background:none;border:0;color:var(--dim);cursor:pointer;font-size:13px;line-height:1;padding:0 1px}
 .filechip .x:hover{color:var(--red)}
 section.card.agent.drop{outline:2px dashed rgba(167,139,250,.6);outline-offset:3px}
-.attachline{font-family:var(--mono);font-size:10px;color:var(--dim2);margin-bottom:4px}
+.attachline{font-family:var(--mono);font-size:10px;color:var(--dim2);margin-bottom:4px;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+/* Reading an answer rather than staring at its source. */
+.md{color:#dbe4f5;font-size:11.5px;line-height:1.55;word-break:break-word}
+.md p{margin:0 0 6px}
+.md h1,.md h2{margin:9px 0 4px;font-size:13px;color:#e8fbff}
+.md h3,.md h4{margin:8px 0 4px;font-size:12.5px;color:#e8fbff}
+.md ul,.md ol{margin:4px 0 6px 18px;padding:0}
+.md li{margin:1px 0}
+.md code{background:rgba(255,255,255,.07);border-radius:4px;padding:1px 4px;font-family:var(--mono);font-size:10.5px}
+.md pre{background:#0b1220;border:1px solid var(--line-soft);border-radius:7px;padding:7px 8px;overflow:auto;max-height:320px;margin:5px 0}
+.md pre code{background:none;padding:0;font-size:10.5px}
+.md blockquote{border-left:2px solid var(--line);margin:5px 0;padding:2px 9px;color:var(--dim)}
+.md hr{border:0;border-top:1px solid var(--line-soft);margin:7px 0}
+.md a{color:var(--cyan)}
+.attimg{margin:0;display:inline-block;max-width:100%}
+.attimg img{max-width:min(420px,100%);max-height:280px;border-radius:8px;border:1px solid var(--line-soft);display:block}
+.attimg figcaption{font:9.5px var(--mono);color:var(--dim2);margin-top:2px}
+.htmlprev{margin:5px 0;border:1px solid var(--line-soft);border-radius:8px;padding:5px 7px;flex:1 0 100%}
+.htmlprev>summary{cursor:pointer;list-style:none;color:var(--dim2);font-size:10px}
+.htmlprev>summary::-webkit-details-marker{display:none}
+.htmlprev .hv{color:var(--dim2);border:1px solid var(--line-soft);border-radius:4px;padding:0 4px;margin-left:5px;font-size:9px}
+.htmlprev iframe{width:100%;height:360px;border:1px solid var(--line-soft);border-radius:6px;margin-top:6px;background:#fff}
+.stepimg{max-width:100%;max-height:360px;border-radius:8px;border:1px solid var(--line-soft);margin-top:6px;display:block}
+/* "a deploy happened, this tab is stale" - click to load it. */
+.uiupdate{position:fixed;left:16px;bottom:16px;z-index:400;display:flex;gap:10px;align-items:center;
+  background:#0d1420;border:1px solid rgba(34,211,238,.45);border-radius:10px;padding:8px 10px;
+  font:11.5px var(--sans);color:var(--txt);box-shadow:0 18px 40px -12px rgba(0,0,0,.8);max-width:min(520px,calc(100vw - 32px))}
+.uiupdate button{background:rgba(34,211,238,.16);border:1px solid rgba(34,211,238,.45);color:#a5f3fc;
+  border-radius:7px;padding:4px 9px;font:600 11px var(--sans);cursor:pointer}
 .joblist{max-height:260px;overflow:auto;border-right:1px solid var(--line-soft);padding-right:8px;
   scrollbar-width:thin}
 .jobitem{display:grid;grid-template-columns:8px 1fr;gap:7px;padding:6px 7px;border-radius:7px;
@@ -567,6 +595,12 @@ section.card.agent.drop{outline:2px dashed rgba(167,139,250,.6);outline-offset:3
 .step pre{margin:4px 0 0;color:#b9c6dd;white-space:pre-wrap;word-break:break-word;font-size:10.5px;
   max-height:150px;overflow:auto}
 .step.bad{border-color:rgba(248,113,113,.4)}
+/* The question, at the top of every transcript. */
+.runcmd{border:1px solid var(--line-soft);border-radius:8px;padding:7px 9px;background:rgba(34,211,238,.04)}
+.runcmd>summary{cursor:pointer;list-style:none;color:var(--dim2);font-size:10px;letter-spacing:.05em}
+.runcmd>summary::-webkit-details-marker{display:none}
+.runcmd .tn{color:var(--violet)}
+.runcmd .txt{margin-top:5px;color:#dbe4f5;white-space:pre-wrap;word-break:break-word;font-size:11px;max-height:220px;overflow:auto}
 .step.live{border-color:rgba(34,211,238,.4)}
 
 /* follow-up turns and trash */
@@ -2774,6 +2808,22 @@ const hhmmss = t => new Date(t * 1000).toLocaleTimeString([], { hour12: false })
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 /* ---------------- SSE ---------------- */
+// A deploy replaces ui.html; an open tab keeps the JavaScript it loaded, and every
+// fix then looks like it did not happen. The server stamps the file's mtime into
+// the state, so a change is visible instead of silent.
+function showUiUpdate() {
+  if (document.getElementById("uiUpdate")) return;
+  const el = document.createElement("div");
+  el.id = "uiUpdate";
+  el.className = "uiupdate";
+  el.innerHTML = "<span>the dashboard was updated - this tab is running the old page</span>";
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = "reload";
+  b.onclick = () => location.reload();
+  el.appendChild(b);
+  document.body.appendChild(el);
+}
 function connect() {
   const es = new EventSource("/events");
   es.onopen = () => { S.conn = true; updateConn(); };
@@ -2788,6 +2838,7 @@ function connect() {
       S.requests = arr(m.requests);
       S.installed = arr(m.models_installed);
       S.st = m.state;
+      S.uiStamp = m.state && m.state.ui ? String(m.state.ui) : "";
       renderAll(true);
       notifyJobs(S.st.agent);
       showNotices(m.notices);
@@ -2802,6 +2853,7 @@ function connect() {
         }
       }
       S.st = m.state;
+      if (S.uiStamp && m.state.ui && String(m.state.ui) !== S.uiStamp) showUiUpdate();
       notifyJobs(S.st.agent);
       showNotices(m.notices);
       const smp = arr(m.samples);
@@ -3339,6 +3391,38 @@ function addRequests(items) {
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// A full HTML document from a model or an attachment, shown in a sandbox with no
+// scripts and no same-origin access. That is the only safe way to preview it.
+function htmlPreview(htmlSource, label) {
+  const src = String(htmlSource || "");
+  if (!src.trim()) return "";
+  return '<details class="htmlprev"><summary>' + esc(label || "HTML preview") +
+    ' <span class="hv">sandboxed</span></summary>' +
+    '<iframe sandbox srcdoc="' + esc(src) + '" loading="lazy"></iframe></details>';
+}
+
+// Pull the page out of an answer: a fenced block that looks like HTML, else the
+// whole text if it is one. Previewing markdown prose as a web page is noise.
+function pickHtmlPage(text) {
+  const t = String(text || "");
+  const fences = [];
+  const re = /```[a-z]*\s*\n([\s\S]*?)```/gi;
+  let m;
+  while ((m = re.exec(t))) fences.push(m[1]);
+  const hit = fences.find(f => /<!doctype\s+html|<html[\s>]/i.test(f));
+  if (hit) return hit;
+  return /<!doctype\s+html|<html[\s>]/i.test(t) ? t : "";
+}
+
+function dataUrlText(u) {
+  const m = String(u || "").match(/^data:([^;,]*?)(;base64)?,(.*)$/s);
+  if (!m) return "";
+  try {
+    if (m[2]) return decodeURIComponent(escape(atob(m[3])));
+    return decodeURIComponent(m[3]);
+  } catch (e) { return ""; }
 }
 
 // "There is nothing here yet" is a real state and deserves the pane's own
@@ -5115,7 +5199,12 @@ function renderAgentJob(job) {
         <div class="txt">${esc(s.text || "")}</div></div>`;
     }
     if (s.kind === "assistant") {
-      const text = s.text ? `<div class="txt">${esc(s.text)}</div>` : `<div class="think">(no visible text)</div>`;
+      const raw = String(s.text || "");
+      // Markdown for reading, and a sandboxed preview when the answer is a page.
+      const htmlPage = pickHtmlPage(raw);
+      const text = raw
+        ? `<div class="md">${mdToHtml(raw)}</div>` + (htmlPage ? htmlPreview(htmlPage, "preview this page") : "")
+        : `<div class="think">(no visible text)</div>`;
       // Reasoning folded, collapsed by default: the answer is what the box is for.
       // The key is per job and per step so opening one survives the next poll, and
       // so opening a step's reasoning does not open every other step's too.
@@ -5142,13 +5231,35 @@ function renderAgentJob(job) {
       if (lines.length) diff = `<div class="diff">${lines.slice(0, 24).join("\n")}</div>`;
     }
     const body = `<pre>${highlight(s.args || "")}</pre><pre>${highlight(s.result || "")}</pre>${diff}`;
+    // A screenshot, a chart or a page the tool produced. A data URL is shown
+    // inline (capped: a 12 MB image in the DOM is not a transcript); a workspace
+    // path is fetched through /api/file/raw, which only serves images and PDF.
+    const imgs = (() => {
+      const text = String(s.result || "");
+      const out = [];
+      const re = /data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]{100,}/gi;
+      let m;
+      while ((m = re.exec(text)) && out.length < 3) {
+        if (m[0].length < 900000) {
+          out.push('<img class="stepimg" src="' + esc(m[0]) + '" alt="tool image" loading="lazy">');
+        }
+      }
+      if (!out.length) {
+        const p = text.match(/(?:\/app\/)?workspace\/[^\s"'<>]+?\.(?:png|jpe?g|gif|webp)/i);
+        if (p) {
+          out.push('<img class="stepimg" src="/api/file/raw?path=' +
+            encodeURIComponent(p[0].replace(/^\/?app\//, "")) + '" alt="tool image" loading="lazy">');
+        }
+      }
+      return out.join("");
+    })();
     // A long run is 80 steps of file contents and tool output. Fold a step whose
     // body is more than a screenful; a short one stays open, because collapsing
     // everything makes "did it work?" a click per step.
     const open = ((String(s.args || "") + String(s.result || "")).length <= 320) && !diff;
     return `<details class="step${bad ? " bad" : ""}"${open ? " open" : ""}>
       <summary class="head"><span>step ${s.i}</span><span class="tn">${esc(s.tool)}</span><span>${s.ms ? Math.round(s.ms) + " ms" : ""}</span>${open ? "" : '<span class="fold">open</span>'}</summary>
-      ${body}</details>`;
+      ${body}</details>` + imgs;
   }).join("");
 
   const live = (job.status === "running" && (job.live || job.liveThink))
@@ -5172,7 +5283,19 @@ function renderAgentJob(job) {
     ? '<div class="runstop"><span class="rsid">' + esc(job.id) + ' | ' + esc(String(job.status)) + '</span>' +
       '<button class="btn small warn" data-stop-run="1">Stop</button></div>'
     : '';
-  box.innerHTML = stopbar + ((html + live) || wizEmpty("agent", "no steps yet"));
+  // What the run was asked to do. Without this a run with no steps yet is an
+  // empty box - you cannot see the objective, so Retry is a blind press and a
+  // stopped run looks like it never had a question. The objective is the one
+  // thing that must survive the trip through the store.
+  const objective = String(job.objective || "");
+  const runhead = objective
+    ? '<details class="runcmd"' + (objective.length <= 600 ? " open" : "") + '>' +
+      '<summary><span class="tn">objective</span> ' +
+      esc([job.model, job.project || "no project", job.workDir].filter(Boolean).join(" · ")) +
+      (objective.length > 600 ? " — " + objective.length + " chars, click to read" : "") + '</summary>' +
+      '<div class="txt">' + esc(objective) + '</div></details>'
+    : '';
+  box.innerHTML = runhead + stopbar + ((html + live) || wizEmpty("agent", "no steps yet"));
   renderAgentSuggestions(job);
   if (job.secondOpinion) {
     const so = job.secondOpinion;
@@ -5201,9 +5324,25 @@ function renderAgentJob(job) {
       `<div class="txt">${esc(lines)}</div></details>`);
   }
   if (arr(job.attachments || []).length) {
-    const atts = arr(job.attachments).map(a =>
-      esc(a.name) + (a.kind === "image" ? " (image)" : ` (~${Math.ceil((a.chars || 0) / 3)} tok)`)).join(" · ");
-    box.insertAdjacentHTML("afterbegin", `<div class="attachline">attached: ${atts}</div>`);
+    const parts = arr(job.attachments).map(a => {
+      const name = esc(a.name || "file");
+      if (a.kind === "image" || (a.dataUrl && /^data:image\//i.test(a.dataUrl))) {
+        // The transcript keeps a path (the model already got the bytes); older runs
+        // and browsers that send a data URL are handled both ways.
+        const src = a.dataUrl && /^data:image\//i.test(a.dataUrl)
+          ? a.dataUrl
+          : "/api/file/raw?path=" + encodeURIComponent(a.path || ("_attachments/" + job.id + "/" + (a.name || "")));
+        return '<figure class="attimg"><a href="' + esc(src) + '" target="_blank" rel="noopener">' +
+          '<img src="' + esc(src) + '" alt="' + name + '" loading="lazy" ' +
+          'onerror="this.closest(\'figure\').classList.add(\'missing\');this.remove()"></a>' +
+          '<figcaption>' + name + "</figcaption></figure>";
+      }
+      if (String(a.kind) === "html" || /^data:text\/html/i.test(String(a.dataUrl || ""))) {
+        return htmlPreview(a.text || dataUrlText(a.dataUrl), (a.name || "attachment") + " (HTML)");
+      }
+      return '<span class="att">' + name + " (~" + Math.ceil((a.chars || 0) / 3) + " tok)</span>";
+    });
+    box.insertAdjacentHTML("afterbegin", '<div class="attachline">attached: ' + parts.join(" ") + "</div>");
   }
   box.scrollTop = box.scrollHeight;
 
@@ -5469,7 +5608,13 @@ async function toggleProfile() {
 
 async function agentRetry() {
   if (!agSelected) return;
-  const r = await agentPost("/api/agent/jobs/" + encodeURIComponent(agSelected) + "/retry", runTurnOptions());
+  const opts = runTurnOptions();
+  // A run stopped before it recorded a step never really started. Retrying it
+  // means "run the objective", not "one more turn": the per-turn steps box is
+  // often left at 1, which stopped the retry after the first tool call.
+  const job = (typeof agView !== "undefined" && agView && String(agView.id) === String(agSelected)) ? agView : null;
+  if (job && !arr(job.steps).length) opts.maxSteps = 0;
+  const r = await agentPost("/api/agent/jobs/" + encodeURIComponent(agSelected) + "/retry", opts);
   if (r && r.ok) {
     agSig = "";
     await refreshAgent(true);
