@@ -647,7 +647,7 @@ function Invoke-AgentScheduler {
                 $exe = Get-SqliteExe $S.Agent
                 $db = Join-Path (Join-Path ([string]$S.Agent.Root) 'jobs') 'games.db'
                 if ($exe -and (Test-Path -LiteralPath $db)) {
-                    $out = & $exe -json $db "SELECT COUNT(*) AS n FROM games WHERE status = 'live';" 2>$null
+                    $out = & $exe -json $db "SELECT COUNT(*) AS n FROM games WHERE status = 'live' AND json_extract(seats, '$[' || turn || '].kind') = 'bot';" 2>$null
                     $row = (@($out) | Out-String).Trim() | ConvertFrom-Json
                     $live = [int]$row.n
                 }
