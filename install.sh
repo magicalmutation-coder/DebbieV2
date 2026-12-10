@@ -56,6 +56,12 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# Every compose call names the project explicitly: compose otherwise takes it from
+# the directory name, so a checkout in ~/DebbieV2 would silently call its volume
+# debbiev2_debbiev2-state while the docs (and the volume check below) say
+# $PROJECT_debbiev2-state, and `docker compose -p test2 down -v` would find nothing.
+compose() { docker compose -p "$PROJECT" "$@"; }
+
 ask() { # ask "question" "default" -> sets REPLY
   local q="$1" d="${2:-}"
   if [ "$ASSUME_YES" = "1" ]; then REPLY="$d"; return; fi
@@ -147,7 +153,7 @@ if [ -n "$RESTORE" ]; then
     echo "  --restore wants a bundle directory (image.tar + state.tar.gz) or a state-*.tar.gz" >&2
     exit 1
   fi
-elif docker volume ls --format '{{.Name}}' | grep -qx "$VOL"; then
+elif docker volume ls -q 2>/dev/null | grep -qx "$VOL"; then
   say "a volume called $VOL already exists"
   ask "Keep its data? (Y/n)" "y"
   if [ "$(lower "$REPLY")" = "n" ]; then
@@ -250,17 +256,17 @@ fi
 
 step "building and starting"
 if [ "$BUILD" = "1" ] && [ "$RESTORE_KIND" != "bundle" ]; then
-  docker compose build 2>&1 | tail -1 | sed 's/^/  /'
+  compose build 2>&1 | tail -1 | sed 's/^/  /'
 fi
-docker compose up -d 2>&1 | tail -2 | sed 's/^/  /'
+compose up -d 2>&1 | tail -2 | sed 's/^/  /'
 
 if [ "$RESTORE_KIND" = "bundle" ] || [ "$RESTORE_KIND" = "backup" ]; then
   # Extract only after the volume exists, and only while nothing is writing.
-  docker compose stop >/dev/null 2>&1 || true
+  compose stop >/dev/null 2>&1 || true
   if [ "$RESTORE_KIND" = "bundle" ]; then SRC="$RESTORE/state.tar.gz"; else SRC="$RESTORE"; fi
   say "extracting $(basename "$SRC")"
-  docker compose run -T --rm --entrypoint sh debbiev2 -c 'tar xzf - -C /data' < "$SRC"
-  docker compose up -d >/dev/null 2>&1
+  compose run -T --rm --entrypoint sh debbiev2 -c 'tar xzf - -C /data' < "$SRC"
+  compose up -d >/dev/null 2>&1
 fi
 
 # ------------------------------------------------------------------- 6. wait
