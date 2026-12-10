@@ -1459,11 +1459,20 @@ function Invoke-AgentApi {
     if ($path -eq '/api/agent/routines' -and $method -eq 'POST') {
         $body = Read-JsonBody $Ctx
         $list = @()
+        # One routine per name. The list-wide save used to append whatever it was
+        # given, so a caller that read the view and posted it back - or posted the
+        # same list twice - quietly doubled the routines, and the scheduler then ran
+        # each of them. A name is the identity; the last one wins.
+        $seenNames = @{}
         if ($body -and $body.routines) {
             foreach ($e in @($body.routines)) {
                 if (-not $e) { continue }
                 $name = ([string]$e.name).Trim()
                 if (-not $name) { continue }
+                if ($seenNames.ContainsKey($name)) {
+                    $list = @($list | Where-Object { [string]$_.name -ne $name })
+                }
+                $seenNames[$name] = $true
                 $list += [pscustomobject]@{
                     name          = $name
                     every_minutes = [int]$(if ($e.every_minutes) { [math]::Max(1, [int]$e.every_minutes) } else { 60 })
