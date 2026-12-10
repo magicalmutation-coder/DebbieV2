@@ -234,8 +234,8 @@ function New-AgentJob {
         # a local engine, which needs none.
         [string]$ApiKey  = '',
         [string]$System  = '',
-        [int]$MaxSteps   = 12,
-        [int]$MaxSeconds = 300,
+        [int]$MaxSteps   = 0,
+        [int]$MaxSeconds = 0,
         $Attachments     = $null,
         [bool]$AutoApprove = $false,
         [bool]$Goal      = $false,

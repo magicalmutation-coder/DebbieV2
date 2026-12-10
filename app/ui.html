@@ -1952,7 +1952,7 @@ details.thinkbox .think{margin-top:0;max-height:340px;overflow:auto}
           <option value="store">store</option>
           <option value="agent">agent</option>
         </select><span class="caret">▾</span></div>
-        <label class="chk num"><input type="number" id="agSteps" min="0" max="200" value="12" title="0 = no step limit; the time budget still applies"><span>steps</span></label>
+        <label class="chk num"><input type="number" id="agSteps" min="0" max="200" value="0" title="0 = no step limit; the time budget still applies"><span>steps</span></label>
         <label class="chk" title="keep working until the plan checklist is finished"><input type="checkbox" id="agGoal"><span>goal</span></label>
         <label class="chk" title="when a 2nd model is picked, the task is told to hand drafting and explanation to it"><input type="checkbox" id="agOffload"><span>offload</span></label>
         <div class="selwrap" title="voice used for this run"><select id="agPersona" aria-label="personality"><option value="">loading…</option></select><span class="caret">▾</span></div>
@@ -5221,7 +5221,7 @@ async function agentStart() {
     objective: offload + objective,
     engine: $("agEngine").value,
     model,
-    maxSteps: parseInt($("agSteps").value, 10) || 12,
+    maxSteps: (parseInt($("agSteps").value, 10) > 0 ? parseInt($("agSteps").value, 10) : undefined),
     autoApprove: $("agAuto").checked,
     goal: $("agGoal").checked,
     offload: !!$("agOffload") && $("agOffload").checked,

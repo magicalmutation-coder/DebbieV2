@@ -226,10 +226,10 @@ function Start-AgentJob {
     }
     $host_ = [string]$S.Engines[$engineName].host
 
-    $maxSteps = 12
+    $maxSteps = 0
     try { $maxSteps = [int](Get-ConfigValue $S 'agent.defaultSteps') } catch { }
     if ($Body -and $null -ne $Body.maxSteps) { $maxSteps = [math]::Min(200, [math]::Max(0, [int]$Body.maxSteps)) }
-    $maxSeconds = 300
+    $maxSeconds = 0
     try { $maxSeconds = [int](Get-ConfigValue $S 'agent.defaultSeconds') } catch { }
     if ($Body -and $null -ne $Body.maxSeconds) { $maxSeconds = [math]::Min(3600, [math]::Max(30, [int]$Body.maxSeconds)) }
 

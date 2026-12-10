@@ -938,7 +938,11 @@ function Invoke-AgentLoop {
                     break
                 }
             }
-            if (((Now-Unix) - $Job.started) -gt $Job.maxSeconds) {
+            # maxSeconds 0 is "no time limit": the run ends when the model says it
+            # is done, or when Cancel is pressed. Without the -gt 0 guard this test
+            # was true on the first pass (elapsed 0.something > 0) and every
+            # unlimited run stopped at once with "time budget exhausted".
+            if ($Job.maxSeconds -gt 0 -and (((Now-Unix) - $Job.started) -gt $Job.maxSeconds)) {
                 $pp = Get-PlanProgress $Job
                 if ($Job.goal -and $pp.total -gt 0 -and -not $pp.complete -and [int]$Job.goalExtends -lt 2 -and $Job.maxSeconds -lt 1800) {
                     $Job.goalExtends = [int]$Job.goalExtends + 1
