@@ -41,6 +41,7 @@ on the container, the games and the store.
 | what may leave the machine | `app/agent/20-jobs.ps1` (`New-AgentJob`), `app/agent/10-helpers.ps1` (`Test-EngineOffDevice`) — see `PRIVACY.md` | rebuild the image |
 | what the LLM tab counts | `app/agent/10-helpers.ps1` (`Complete-AgentModelCall`) and `app/core/40-hardware.ps1` (`Start-LogTailLoop`) | rebuild; see below |
 | how long an SSE tick takes | `app/core/70-proxy.ps1` (`Invoke-EventStream`) — the agent and engine blocks go on change only | rebuild |
+| the standby copy on the NAS | `scripts/sync-to-nas.ps1` (weekly task "debbiev2 sync to nas") | `pwsh -File scripts\sync-to-nas.ps1` |
 
 ### The LLM monitor has two sources
 

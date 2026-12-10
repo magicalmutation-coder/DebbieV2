@@ -186,6 +186,39 @@ A failing check prints what it got, so "it is broken" becomes a line to fix.
 
 Run it after every rebuild, before saying a change is deployed.
 
+## The standby copy on nas-02
+
+`scripts/sync-to-nas.ps1` rebuilds this PC's image, saves it, copies it over SSH to
+`gmgd@nas-02:/share/Container/debbiev2/bundle`, loads it and recreates the
+container. It preserves the state it finds: a copy that was stopped is stopped
+again after the update, so "keep the NAS current" never quietly starts a second
+instance.
+
+```powershell
+pwsh -File scripts\sync-to-nas.ps1              # build, ship, load, recreate
+pwsh -File scripts\sync-to-nas.ps1 -NoBuild     # ship the image that already exists
+pwsh -File scripts\sync-to-nas.ps1 -Data        # ALSO replace /data (destructive)
+```
+
+Registered as the weekly task **"debbiev2 sync to nas"** (Sunday 04:00), logging to
+`D:\backups\debbiev2\nas-sync\`. A marker file
+(`bundle/debbiev2-image.id`) records the last image id shipped, because the QNAP's
+`docker images` reports a different id for the same image; a run with nothing new to
+ship exits in seconds.
+
+The NAS container is a **standby, not a second live instance**. It shares the
+routines, so running both fires every routine twice (two email replies, two
+digests) and puts two WhatsApp bridges on one session. Its clock also comes from
+its own host, which is about two hours ahead of this PC, so a "12:30" routine
+anchor fires sooner there.
+
+Its data is its own from the first boot: a different agent name and a different
+Curiosity key live there. `-Data` overwrites them with this PC's copy.
+
+Models: `PA_OLLAMA_HOST=http://<host-ip>:11434` in
+`/share/Container/debbiev2/docker-compose.yml` points it at this PC over Tailscale.
+Settings > Engines switches it to `ollama-cloud`; the API key travels with the data.
+
 ## Shipping a change to a module
 
 `app/modules/` is a **seed**, not the live code. On boot the entrypoint replaces
