@@ -618,6 +618,18 @@ function Import-MonitorSettings {
         }
     }
 
+    # Apply-EngineConfig ran above, before these providers existed, so a backend
+    # naming one of them ("ollama-cloud", "openrouter"...) was dropped there as
+    # unknown and the box came up on the local engine - a saved cloud choice
+    # quietly reverted on every restart. Apply it again now that they are in the
+    # table.
+    if ($S.Config -and $S.Config.ContainsKey('engine.backend')) {
+        $saved = [string]$S.Config['engine.backend']
+        if ($saved -and $S.Engines.ContainsKey($saved) -and [string]$S.Backend -ne $saved) {
+            try { [void](Set-ActiveBackend $S $saved) } catch { }
+        }
+    }
+
     # Personality packs are data: data\personality-packs, or a store app's
     # modules\<app>\personality-packs. A pack added since this settings file was
     # written is merged once, here, and saved so the operator sees it on the next
