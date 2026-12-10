@@ -1815,6 +1815,9 @@ details.thinkbox .think{margin-top:0;max-height:340px;overflow:auto}
     <button class="nbtn cal" id="navCal" type="button" title="Calendar" aria-label="Calendar">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9h18M8 3v3M16 3v3"/></svg>
       <span class="nbadge" id="badgeCal" hidden>0</span>
+    </button>    <button class="nbtn game" id="navGames" type="button" title="live games" aria-label="Live games">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6.5" width="19" height="11" rx="4"/><path d="M7 10.2v3.6M5.2 12h3.6M16.4 10.8h.01M18.2 13.2h.01"/></svg>
+      <span class="nbadge" id="badgeGames" hidden>0</span>
     </button>
     <button class="nbtn bell" id="navBell" type="button" title="Runs needing attention" aria-label="Runs needing attention">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 1 0-12 0c0 4-2 5.5-2 5.5h16S18 13 18 9z"/><path d="M10 18a2 2 0 0 0 4 0"/></svg>
@@ -6215,6 +6218,14 @@ $("agTurnFileList").addEventListener("click", ev => {
 });
 $("agNewChat").addEventListener("click", () => agCompose(true));
 $("agComposeClose").addEventListener("click", () => agCompose(false));
+$("navGames").addEventListener("click", () => {
+  const tab = document.querySelector('#tabs button[data-tab="games"]');
+  if (tab) { showTab("games"); tab.focus(); return; }
+  window.location.href = "/games";
+});
+setInterval(syncGamesBadge, 30000);
+try { syncGamesBadge(); } catch (e) {}
+
 $("agRunDelete").addEventListener("click", async () => {
   // Delete the open run. The choice modal is the same one the Library uses:
   // trash is recoverable, purge is not, cancel is free.
@@ -13672,6 +13683,37 @@ function syncRunningTick() {
   }
 }
 
+// Live games in the header and the ticker. One cheap route answers "how many tables,
+// and whose move" - the same question the games tick's precheck asks - so the badge
+// and the ticker cannot disagree with whether a bot is actually about to move.
+let GAMES_LIVE = "";
+async function syncGamesBadge() {
+  let o = null;
+  try { o = await fetch("/api/modules/games/live", { cache: "no-store" }).then(x => x.json()); } catch (e) { return; }
+  if (!o || !o.ok) return;
+  const n = Number(o.live) || 0;
+  const yours = Number(o.yourTurn) || 0;
+  const bots = Number(o.botDue) || 0;
+  const badge = document.getElementById("badgeGames");
+  const btn = document.getElementById("navGames");
+  if (badge) { badge.textContent = n; badge.hidden = n <= 0; }
+  if (btn) {
+    btn.title = n
+      ? (n + (n === 1 ? " live game" : " live games") + " \u00b7 " + yours + " waiting on you \u00b7 " + bots + " bot moves to run")
+      : "no live games";
+    btn.classList.toggle("on", n > 0);
+  }
+  const line = n
+    ? (n + (n === 1 ? " game live" : " games live") +
+       (yours ? " \u00b7 " + yours + " waiting on you" : "") +
+       (bots ? " \u00b7 " + bots + " bot " + (bots === 1 ? "move" : "moves") + " queued" : ""))
+    : "";
+  if (line !== GAMES_LIVE) {
+    GAMES_LIVE = line;
+    try { paintMatrix(TICK_ITEMS); } catch (e) {}
+  }
+}
+
 function paintMatrix(items) {
   const wrap = document.getElementById("matrix");
   const row = document.getElementById("matrixRow");
@@ -13679,7 +13721,7 @@ function paintMatrix(items) {
   TICK_ITEMS = items;
   // The running run goes first: the ticker is the one line always on screen, and
   // "what is it doing" is the question you ask while it works.
-  const list = [TICK_RUN].concat(items).filter(Boolean);
+  const list = [TICK_RUN, GAMES_LIVE].concat(items).filter(Boolean);
   const text = list.join("     \u2022     ");
   if (row.dataset.text === text && NOTIF.anim) return;
   row.dataset.text = text;

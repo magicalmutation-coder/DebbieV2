@@ -1971,6 +1971,42 @@ function Invoke-ModuleRoute {
             return $true
         }
     }
+    if ($Path -eq '/api/modules/games/live') {
+        # One line for the header: how many tables are live, and whose move it is.
+        # Deliberately cheap - a single row scan, no state parsing beyond the seats -
+        # because the top bar asks for it every thirty seconds.
+        Confirm-GamesDb
+        $rows = @(Invoke-GamesQuery "SELECT id, pack, title, seats, turn FROM games WHERE status = 'live' ORDER BY id")
+        $games = @()
+        $botDue = 0
+        $yourTurn = 0
+        foreach ($row in $rows) {
+            $seats = @()
+            try { $seats = @(($row.seats | ConvertFrom-Json)) } catch { }
+            $turn = [int]$row.turn
+            $seat = $seats | Where-Object { $_.i -eq $turn } | Select-Object -First 1
+            $kind = [string]$(if ($seat) { $seat.kind } else { '' })
+            if ($kind -eq 'bot') { $botDue++ }
+            if ($kind -eq 'human') { $yourTurn++ }
+            $games += [pscustomobject]@{
+                id    = [int]$row.id
+                pack  = [string]$row.pack
+                title = [string]$row.title
+                turn  = $turn
+                kind  = $kind
+                who   = [string]$(if ($seat) { $seat.name } else { '' })
+            }
+        }
+        Send-JsonResponse $Ctx ([pscustomobject]@{
+            ok       = $true
+            live     = @($games).Count
+            botDue   = $botDue
+            yourTurn = $yourTurn
+            games    = [object[]]$games
+        })
+        return $true
+    }
+
     if ($Path -eq '/api/modules/games/state') {
         $id = 0
         $key = ''
