@@ -3579,7 +3579,7 @@ function Invoke-HttpRequest {
             return
         }
 
-        if ($path -like '/api/agent*' -or $path -like '/api/store*' -or $path -like '/api/tools*' -or $path -eq '/api/providers') {
+        if ($path -like '/api/agent*' -or $path -like '/api/store*' -or $path -like '/api/tools*' -or $path -like '/api/providers*') {
             # Agent paths are ours; an unknown one is a 404 here, not something
             # to forward to the model server.
             if (-not (Invoke-AgentApi $Ctx $S)) {

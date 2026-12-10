@@ -1915,6 +1915,34 @@ function Invoke-AgentApi {
         }
     }
 
+    if ($path -eq '/api/providers/remove' -and $method -eq 'POST') {
+        $body = Read-JsonBody $Ctx
+        $name = ([string]$body.name).Trim()
+        if (-not $name) {
+            Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = 'name is required' }) 400
+            return $true
+        }
+        if ($name -in @('ollama', 'lmstudio', 'copilot')) {
+            Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = ($name + ' is a built-in engine and cannot be removed') }) 400
+            return $true
+        }
+        $removed = $false
+        Enter-StateLock $S
+        try {
+            if ($S.Engines.ContainsKey($name)) { $S.Engines.Remove($name); $removed = $true }
+        } finally { Exit-StateLock $S }
+        if (-not $removed) {
+            Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = ('no provider called ' + $name) }) 404
+            return $true
+        }
+        # Set-ActiveBackend takes the same lock, so it is called after releasing it.
+        if ([string]$S.Backend -eq $name) { try { [void](Set-ActiveBackend $S 'ollama') } catch { } }
+        Save-MonitorSettings $S
+        try { Update-Engines $S -Force } catch { }
+        Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $true; name = $name })
+        return $true
+    }
+
     if ($path -eq '/api/agent/import/opencode' -and $method -eq 'POST') {
         $result = $null
         try { $result = Import-OpenCodeMcp -Root $S.Agent.Root } catch { $result = [pscustomobject]@{ added = @(); skipped = @(); error = $_.Exception.Message } }

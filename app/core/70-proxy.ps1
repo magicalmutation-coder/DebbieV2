@@ -60,8 +60,8 @@ function Get-EngineStateSignature {
             foreach ($name in @($engines.PSObject.Properties.Name)) {
                 $en = $engines.$name
                 if ($null -eq $en) { continue }
-                $parts += ('{0}={1}/{2}/{3}/{4}' -f $name, [string]$en.host, [string]$en.ok,
-                    [string]$en.error, @($en.models).Count)
+                $parts += ('{0}={1}/{2}/{3}/{4}/{5}' -f $name, [string]$en.host, [string]$en.ok,
+                    [string]$en.error, @($en.models).Count, @($en.installed).Count)
             }
         }
         $parts += ('models=' + (@($State.models | ForEach-Object { [string]$_.name }) -join ','))

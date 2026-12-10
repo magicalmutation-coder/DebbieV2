@@ -776,6 +776,13 @@ section.card.agent.drop{outline:2px dashed rgba(167,139,250,.6);outline-offset:3
   font-family:var(--mono);font-size:11px;padding:3px 0;color:var(--dim)}
 .provrow .engname{color:var(--txt)}
 .provrow .engmeta{color:var(--dim2);font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.provbtns{display:flex;gap:4px;flex:0 0 auto}
+.provrow.on .engname{color:#a5f3fc}
+.provrow .provon{font:9px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:#22d3ee;
+  border:1px solid rgba(34,211,238,.4);border-radius:4px;padding:0 4px;margin-left:5px}
+.prov-use.on{color:#a5f3fc;border-color:rgba(34,211,238,.45)}
+.engnote{font:11.5px/1.55 var(--sans);color:var(--dim2);padding:0 14px 10px;max-width:900px}
+.engnote b{color:var(--dim);font-weight:600}
 .provadd{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .provadd input,.provadd select{
   background:rgba(0,0,0,.36);border:1px solid var(--line);border-radius:8px;
@@ -2394,9 +2401,13 @@ details.thinkbox .think{margin-top:0;max-height:340px;overflow:auto}
 
   <section class="card engines" data-panel="Engines" style="display:none">
     <div class="chead">
-      <h2>Engines</h2>
+      <h2>Models &amp; providers</h2>
       <span class="hint" id="engActive">—</span>
     </div>
+    <div class="engnote">Add a local engine or a cloud provider here. Which model each kind of work
+      uses is in <b>Models by task</b>; a cloud provider is only usable when
+      <b>Agent defaults &rsaquo; Runs may use a cloud model</b> is set to <b>any</b> (or the project is
+      listed in <b>Projects that may use a cloud model</b>).</div>
     <div class="engrow">
       <span class="engdot" id="engDotOllama"></span>
       <span class="engname">Ollama</span>
@@ -4090,7 +4101,10 @@ function agentEngines() {
   const e = st.engines || {};
   return Object.keys(e).map(k => ({
     name: k, label: e[k].label || k, host: e[k].host, ok: !!e[k].ok,
-    installed: arr(e[k].installed)
+    // `installed` is what the picker wants, but a provider that has just been
+    // added can report `models` before `installed`; an empty picker looked like
+    // "the model dropdown does not work".
+    installed: (arr(e[k].installed).length ? arr(e[k].installed) : arr(e[k].models))
   }));
 }
 
@@ -5765,13 +5779,20 @@ async function loadProviders() {
     const list = arr(o.providers || []).filter(p => p.kind === "openai" && p.name !== "copilot");
     provConfigured = list;
     $("provInfo").textContent = list.length ? `${list.length} configured` : "none configured";
-    $("provList").innerHTML = list.map(p => `
-      <div class="provrow">
+    $("provList").innerHTML = list.map(p => {
+      const on = !!(S.st && S.st.backend === p.name);
+      return `
+      <div class="provrow${on ? " on" : ""}">
         <span class="engdot ${p.ok ? "ok" : "bad"}"></span>
-        <span class="engname">${esc(p.label || p.name)}</span>
+        <span class="engname">${esc(p.label || p.name)}${on ? ' <span class="provon">active</span>' : ""}</span>
         <span class="engmeta" title="${esc(p.error || "")}">${esc(p.baseUrl)} · ${p.models} model(s)${p.has_key ? " · key " + esc(p.key) : " · no key"}</span>
-        <button class="btn small prov-edit" data-name="${esc(p.name)}" data-url="${esc(p.baseUrl)}">edit</button>
-      </div>`).join("");
+        <span class="provbtns">
+          <button class="btn small prov-use${on ? " on" : ""}" data-name="${esc(p.name)}" title="make this the engine the chat uses">${on ? "in use" : "use"}</button>
+          <button class="btn small prov-edit" data-name="${esc(p.name)}" data-url="${esc(p.baseUrl)}">edit</button>
+          <button class="btn small prov-del" data-name="${esc(p.name)}" title="remove this provider and its key">remove</button>
+        </span>
+      </div>`;
+    }).join("");
     renderProviderPresets();
   } catch (e) {
     $("provInfo").textContent = "could not read providers";
@@ -5977,6 +5998,10 @@ function engineState() {
 
 function syncEngineBoxes() {
   const es = engineState();
+  const engActive = $("engActive");
+  // The card must say which engine the chat is actually using - it is the same
+  // default the chat's picker sets now.
+  if (engActive) engActive.textContent = es.active ? ("using " + es.active) : "";
   if (!es.ollama && !es.lmstudio) return;
 
   const fill = (inputId, dotId, metaId, rec, name) => {
@@ -6518,7 +6543,24 @@ $("provPreset").addEventListener("change", ev => applyProviderPreset(ev.target.v
 ["provName", "provUrl", "provKey"].forEach(id => $(id).addEventListener("keydown", ev => {
   if (ev.key === "Enter") { ev.preventDefault(); saveProvider(); }
 }));
+async function removeProvider(name) {
+  if (!name) return;
+  if (!confirm("Remove the provider '" + name + "'? Its saved key is deleted from the settings.")) return;
+  const r = await agentPost("/api/providers/remove", { name: name });
+  if (r && r.ok) {
+    $("provInfo").textContent = "removed " + name;
+    await loadProviders();
+    try { syncEngineBoxes(); } catch (e) { }
+  } else {
+    $("provInfo").textContent = "error: " + ((r && r.error) || "could not remove");
+  }
+}
+
 $("provList").addEventListener("click", ev => {
+  const use = ev.target.closest(".prov-use");
+  if (use) { ev.preventDefault(); useEngine(use.dataset.name).then(() => loadProviders()); return; }
+  const del = ev.target.closest(".prov-del");
+  if (del) { ev.preventDefault(); removeProvider(del.dataset.name); return; }
   const b = ev.target.closest(".prov-edit");
   if (!b) return;
   const name = b.dataset.name || "";
@@ -6551,7 +6593,15 @@ $("mcpList").addEventListener("click", ev => {
 $("agDeny").addEventListener("click", () => agentApprove(false, false));
 $("agAutoAll").addEventListener("click", () => agentSetYolo(!(S.st && S.st.yolo)));
 $("agYolo").addEventListener("click", () => agentSetYolo(false));
-$("agEngine").addEventListener("change", () => { $("agModel").dataset.sig = ""; syncAgentSelects(); });
+$("agEngine").addEventListener("change", async () => {
+  $("agModel").dataset.sig = "";
+  syncAgentSelects();
+  // The chat's engine IS the machine's default engine: the Engines page shows the
+  // same one, and a run started before a model is picked still goes to the right
+  // place. Without this the picker looked like it changed nothing.
+  try { await agentPost("/api/backend", { backend: $("agEngine").value }); } catch (e) { }
+  try { syncEngineBoxes(); } catch (e) { }
+});
 $("agJobs").addEventListener("click", ev => {
   // The row's stop button cancels that run without selecting it first.
   const stop = ev.target.closest("[data-stop]");
