@@ -9638,6 +9638,17 @@ async function speakOne(text, voice) {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: t.slice(0, 800), voice: voice || "" })
     }).then(x => x.json());
+    if (r && r.ok && r.fallback && r.requested) {
+      // A voice that was chosen and then deleted used to be replaced silently by
+      // whatever was first on disk. Say it once per pair, so the operator knows
+      // why the agent does not sound like the voice they picked.
+      speakOne._said = speakOne._said || new Set();
+      const k = String(r.requested) + ">" + String(r.voice);
+      if (!speakOne._said.has(k)) {
+        speakOne._said.add(k);
+        try { toast("voice not installed", r.requested + " is not on this machine - using " + r.voice + " (Settings > Identity)", "warn"); } catch (e) { }
+      }
+    }
     if (r && r.ok && r.url) {
       const a = new Audio(r.url + "?t=" + Date.now());
       // play() resolves when the clip starts, not when it ends: awaiting it would

@@ -245,7 +245,7 @@ function Get-ConfigSchema {
         # ---- identity -----------------------------------------------------
         [pscustomobject]@{ key = 'agent.name';   section = 'Identity'; label = 'Agent name';  type = 'string'; default = 'poweragent'; help = 'Shown in the header and used when the agent refers to itself.' }
         [pscustomobject]@{ key = 'agent.personality'; section = 'Identity'; label = 'Personality'; type = 'people-select'; default = 'operator'; help = 'Which voice the agent writes in. The prompt is appended to every run.' }
-        [pscustomobject]@{ key = 'agent.voice'; section = 'Identity'; label = 'Main agent voice'; type = 'voice-select'; default = ''; blank = 'the default voice (Voice tab)'; help = 'The Piper voice this machine''s own agent speaks with. It applies to every run that is not one of the crew, so the main agent keeps one voice instead of drawing a new name each chat. Blank uses the default Piper voice from the Voice tab. Crew members keep the voice set for them in Crew. Windows (SAPI) voices are chosen on the Voice tab.' }
+        [pscustomobject]@{ key = 'agent.voice'; section = 'Identity'; label = 'Main agent voice'; type = 'voice-select'; default = ''; blank = 'the default voice (Voice tab)'; help = 'The Piper voice this machine''s own agent speaks with. It applies to every run that is not one of the crew, so the main agent keeps one voice instead of drawing a new name each chat. Blank uses the default Piper voice from the Voice tab. If the chosen voice is not installed, the default is used instead and the app says so in the reply header. Crew members keep the voice set for them in Crew. Windows (SAPI) voices are chosen on the Voice tab.' }
         [pscustomobject]@{ key = 'agent.systemExtra'; section = 'Identity'; label = 'Always-on instructions'; type = 'text'; default = ''; help = 'Appended to the system prompt of every run, in every personality. Keep it short.' }
 
         # ---- agent defaults -----------------------------------------------
@@ -1015,7 +1015,7 @@ function Clear-PiperWavs {
 function New-PiperWav {
     # Synthesise text to a WAV file. Returns an object rather than throwing,
     # because speech must never fail a run. $LengthScale > 1 is slower speech.
-    param([string]$Text, [string]$VoiceId, [double]$LengthScale = 1.0)
+    param([string]$Text, [string]$VoiceId, [double]$LengthScale = 1.0, [string]$DefaultVoice = '')
 
     if (-not $Text -or -not $Text.Trim()) { return [pscustomobject]@{ ok = $false; path = ''; error = 'nothing to say' } }
     $p = Get-PiperPaths
@@ -1023,8 +1023,18 @@ function New-PiperWav {
     if (-not $py) { return [pscustomobject]@{ ok = $false; path = ''; error = 'piper is not installed (.venv-piper is missing)' } }
     $vs = @(Get-PiperVoices)
     if (-not $vs.Count) { return [pscustomobject]@{ ok = $false; path = ''; error = ('no piper voices in ' + $p.VoicesDir) } }
+    $requested = $VoiceId
+    $fallback = $false
     $hit = $vs | Where-Object { $_.id -eq $VoiceId } | Select-Object -First 1
-    if (-not $hit) { $hit = $vs[0] }
+    if (-not $hit -and $DefaultVoice) {
+        # A voice that was chosen and then deleted (or never installed) used to
+        # fall through to the first voice on disk - on this box that was a male
+        # en_GB voice while the operator's default was the ships computer. Prefer
+        # the configured default before anything arbitrary.
+        $hit = $vs | Where-Object { $_.id -eq $DefaultVoice } | Select-Object -First 1
+        if ($hit) { $fallback = $true }
+    }
+    if (-not $hit) { $hit = $vs[0]; $fallback = [bool]$requested }
     $model = Join-Path $p.VoicesDir ($hit.id + '.onnx')
     $cfg = Join-Path $p.VoicesDir ($hit.id + '.onnx.json')
     if (-not (Test-Path -LiteralPath $p.OutDir)) { New-Item -ItemType Directory -Path $p.OutDir -Force | Out-Null }
@@ -1061,11 +1071,13 @@ function New-PiperWav {
         return [pscustomobject]@{ ok = $false; path = ''; error = ('piper exited ' + $proc.ExitCode + ': ' + $err.Substring(0, [Math]::Min(200, $err.Length))) }
     }
     return [pscustomobject]@{
-        ok      = $true
-        path    = $wav
-        voice   = $hit.id
-        seconds = [math]::Round($sw.Elapsed.TotalSeconds, 2)
-        bytes   = (Get-Item -LiteralPath $wav).Length
+        ok        = $true
+        path      = $wav
+        voice     = $hit.id
+        requested = $requested
+        fallback  = $fallback
+        seconds   = [math]::Round($sw.Elapsed.TotalSeconds, 2)
+        bytes     = (Get-Item -LiteralPath $wav).Length
     }
 }
 
@@ -1101,7 +1113,7 @@ function Invoke-PiperSpeech {
     if (-not $Speed -or [int]$Speed -le 0) { $Speed = 100 }
     $scale = [math]::Round(100.0 / [double]$Speed, 2)
 
-    $r = New-PiperWav -Text $Text -VoiceId $VoiceId -LengthScale $scale
+    $r = New-PiperWav -Text $Text -VoiceId $VoiceId -LengthScale $scale -DefaultVoice ([string](Get-ConfigValue $S 'voice.piperVoice'))
     if (-not $r.ok) { return ('speech failed: ' + $r.error) }
     if (-not $NoPlay) {
         if (-not (Play-WavFile $r.path)) { return ('synthesised with ' + $r.voice + ' but no audio device would play it: ' + $r.path) }

@@ -2002,13 +2002,15 @@ function Invoke-HttpRequest {
             }
             if ($null -eq $speed -or [int]$speed -le 0) { $speed = [int](Get-ConfigValue $S 'voice.piperSpeed') }
             if (-not $speed -or [int]$speed -le 0) { $speed = 100 }
-            $r = New-PiperWav -Text $text -VoiceId $voice -LengthScale ([math]::Round(100.0 / [double]$speed, 2))
+            $r = New-PiperWav -Text $text -VoiceId $voice -LengthScale ([math]::Round(100.0 / [double]$speed, 2)) -DefaultVoice ([string](Get-ConfigValue $S 'voice.piperVoice'))
             Send-JsonResponse $Ctx ([pscustomobject]@{
-                ok      = [bool]$r.ok
-                url     = $(if ($r.ok) { '/api/voice/audio/' + [System.IO.Path]::GetFileName($r.path) } else { '' })
-                voice   = [string]$r.voice
-                seconds = $r.seconds
-                error   = [string]$r.error
+                ok        = [bool]$r.ok
+                url       = $(if ($r.ok) { '/api/voice/audio/' + [System.IO.Path]::GetFileName($r.path) } else { '' })
+                voice     = [string]$r.voice
+                requested = [string]$r.requested
+                fallback  = [bool]$r.fallback
+                seconds   = $r.seconds
+                error     = [string]$r.error
             })
             return
         }
