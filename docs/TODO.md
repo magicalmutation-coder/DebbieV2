@@ -233,3 +233,41 @@ is not a git checkout and re-clone it (or move it to trash) instead of erroring.
 One round was started and logged in as the character. It is a manual script
 (`mud-autoplay.ps1`, now with a Linux-safe sqlite path). Decide whether it
 should run on a schedule; its output feeds `jobs/mud-lessons.log` and the atlas.
+
+## 8. One-button update from git (asked 2026-12-10)
+
+**Goal:** a button in the dashboard pulls `origin/main`, rebuilds, restarts and
+says what changed. No `docker build` / `save` / `scp` / `load` by hand — the
+sequence used to move this build to nas-01 took four commands and about eight
+minutes, and every one of them was a chance to ship the old image.
+
+Facts that shape it, all measured:
+
+- The container has **no Docker socket** and **no `.git`**; `GET /api/update`
+  already answers "no git checkout at /app". So the pull and the build cannot
+  happen inside the app.
+- The host-service shape already exists twice: **`pa-portable`**
+  (`docs/PORTABLE.md`) and **`pa-sandbox`** (`docs/SANDBOX.md`) are token-guarded
+  HTTP services outside the container, reached through `PA_*_URL` +
+  `PA_*_TOKEN`. The updater is the third: `pa-update`.
+- **NAS installs have no git** (QNAP ships none) and no build cache, so "update"
+  there means *receiving an image*: `docker save` 2.4 GB, LAN copy ~1 min,
+  `docker load` 1–2 min, recreate. Same button, different backend — the service
+  should pull from a **registry** (seconds) or accept a pushed tar, and the page
+  should say which one this host uses.
+- Safety rails, because this restarts the thing you are looking at:
+  refuse a dirty worktree; show `HEAD` before and after; keep the previous image
+  as `debbiev2:prev` so one press can roll back; never leave the stack down when
+  a build fails (build first, swap second); stream the build log to the page.
+- Not the same as the App Store pull (`Invoke-StorePull`), which updates app
+  modules, not the agent image.
+
+Phases:
+
+1. `scripts/update-service.py` (host) + `POST /api/update/run` + `GET
+   /api/update/status`; `docker compose build` then `up -d`, rollback tag kept.
+2. UI: a button in **Config > Copy/Update**, confirm, live log, and the existing
+   deploy chip offers the reload when the new container is answering.
+3. NAS: registry push/pull (preferred — makes a delivery seconds instead of
+   minutes), else the service accepts `image.tar` over the same token.
+
