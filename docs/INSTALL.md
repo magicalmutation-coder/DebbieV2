@@ -74,6 +74,23 @@ host. Remove it with:
 cd <its dir> && docker compose -p test2 down -v
 ```
 
+## On a NAS (QNAP, Synology)
+
+Two things are different from a workstation, and both are handled:
+
+- **`docker` is not on `PATH`.** Container Station has its own CLI under
+  `/share/*/.qpkg/container-station/bin`; `install.sh` finds it and prints
+  `docker <path> (Container Station, not on PATH)` instead of claiming Docker is
+  missing.
+- **80 and 443 belong to the NAS UI.** `--no-lan` only moves those bindings to
+  loopback, which still collides with the web server, so use the second-instance
+  form above — `--project X --port 7795` replaces the published port list with
+  the dashboard alone.
+
+`git` is usually absent too, so the clone step cannot run. Copy a checkout (or a
+`git archive` of one) to the NAS and run `./install.sh` inside it: an existing
+`docker-compose.yml` makes the installer use the tree as-is.
+
 ## What it does not install
 
 These live on the host, not in the container, and the installer leaves them alone:

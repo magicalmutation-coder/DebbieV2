@@ -66,6 +66,12 @@ ask() { # ask "question" "default" -> sets REPLY
 
 say() { printf '  %s\n' "$1"; }
 step() { printf '\n== %s\n' "$1"; }
+lower() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
+
+# /dev/urandom -> alphanumerics. Both xxd and base64 are missing on some NAS
+# firmwares (QNAP ships base64 but not xxd), and an empty secret is worse than
+# one that is merely shorter than the comment says.
+rand_alnum() { tr -dc 'A-Za-z0-9' < /dev/urandom | head -c "$1"; }
 
 # ---------------------------------------------------------------- 1. preflight
 step "checking this machine"
@@ -76,6 +82,18 @@ case "$ARCH" in
   *) say "arch   $ARCH (unverified)" ;;
 esac
 
+# QNAP (and some other NAS firmware) install docker under a package directory
+# instead of PATH, so a perfectly healthy daemon looks like "docker is not
+# installed". Adopt Container Station's CLI if it is there.
+if ! command -v docker >/dev/null 2>&1; then
+  for pkgbin in /share/*/.qpkg/container-station/bin; do
+    if [ -x "$pkgbin/docker" ]; then
+      PATH="$pkgbin:$PATH"; export PATH
+      say "docker $pkgbin/docker (Container Station, not on PATH)"
+      break
+    fi
+  done
+fi
 if ! command -v docker >/dev/null 2>&1; then
   echo "  docker is not installed. Install Docker first, then run this again." >&2
   exit 1
@@ -91,7 +109,7 @@ say "disk   ${AVAIL_GB} GB free here"
 if [ "$AVAIL_GB" -lt 15 ]; then
   echo "  under 15 GB free - a restore needs about 10 GB and a fresh build about 8 GB." >&2
   ask "Continue anyway? (y/N)" "n"
-  [ "${REPLY,,}" = "y" ] || exit 1
+  [ "$(lower "$REPLY")" = "y" ] || exit 1
 fi
 
 # ------------------------------------------------------------------- 2. the code
@@ -132,7 +150,7 @@ if [ -n "$RESTORE" ]; then
 elif docker volume ls --format '{{.Name}}' | grep -qx "$VOL"; then
   say "a volume called $VOL already exists"
   ask "Keep its data? (Y/n)" "y"
-  if [ "${REPLY,,}" = "n" ]; then
+  if [ "$(lower "$REPLY")" = "n" ]; then
     ask "Type DELETE to wipe $VOL" ""
     [ "$REPLY" = "DELETE" ] || { echo "  not wiped - stopping"; exit 1; }
     docker volume rm "$VOL" >/dev/null
@@ -199,10 +217,10 @@ esac
 
 # Secrets the compose file needs; generated once, kept on re-runs.
 if ! grep -q '^STARLANES_ADMIN_PASS=' .env || [ -z "$(sed -n 's/^STARLANES_ADMIN_PASS=//p' .env)" ]; then
-  put STARLANES_ADMIN_PASS "$(head -c 18 /dev/urandom | base64 | tr -d '/+=' | head -c 20)"
+  put STARLANES_ADMIN_PASS "$(rand_alnum 20)"
 fi
 if ! grep -q '^PA_STARLANES_AGENT_TOKEN=' .env || [ -z "$(sed -n 's/^PA_STARLANES_AGENT_TOKEN=//p' .env)" ]; then
-  put PA_STARLANES_AGENT_TOKEN "$(head -c 24 /dev/urandom | xxd -p -c 48)"
+  put PA_STARLANES_AGENT_TOKEN "$(rand_alnum 48)"
 fi
 put STARLANES_ADMIN_USER owner
 put STARLANES_ADMIN_SYNC 0
@@ -273,12 +291,12 @@ if [ "$RESTORE_KIND" = "" ]; then
     if [ -z "$ADMIN_USER" ]; then ask "Sign-in user name" "owner"; ADMIN_USER="$REPLY"; fi
     if [ -z "$ADMIN_PASS" ]; then
       if [ "$ASSUME_YES" = "1" ]; then
-        ADMIN_PASS="$(head -c 12 /dev/urandom | base64 | tr -d '/+=' | head -c 14)"
+        ADMIN_PASS="$(rand_alnum 14)"
       else
         ask "Password (blank = generate one)" ""
         ADMIN_PASS="$REPLY"
         if [ -z "$ADMIN_PASS" ]; then
-          ADMIN_PASS="$(head -c 12 /dev/urandom | base64 | tr -d '/+=' | head -c 14)"
+          ADMIN_PASS="$(rand_alnum 14)"
         fi
       fi
     fi
