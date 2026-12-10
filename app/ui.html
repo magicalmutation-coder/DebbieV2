@@ -578,6 +578,16 @@ section.card.agent.drop{outline:2px dashed rgba(167,139,250,.6);outline-offset:3
   border:1px solid rgba(251,191,36,.35);background:rgba(251,191,36,.07);
   border-radius:8px;padding:4px 8px;margin-bottom:6px}
 .runstop .rsid{font:10.5px var(--mono);color:#fbbf24;letter-spacing:.04em}
+/* The chat's own live strip: the same line as the header ticker, where you are
+   actually looking while a run works. Hidden the moment nothing is running. */
+.livetick{display:none;align-items:center;gap:8px;margin:8px 0 0;padding:5px 10px;width:100%;box-sizing:border-box;
+  border:1px solid rgba(34,211,238,.28);background:rgba(34,211,238,.06);
+  border-radius:8px;font:11.5px var(--mono);color:#a5f3fc;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
+.livetick.show{display:flex}
+.livetick .ltdot{width:7px;height:7px;border-radius:50%;background:#22d3ee;flex:0 0 auto;
+  animation:ltpulse 1.4s ease-in-out infinite}
+@keyframes ltpulse{0%,100%{opacity:.35}50%{opacity:1}}
 #agTurn{
   flex:1 1 240px;resize:vertical;background:rgba(0,0,0,.36);color:var(--txt);
   border:1px solid var(--line);border-radius:9px;padding:8px 10px;
@@ -1844,6 +1854,7 @@ details.thinkbox .think{margin-top:0;max-height:340px;overflow:auto}
       <div class="mrow" id="matrixRow">starting&hellip;</div>
     </div>
   </div>
+  <div class="livetick" id="agLiveTick" hidden></div>
   <div class="banner" id="banner"><span>&#9888;</span><span id="bannerTxt"></span><button class="banneract" id="bannerAction" style="display:none">start ollama</button><button class="bannertoggle" id="bannerToggle" title="collapse this message">&minus;</button></div>
 
   <nav class="tabbar" id="tabs" role="tablist">
@@ -2007,6 +2018,7 @@ details.thinkbox .think{margin-top:0;max-height:340px;overflow:auto}
             <button id="agRunsToggle" class="btn small" title="hide or show the runs column">runs &laquo;</button>
             <button id="agStopAll" class="btn small warn" title="cancel every run that is going, queued or waiting">stop all</button>
             <button id="agRunNew" class="btn small" title="start a new chat pre-filled with this run task and settings">new chat</button>
+            <button id="agRunDelete" class="btn small warn" title="delete this run: move its transcript to the trash, or purge it for good">delete</button>
           </div>
         </div>
         <div class="approvebar" id="agApprove">
@@ -3821,6 +3833,7 @@ function renderRunHead(job) {
   if (!job) {
     $("agRunMeta").textContent = "no run selected - pick one on the left, or start a new chat";
     $("agRunNew").disabled = true;
+    $("agRunDelete").disabled = true;
     $("agRunProject").value = "";
     $("agRunProject").disabled = true;
     $("agRunProjectSet").disabled = true;
@@ -3831,6 +3844,7 @@ function renderRunHead(job) {
     return;
   }
   $("agRunNew").disabled = false;
+  $("agRunDelete").disabled = false;
   $("agRunProject").disabled = false;
   $("agRunProjectSet").disabled = false;
   $("agRunProjectClear").disabled = false;
@@ -5194,6 +5208,7 @@ function agentSignature() {
 async function refreshAgent(force) {
   if (!$("agJobs")) return;
   renderAgentJobs();
+  syncRunningTick();
   syncAgentSelects();
   syncEngineBoxes();
   syncProfile();
@@ -6200,6 +6215,24 @@ $("agTurnFileList").addEventListener("click", ev => {
 });
 $("agNewChat").addEventListener("click", () => agCompose(true));
 $("agComposeClose").addEventListener("click", () => agCompose(false));
+$("agRunDelete").addEventListener("click", async () => {
+  // Delete the open run. The choice modal is the same one the Library uses:
+  // trash is recoverable, purge is not, cancel is free.
+  if (!agSelected) { const st = $("agStatus"); if (st) st.textContent = "open a run first"; return; }
+  const choice = await askDeleteChoice(1);
+  if (choice === "cancel") return;
+  let r = null;
+  try {
+    r = await fetch("/api/agent/jobs/delete", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: [agSelected], mode: choice })
+    }).then(x => x.json());
+  } catch (e) {}
+  if (!r || !r.ok) { const st = $("agStatus"); if (st) st.textContent = "could not delete that run"; return; }
+  agSelected = "";
+  agSig = "";
+  await refreshAgent(true);
+});
 $("agRunNew").addEventListener("click", agentNewFromCurrent);
 $("agRunProjectSet").addEventListener("click", () => fileCurrentChat($("agRunProject").value));
 $("agRunProjectClear").addEventListener("click", () => { $("agRunProject").value = ""; fileCurrentChat(""); });
@@ -13561,11 +13594,49 @@ function matrixClass(t) {
   if (/clear|ok|online|ready|synced|good|running/.test(s)) return "good";
   return "";
 }
+// The ticker's live segment: which run is going and what it is doing. Kept in a
+// global so the routine lines and this line repaint together.
+let TICK_RUN = "";
+let TICK_ITEMS = [];
+function syncRunningTick() {
+  const jobs = (typeof S !== "undefined" && S && S.st && S.st.agent && arr(S.st.agent.jobs)) || [];
+  const act = jobs.filter(j => j && (j.status === "running" || j.status === "queued" || j.status === "waiting_approval"));
+  let line = "";
+  if (act.length) {
+    const j = act[0];
+    const obj = String(j.objective || "").replace(/\s+/g, " ").slice(0, 54);
+    const doing = String(j.live || "").replace(/\s+/g, " ").slice(0, 42);
+    line = "\u25B6 " + (act.length > 1 ? act.length + " runs \u00b7 " : "") + obj +
+      (j.step ? " \u00b7 step " + j.step : "") +
+      (j.status === "waiting_approval" ? " \u00b7 needs approval" : "") +
+      (doing ? " \u00b7 " + doing : "");
+  }
+  const chat = document.getElementById("agLiveTick");
+  if (chat) {
+    chat.textContent = "";
+    chat.hidden = !line;
+    chat.classList.toggle("show", !!line);
+    if (line) {
+      const dot = document.createElement("span");
+      dot.className = "ltdot";
+      chat.appendChild(dot);
+      chat.appendChild(document.createTextNode(line));
+    }
+  }
+  if (line !== TICK_RUN) {
+    TICK_RUN = line;
+    try { paintMatrix(TICK_ITEMS); } catch (e) {}
+  }
+}
+
 function paintMatrix(items) {
   const wrap = document.getElementById("matrix");
   const row = document.getElementById("matrixRow");
   if (!wrap || !row) return;
-  const list = items.filter(Boolean);
+  TICK_ITEMS = items;
+  // The running run goes first: the ticker is the one line always on screen, and
+  // "what is it doing" is the question you ask while it works.
+  const list = [TICK_RUN].concat(items).filter(Boolean);
   const text = list.join("     \u2022     ");
   if (row.dataset.text === text && NOTIF.anim) return;
   row.dataset.text = text;
@@ -13822,6 +13893,7 @@ function paintNotifs(wa, mail, extra) {
   if (waiting > 0) items.push(waiting + " agent run" + (waiting === 1 ? "" : "s") + " waiting for approval");
   items.push(...wa, ...mail);
   paintMatrix(items);
+  syncRunningTick();
   const box = document.getElementById("matrix");
   if (box) box.title = items.join("\n");
 }
