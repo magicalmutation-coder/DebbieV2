@@ -13,7 +13,13 @@ $script:MCP_CALL_TIMEOUT = 25
 
 function Get-McpConfigPath {
     param([string]$Root)
-    Join-Path $Root 'mcp.json'
+    # A caller that has no root (a status call before the agent state is fully
+    # built, or a module imported without one) must get an empty path rather than
+    # Join-Path's "cannot bind argument to parameter 'Path' because it is null".
+    $r = ([string]$Root).Trim()
+    if (-not $r) { $r = [string]$script:AppRoot }
+    if (-not $r) { return '' }
+    return (Join-Path $r 'mcp.json')
 }
 
 function ConvertFrom-OpenCodeMcp {
@@ -56,6 +62,7 @@ function Get-McpServers {
     param([string]$Root)
 
     $path = Get-McpConfigPath $Root
+    if (-not $path) { return @() }
     if (Test-Path -LiteralPath $path) {
         try {
             $cfg = Get-Content -LiteralPath $path -Raw | ConvertFrom-Json
@@ -76,9 +83,15 @@ function Get-McpServers {
         } catch { return @() }
     }
 
-    # No mcp.json: fall back to whatever opencode already has installed.
-    $oc = Join-Path $env:USERPROFILE '.config\opencode\opencode.jsonc'
-    if (-not (Test-Path -LiteralPath $oc)) { $oc = Join-Path $env:USERPROFILE '.config\opencode\opencode.json' }
+    # No mcp.json: fall back to whatever opencode already has installed. On Linux
+    # there is no USERPROFILE - Join-Path with it throws "cannot bind argument to
+    # parameter 'Path' because it is null", which is how a fresh container's agent
+    # page became a 500 (the MCP status only reads this when nothing has started).
+    $home_ = [string]$env:USERPROFILE
+    if (-not $home_) { $home_ = [string]$env:HOME }
+    if (-not $home_) { return @() }
+    $oc = Join-Path $home_ '.config/opencode/opencode.jsonc'
+    if (-not (Test-Path -LiteralPath $oc)) { $oc = Join-Path $home_ '.config/opencode/opencode.json' }
     return (ConvertFrom-OpenCodeMcp $oc)
 }
 
@@ -429,9 +442,12 @@ function Import-OpenCodeMcp {
     # entries win, so a hand-tuned command or env block is never clobbered.
     param([string]$Root)
 
-    $configPath = Join-Path $env:USERPROFILE '.config\opencode\opencode.jsonc'
+    $home_ = [string]$env:USERPROFILE
+    if (-not $home_) { $home_ = [string]$env:HOME }
+    if (-not $home_) { return [pscustomobject]@{ added = @(); skipped = @(); error = 'no home directory' } }
+    $configPath = Join-Path $home_ '.config/opencode/opencode.jsonc'
     if (-not (Test-Path -LiteralPath $configPath)) {
-        $configPath = Join-Path $env:USERPROFILE '.config\opencode\opencode.json'
+        $configPath = Join-Path $home_ '.config/opencode/opencode.json'
     }
     if (-not (Test-Path -LiteralPath $configPath)) {
         return [pscustomobject]@{ added = @(); skipped = @(); error = 'no opencode config found' }
@@ -474,7 +490,10 @@ function Get-McpStatus {
         }
     }
 
-    $configPath = Join-Path $A.Root 'mcp.json'
+    # A fresh install can reach this before Root is set; never Join-Path a null.
+    $root = ([string]$A.Root).Trim()
+    if (-not $root) { $root = [string]$script:AppRoot }
+    $configPath = Get-McpConfigPath $root
     $ready = $false
     $started = ''
     $errors = @()
@@ -492,7 +511,7 @@ function Get-McpStatus {
     } else {
         # Nothing started yet: read the file so the editor can show the servers
         # before anything has been launched.
-        $defs = @(Get-McpServers $A.Root)
+        $defs = @(Get-McpServers $root)
     }
 
     $servers = @()

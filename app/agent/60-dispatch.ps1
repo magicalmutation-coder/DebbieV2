@@ -189,7 +189,12 @@ function Invoke-AgentTool {
     # routine that cannot do its job is also a failure.
     if ([string]$Job.schedule) {
         $irreversible = @('fs_delete', 'shell', 'install_tool', 'cred_secret', 'cred_totp', 'ssh_exec', 'http_request')
-        if ($irreversible -contains $Name) {
+        # An explicit Tools-page override to `allow` is the operator saying "this
+        # one may run unattended" - a deliberate act, not the default. Without it,
+        # refuse: auto-approve is normally on, and an irreversible tool would act
+        # at 3am with no witness.
+        $explicitlyAllowed = ($effective -eq 'allow' -and $declaredPolicy -ne 'allow')
+        if (($irreversible -contains $Name) -and -not $explicitlyAllowed) {
             Write-Audit $A $Job $Name $safeArgsJson 'unattended' 'not executed'
             return ('refused: ' + $Name + ' cannot be undone and a scheduled run has nobody to approve it. ' +
                 'Do the rest of the task with the tools you have, and say in your answer what was skipped and why.')
