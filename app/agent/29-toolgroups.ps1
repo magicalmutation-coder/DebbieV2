@@ -173,9 +173,15 @@ function Get-ToolGroup {
             if ($p -and $n.StartsWith($p)) { return $g.id }
         }
     }
-    # An MCP tool is namespaced by its server ("server__tool" or "server_tool");
-    # it is its own family, because which server it belongs to is the only thing
-    # that predicts it and the group table has no business guessing.
+    # An MCP tool is namespaced by its server ("server__tool" or "server_tool").
+    # Most are their own family, because which server it is predicts nothing else.
+    # A few *are* the same job as a built-in family, and leaving them in `mcp` made
+    # them unreachable: "browse this site" scopes the run to `browser`, and the
+    # playwright server's tools - the ones that drive the browser - were then
+    # outside the scope, so tools_run refused every one of them.
+    if ($n -match '^mcp__playwright__') { return 'browser' }
+    if ($n -match '^mcp__(context7|firecrawl)__') { return 'web' }
+    if ($n -match '^mcp__github__') { return 'git' }
     if ($n -match '^mcp' -or $n -match '__') { return 'mcp' }
     return $script:ToolGroupOther
 }
