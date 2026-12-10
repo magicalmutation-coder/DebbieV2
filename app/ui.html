@@ -8641,22 +8641,21 @@ function depsBlock() {
 }
 
 // ---------------------------------------------------------------------------
-// Settings > Updates. A press, not a background puller: the script fetches,
-// fast-forwards only on a clean tree, and leaves the restart to the watcher so
-// a pull can never kill a turn in flight. Nothing here touches private data -
-// settings, data, jobs and the bridge sessions are git-ignored, so they are
-// neither pushed nor replaced by a pull.
+// Settings > Updates. This is tier 1 of the updater (core\85-update.ps1): the
+// container pulls its own app code into /data/src, parse-checks every changed
+// .ps1, copies app\ over /app and exits, and Docker restarts it on the new code.
+// Settings, data, jobs and both bridge sessions live on the volume and are never
+// replaced by a pull. A change that needs the image is refused here and says so.
 const UPDATE = { info: null, busy: false, loading: false, note: "" };
 
 async function updateLoad() {
   if (UPDATE.loading) return;
   UPDATE.loading = true;
   try {
-    const r = await fetch("/api/update", { cache: "no-store" }).then(x => x.json());
-    if (r && r.ok) UPDATE.info = r;
-    else UPDATE.info = { ok: false, output: (r && r.error) || "no answer from /api/update" };
+    const r = await fetch("/api/update/status", { cache: "no-store" }).then(x => x.json());
+    UPDATE.info = (r && r.ok) ? r : { ok: false, error: (r && r.error) || "no answer from /api/update/status" };
   } catch (e) {
-    UPDATE.info = { ok: false, output: String(e && e.message || e) };
+    UPDATE.info = { ok: false, error: String((e && e.message) || e) };
   }
   UPDATE.loading = false;
   renderSettings();
@@ -8664,27 +8663,28 @@ async function updateLoad() {
 
 async function updateApply() {
   if (UPDATE.busy) return;
-  if (!window.confirm("Pull the newest code and restart into it?\n\nThis machine's own files - settings, data, jobs, notes - are not touched, and the restart waits until nothing is running.")) return;
+  if (!window.confirm("Pull the newest app code and restart into it?\n\nSettings, data, jobs and sessions are on the volume and are not touched.")) return;
   UPDATE.busy = true;
-  UPDATE.note = "fetching and pulling...";
+  UPDATE.note = "fetching, checking and copying\u2026";
   renderSettings();
   let r = null;
   try {
-    r = await fetch("/api/update", { method: "POST" }).then(x => x.json());
+    r = await fetch("/api/update/pull", { method: "POST" }).then(x => x.json());
   } catch (e) {
-    // A restart can cut the connection after the pull has already succeeded.
-    UPDATE.note = "the app restarted while answering - reload the page in a moment.";
+    // The process exits to restart, so the answer can be cut off after the copy.
+    UPDATE.note = "the app is restarting into the new code \u2014 reload this page in a moment.";
     UPDATE.busy = false;
     renderSettings();
     return;
   }
   UPDATE.busy = false;
   if (!r || !r.ok) {
-    UPDATE.note = "could not update: " + ((r && r.error) || "no answer");
-  } else if (r.pending) {
-    UPDATE.note = "updated - the app restarts as soon as no job is running. Reload in a minute.";
+    UPDATE.note = (r && r.tier === 2)
+      ? "this change needs an image build: " + (r.error || "rebuild on a host with Docker")
+      : "could not update: " + ((r && r.error) || "no answer");
   } else {
-    UPDATE.note = (r.output || "").split("\n").pop() || "checked; nothing to pull.";
+    const n = Array.isArray(r.changed) ? r.changed.length : 0;
+    UPDATE.note = "updated to " + (r.head || "the new head") + " (" + n + " path(s)) \u2014 restarting; reload in a moment.";
   }
   await updateLoad();
 }
@@ -8692,59 +8692,43 @@ async function updateApply() {
 function updateBlock() {
   if (!UPDATE.info) {
     updateLoad();
-    return '<div class="setrow"><label>This checkout</label><div class="setctl">' +
-      '<div class="sethelp">asking git where this copy stands&hellip;</div></div></div>';
+    return '<div class="setrow"><label>App code</label><div class="setctl">' +
+      '<div class="sethelp">asking the updater where this copy stands&hellip;</div></div></div>';
   }
   const i = UPDATE.info;
-  const out = String(i.output || "");
-  const noGit = /no git checkout/i.test(out);
-  const avail = out.match(/update available:\s*([0-9a-f]+)\s*->\s*([0-9a-f]+)/i);
-  const upTo = out.match(/up to date at\s*([0-9a-f]+)/i);
-  const dirty = /local changes present/i.test(out);
+  if (i.ok === false) {
+    return '<div class="setrow"><label>App code</label><div class="setctl">' +
+      '<div class="sethelp">' + esc(i.error || "the updater did not answer") + "</div></div></div>";
+  }
+  const log = Array.isArray(i.log) ? i.log : [];
 
   let state;
-  if (i.mode === "image") {
-    state = '<span class="vmeta">code is baked into the container image</span>';
-  } else if (noGit) {
-    state = '<span class="vmeta">not a git checkout</span>';
-  } else if (avail) {
-    state = '<span class="depmiss">update available</span> <span class="vmeta">' +
-      esc(avail[1]) + " &rarr; " + esc(avail[2]) + "</span>";
-  } else if (upTo) {
-    state = '<span class="depok">up to date</span> <span class="vmeta">' + esc(upTo[1]) + "</span>";
+  if (!i.hasToken) {
+    state = '<span class="depmiss">no read-only token</span> <span class="vmeta">for ' + esc(i.repo || "/data/src") + "</span>";
+  } else if (!i.present) {
+    state = '<span class="vmeta">no checkout yet &mdash; the first press clones the repository</span>';
   } else {
-    state = '<span class="vmeta">' + esc(out.split("\n").pop() || "no report") + "</span>";
+    state = '<span class="depok">ready</span> <span class="vmeta">' + esc(i.head || "?") +
+      (i.branch ? " on " + esc(i.branch) : "") + "</span>" +
+      (i.dirty ? ' <span class="depmiss">local edits present</span>' : "");
   }
 
-  const button = (i.mode === "image" || noGit || upTo)
-    ? ""
-    : '<button class="btn small primary" type="button" data-updateapply' + (UPDATE.busy ? " disabled" : "") + '>' +
-      (UPDATE.busy ? "updating&hellip;" : "update and restart") + "</button>";
-
-  return '<div class="setrow"><label>This checkout</label><div class="setctl">' +
+  return '<div class="setrow"><label>App code</label><div class="setctl">' +
     '<div class="vgap">' + state +
-    (i.branch ? '<span class="vmeta">' + esc(i.branch) + "</span>" : "") +
-    (i.store ? '<span class="vmeta">store package: ' + esc(i.store.version) + " &middot; " + esc(i.store.store) + "</span>" : "") +
-    (UPDATE.busy ? '<span class="hint">pulling&hellip;</span>' : "") +
-    '<button class="btn small" type="button" data-updatecheck>check again</button>' + button + "</div>" +
-    '<div class="sethelp">Pulling is code only: <code>ollamamon.settings.json</code>, <code>data\\</code>, ' +
-    "<code>jobs\\</code>, <code>notes\\</code> and both bridge sessions are git-ignored, so they are never " +
-    "pushed from here and never replaced by a pull. A tree with uncommitted changes is refused rather " +
-    "than merged" + (dirty ? " &mdash; <b>this copy has local changes, so a pull will wait</b>" : "") +
-    ". The restart happens between jobs, never mid-turn." +
-    (i.mode === "image" ? '<br><b>This install is a container built from an image.</b> Update it by ' +
-      "rebuilding the image from the clone and recreating the container; a pull inside the running " +
-      "container would be undone by the next rebuild. Your data, settings and jobs live in the volume " +
-      "and are not touched." : "") +
-    (noGit ? '<br><b>This copy was installed as files, not a clone</b>, so it has nothing to pull from. ' +
-      (i.store ? "It can still be updated from the store package above: fetch the store, check " +
-        "<code>release.json</code> against this build, and unpack <code>poweragent-latest.zip</code> over the " +
-        "programme files." : "Install from <code>git clone</code> on this machine to enable the button.") : "") +
+    (UPDATE.busy ? '<span class="hint">updating&hellip;</span>' : "") +
+    '<button class="btn small primary" type="button" data-updateapply' + ((UPDATE.busy || !i.hasToken) ? " disabled" : "") + ">" +
+      (UPDATE.busy ? "updating&hellip;" : "update and restart") + "</button>" +
+    '<button class="btn small" type="button" data-updatecheck>check again</button>' +
+    "</div>" +
+    '<div class="sethelp">Pulling is app code only: it fetches into <code>' + esc(i.repo || "/data/src") +
+    "</code>, parse-checks every changed <code>.ps1</code>, copies <code>app\\</code> over <code>/app</code> and exits so " +
+    "Docker restarts it. Settings, data, jobs and both bridge sessions live on the volume and are never replaced. " +
+    "A <code>Dockerfile</code>, <code>entrypoint.sh</code>, compose, games or package change is refused here \u2014 that needs an image build." +
+    (i.hasToken ? "" : "<br><b>Paste a read-only token</b> for this repository into <code>/data/git-token</code> (mode 600) to enable the button.") +
     (UPDATE.note ? "<br><b>" + esc(UPDATE.note) + "</b>" : "") +
-    (i.log ? "<br><b>update log:</b><br><code>" + esc(i.log).replace(/\n/g, "<br>") + "</code>" : "") +
+    (log.length ? "<br><b>last run:</b><br><code>" + esc(log.join("\n")).replace(/\n/g, "<br>") + "</code>" : "") +
     "</div></div></div>";
 }
-
 
 function crewThemeOptions(selected) {
   // Where this bot's workers come from. The catalogue lives in PowerShell
