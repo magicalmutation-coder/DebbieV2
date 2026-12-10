@@ -399,6 +399,7 @@ function Get-RoutineView {
             task          = [string]$r.task
             precheck      = [string]$r.precheck
             profile       = [string]$r.profile
+            scope         = [string]$r.scope
             trigger       = $r.trigger
             # A routine that is a single tool call: `action` names it, `actionArgs`
             # is its argument bag. Read by the scheduler; carried through the save

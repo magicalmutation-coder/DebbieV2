@@ -761,6 +761,10 @@ function Invoke-AgentScheduler {
                 $job.crewName = [string]$pinMember.name
                 $job.depth = 1
             }
+            # The routine's own scope, when it names one. Empty means "let the
+            # router decide", which for "browse a site and report" means browser+web
+            # and then no notes and no notifications.
+            if (-not [string]::IsNullOrWhiteSpace([string]$entry.scope)) { $job.toolScope = [string]$entry.scope }
             $job.schedule = $key
             # The autonomy gate (agent\60-dispatch.ps1) exempts a job with a
             # schedule name: known work names its own tools, so "auto" must not
@@ -1477,6 +1481,11 @@ function Invoke-AgentApi {
                     precheck      = [string]$e.precheck
                     profile       = [string]$e.profile
                     cooldown_minutes = [int]$(if ($e.cooldown_minutes) { [math]::Max(1, [int]$e.cooldown_minutes) } else { 5 })
+                    # Which tool families the routine may use. Empty means the
+                    # router decides from the objective, which is right for a chat
+                    # and wrong for "browse a site and report": the router picks
+                    # browser+web and then every note and notification is refused.
+                    scope         = [string]$e.scope
                     trigger       = $e.trigger
                     action        = [string]$e.action
                     actionArgs    = $e.actionArgs
@@ -1580,6 +1589,7 @@ function Invoke-AgentApi {
                 $job.crewName = [string]$pinMember.name
                 $job.depth = 1
             }
+            if (-not [string]::IsNullOrWhiteSpace([string]$routine.scope)) { $job.toolScope = [string]$routine.scope }
             $job.schedule = $name
             Start-AgentJobRun $S $job
             $state = Read-RoutineState $S

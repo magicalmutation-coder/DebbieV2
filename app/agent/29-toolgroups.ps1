@@ -631,6 +631,12 @@ $script:ToolScopes += @(
     @{ id = 'home';     groups = @('home');                         description = 'The house, its sensors and the calendar' }
     @{ id = 'data';     groups = @('data');                         description = 'Calculators, conversions and SQL' }
     @{ id = 'browser';  groups = @('browser', 'web');               description = 'Drive a browser, and read the web it fetches' }
+    # A routine that checks something online and reports needs to browse, then
+    # keep a note and say what it found. The routed scope picked for "browse a
+    # website" is browser+web, so fs_write, memory_save and notify were all refused
+    # and the run could look but not tell anyone - the curiosity check-in spent its
+    # steps retrying refused writes.
+    @{ id = 'webwork';  groups = @('browser', 'web', 'files', 'memory', 'comms'); description = 'Browse a site, keep a note of it, and report what changed' }
     @{ id = 'vm';       groups = @('vm', 'shell');                  description = 'Throwaway containers and VMs' }
 )
 
