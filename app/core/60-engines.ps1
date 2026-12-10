@@ -618,15 +618,19 @@ function Import-MonitorSettings {
         }
     }
 
-    # Apply-EngineConfig ran above, before these providers existed, so a backend
-    # naming one of them ("ollama-cloud", "openrouter"...) was dropped there as
-    # unknown and the box came up on the local engine - a saved cloud choice
-    # quietly reverted on every restart. Apply it again now that they are in the
-    # table.
-    if ($S.Config -and $S.Config.ContainsKey('engine.backend')) {
-        $saved = [string]$S.Config['engine.backend']
-        if ($saved -and $S.Engines.ContainsKey($saved) -and [string]$S.Backend -ne $saved) {
-            try { [void](Set-ActiveBackend $S $saved) } catch { }
+    # The chosen engine lives in the legacy top-level "backend" - that is what the
+    # Engines page and POST /api/backend write. engine.backend is a different
+    # thing (a schema enum of ollama/lmstudio, for the monitored engine), so it
+    # cannot carry a provider name.
+    #
+    # The top-level value was applied above, but Set-ActiveBackend refuses an
+    # engine it has not seen, and the extra providers below did not exist yet - so
+    # a saved cloud choice was dropped and the box came up on the local engine.
+    # Apply it again now that every provider is in the table.
+    if ($cfg.backend) {
+        $chosen = [string]$cfg.backend
+        if ($chosen -and $S.Engines.ContainsKey($chosen) -and [string]$S.Backend -ne $chosen) {
+            try { [void](Set-ActiveBackend $S $chosen) } catch { }
         }
     }
 
