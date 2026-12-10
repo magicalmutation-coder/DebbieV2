@@ -634,7 +634,12 @@ $script:ToolScopes = @(
 
 # Tools every scope keeps, because they are the escape hatch and cost almost
 # nothing. `time` is here because "what time is it" must never need routing.
-$script:ToolScopeAlways = @('tools_search', 'tools_run', 'time')
+# http_request belongs here rather than in a family: a routed scope that leaves
+# "web" out refused it on three boxes for a task whose whole point was calling an
+# API, and the models could only report the refusal. It is still gated by its own
+# policy (ask) and by the privacy filter, so always offering it changes nothing
+# about what a run may do - only about what it may ask for.
+$script:ToolScopeAlways = @('tools_search', 'tools_run', 'time', 'http_request')
 
 # Scopes for the app families. Kept beside the others so a surface can name one
 # without the table above growing another row of unrelated concerns.
