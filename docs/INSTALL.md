@@ -60,6 +60,14 @@ Ollama's models, so the new host re-downloads them when a model is first used.
 Accounts, players, game saves and settings all come back either way; the
 difference is only the models and how long the copy takes.
 
+A bundle's `state.tar.gz` must contain the volume's **contents**, not the volume
+directory — `tar czf state.tar.gz -C /data .`, which is what
+`scripts/export-portable.sh` does. Packed with a `data/` prefix
+(`tar -C <parent> data`) the restore still finishes and the app still starts, but
+everything lands one level deep in `/data/data`, so the dashboard comes up with
+no account and no settings. That failure is quiet: check `./users.json` in the
+archive listing before blaming the install.
+
 ## A second instance, for testing
 
 ```sh
