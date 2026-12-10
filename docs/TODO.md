@@ -243,31 +243,49 @@ minutes, and every one of them was a chance to ship the old image.
 
 Facts that shape it, all measured:
 
-- The container has **no Docker socket** and **no `.git`**; `GET /api/update`
-  already answers "no git checkout at /app". So the pull and the build cannot
-  happen inside the app.
-- The host-service shape already exists twice: **`pa-portable`**
-  (`docs/PORTABLE.md`) and **`pa-sandbox`** (`docs/SANDBOX.md`) are token-guarded
-  HTTP services outside the container, reached through `PA_*_URL` +
-  `PA_*_TOKEN`. The updater is the third: `pa-update`.
-- **NAS installs have no git** (QNAP ships none) and no build cache, so "update"
-  there means *receiving an image*: `docker save` 2.4 GB, LAN copy ~1 min,
-  `docker load` 1–2 min, recreate. Same button, different backend — the service
-  should pull from a **registry** (seconds) or accept a pushed tar, and the page
-  should say which one this host uses.
-- Safety rails, because this restarts the thing you are looking at:
-  refuse a dirty worktree; show `HEAD` before and after; keep the previous image
-  as `debbiev2:prev` so one press can roll back; never leave the stack down when
-  a build fails (build first, swap second); stream the build log to the page.
-- Not the same as the App Store pull (`Invoke-StorePull`), which updates app
-  modules, not the agent image.
+- **`git` is already in the image** (2.43.0), so the *container* can pull even
+  where the host has none — nas-01 has no host git at all. What the image lacks is
+  a **checkout** and any way to **rebuild itself**: no Docker socket.
+- `entrypoint.sh` ends with **`exec pwsh /app/poweragent.ps1`**, so the app is the
+  container's own process: restarting the app means restarting the container, and
+  `restart: unless-stopped` brings it back by itself.
+- `/app` is image content in the writable layer: an edit there survives
+  `docker restart` and is **wiped by `docker compose up --force-recreate`**, which
+  is what an image update does. So a checkout must live on the volume to matter.
+
+### Two tiers, because they have different failure modes
+
+1. **App code** (the bulk of changes): fetch into `/data/src` (persistent,
+   survives everything), syntax-check the changed `.ps1` files, copy `app/` and
+   `ui.html` over `/app`, log the commit, then exit so Docker restarts the
+   container. Seconds, no image, works on the NAS with no host git. Rollback is
+   the previous tree kept at `/data/prev-app`.
+2. **Image** (Dockerfile, system packages, games, venvs): a container cannot build
+   an image, so this stays a host service — `pa-update`, same token-guarded shape
+   as `pa-portable`/`pa-sandbox`. Build first, tag the outgoing image
+   `debbiev2:prev`, then swap; a failed build never leaves the stack down. On a
+   NAS, "image" also means the 2.4 GB delivery above, or a registry pull.
+
+Never both in one press: the button says which tier the change needs (it can tell
+from `git diff --name-only` — anything outside `app/`, `public/`, `ui.html` and
+the compose file needs tier 2).
+
 
 Phases:
 
-1. `scripts/update-service.py` (host) + `POST /api/update/run` + `GET
-   /api/update/status`; `docker compose build` then `up -d`, rollback tag kept.
-2. UI: a button in **Config > Copy/Update**, confirm, live log, and the existing
-   deploy chip offers the reload when the new container is answering.
-3. NAS: registry push/pull (preferred — makes a delivery seconds instead of
-   minutes), else the service accepts `image.tar` over the same token.
+1. **Tier 1, in the app**: `POST /api/update/pull` — clone `/data/src` on first
+   use, `fetch` + `reset --hard origin/main`, refuse if the checkout has local
+   edits, return the commits that arrived, parse-check the changed `.ps1` files
+   (`pwsh -NoProfile -Command` on each, as `install.sh` does with `bash -n`), copy
+   `app/` + `ui.html` into `/app`, append to `/data/logs/update.log`, then exit.
+   `POST /api/update/rollback` restores `/data/prev-app`.
+2. **UI**: a button in **Config > Update** that first says *what* it would do
+   ("12 app files, restart in ~20s" vs "Dockerfile changed: needs the host
+   builder"), a confirm, the log, and the existing deploy chip offering the
+   reload once the container is answering again.
+3. **Tier 2**: `scripts/update-service.py` (host, token-guarded) + `POST
+   /api/update/build` → pull, `docker compose build`, tag `debbiev2:prev`, `up -d`.
+   For the NAS, prefer a registry (`docker push`/`pull`, seconds); else the
+   service accepts `image.tar` over the same token.
+
 
