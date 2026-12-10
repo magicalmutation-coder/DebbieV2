@@ -479,12 +479,18 @@ function Invoke-ModelTurn {
         # LM Studio aborts the engine on the first touch after an idle unload and
         # answers 400 "Engine protocol startup was aborted". A retry a few
         # seconds later loads the model normally.
-        $retryable = ($resp.StatusCode -in @('BadRequest', 'ServiceUnavailable')) -and
-                     ($errBody -match '(?i)load|startup|aborted')
+        #
+        # Cloud providers also answer 5xx under load, intermittently and without
+        # touching the request: the same 41-tool body that returned 500 five times
+        # in a row answered 200 for every truncation minutes later. A run that dies
+        # on the first 500 loses everything it had done, so those are retried too.
         $code = [int]$resp.StatusCode
+        $retryable = (($resp.StatusCode -in @('BadRequest', 'ServiceUnavailable')) -and
+                      ($errBody -match '(?i)load|startup|aborted')) -or
+                     ($code -in @(429, 500, 502, 503, 504))
         try { $resp.Dispose() } catch { }
-        if ($retryable -and $attempt -lt 3) {
-            Start-Sleep -Seconds 4
+        if ($retryable -and $attempt -lt 4) {
+            Start-Sleep -Seconds ([Math]::Min(15, 3 * $attempt))
             continue
         }
 
