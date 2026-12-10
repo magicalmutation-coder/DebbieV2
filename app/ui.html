@@ -11823,11 +11823,14 @@ async function appMenuAct(act, a) {
 
 $("appMenu").addEventListener("change", ev => {
   // The placement picker. One select instead of a row per menu; the value is the
-  // same act string the buttons used to carry.
+  // same act string the buttons used to carry. Close the menu first: it is about
+  // to be rebuilt from the new app list, and a stale tick reads as "nothing
+  // happened".
   const sel = ev.target.closest("[data-appplace]");
   if (!sel) return;
   const a = APPCTX.app;
-  if (a && sel.value) appMenuAct(sel.value, a);
+  const act = sel.value;
+  if (a && act) { closeAppMenu(); appMenuAct(act, a); }
 });
 
 $("appMenu").addEventListener("click", async ev => {
