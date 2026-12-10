@@ -103,6 +103,16 @@ Two things are different from a workstation, and both are handled:
 `git archive` of one) to the NAS and run `./install.sh` inside it: an existing
 `docker-compose.yml` makes the installer use the tree as-is.
 
+## Without the games
+
+StarLanes and Tap-Tap live in their own repositories and are copied into
+`games/starlanes` and `games/taptap` by `scripts/sync-*.sh`. A checkout without
+them installs fine: the installer says `games not in this checkout - building
+without StarLanes and Tap-Tap`, builds the `nogames` target, and the dashboard
+runs without the two games (the entrypoint already skips a game whose files are
+absent). With them present it builds the default `games` target, which also
+installs MariaDB inside the container.
+
 ## What it does not install
 
 These live on the host, not in the container, and the installer leaves them alone:
