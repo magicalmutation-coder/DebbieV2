@@ -244,6 +244,9 @@ function Start-AgentJob {
     # private, and New-AgentJob (the one place every run is created) holds the
     # boundary. See docs/PRIVACY.md.
     $privacy = 'local'
+    # The default is a setting, not a constant: a box whose only engine is cloud
+    # could not start a run at all otherwise. Projects may open it individually.
+    try { $privacy = [string](Get-ConfigValue $S 'agent.privacy') } catch { }
     if ($Body -and $Body.privacy) { $privacy = ([string]$Body.privacy).ToLowerInvariant() }
     if ($privacy -notin @('local', 'any')) { $privacy = 'local' }
 
