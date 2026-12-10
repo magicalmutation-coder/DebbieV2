@@ -34,7 +34,7 @@ $script:ToolGroupSpecs = @(
        keywords = @('system', 'process', 'processes', 'port', 'ports', 'service', 'services', 'disk', 'cpu', 'memory', 'ram', 'time', 'clock', 'date', 'uptime', 'network', 'diagnose', 'logs', 'restart')
        prefixes = @('sys_', 'net_', 'proc_', 'svc_'); explicit = @('sysinfo', 'time') }
     @{ id = 'web';     title = 'Web';     description = 'Fetch pages, search the web, read feeds';
-       keywords = @('web', 'url', 'http', 'website', 'page', 'search', 'google', 'rss', 'feed', 'news', 'crawl', 'download')
+       keywords = @('web', 'url', 'http', 'api', 'endpoint', 'website', 'page', 'search', 'google', 'rss', 'feed', 'news', 'crawl', 'download')
        prefixes = @('web_', 'http_', 'rss_', 'crawl_'); explicit = @('browse', 'fetch') }
     @{ id = 'mail';    title = 'Mail';    description = 'Read, search, send and file email';
        keywords = @('mail', 'email', 'inbox', 'message', 'messages', 'send', 'reply', 'attachment', 'mailbox')
