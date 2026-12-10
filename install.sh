@@ -232,6 +232,17 @@ put STARLANES_ADMIN_USER owner
 put STARLANES_ADMIN_SYNC 0
 [ -n "$(sed -n 's/^OLLAMA_CONTEXT_LENGTH=//p' .env)" ] || put OLLAMA_CONTEXT_LENGTH 16384
 
+# The two bundled games live in their own private repositories and are copied into
+# this directory by scripts/sync-starlanes.sh / sync-taptap.sh. A clone without them
+# used to fail the whole build on a missing COPY; now it builds the app without the
+# games, which the entrypoint already skips.
+if [ -f games/starlanes/package.json ] && [ -f games/taptap/package.json ]; then
+  put PA_BUILD_TARGET games
+else
+  put PA_BUILD_TARGET nogames
+  say "games   not in this checkout - building without StarLanes and Tap-Tap"
+fi
+
 # A non-default project or port needs an override: container_name and the mapped
 # ports are fixed in the compose file, so two installs on one host would collide.
 if [ "$PROJECT" != "debbiev2" ] || [ "$PORT" != "7795" ]; then

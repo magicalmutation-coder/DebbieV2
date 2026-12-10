@@ -50,7 +50,7 @@ RUN rm -rf /usr/lib/ollama/cuda_v12 /usr/lib/ollama/cuda_v13 /usr/lib/ollama/mlx
 
 # Based on the Playwright image so the browser + its system libraries are already
 # correct; PowerShell and Ollama are layered on top.
-FROM mcr.microsoft.com/playwright/python:v1.60.0-noble
+FROM mcr.microsoft.com/playwright/python:v1.60.0-noble AS base
 
 ARG DEBIAN_FRONTEND=noninteractive
 
@@ -161,38 +161,6 @@ RUN ln -sfn /opt/wa-venv /app/bridges/whatsapp/.venv
 # means every boot can upgrade, not only the one that creates the symlink.
 RUN cp -a /app/modules /opt/modules-seed
 
-# The bundled game: its own Node 20 runtime, the source, and the node_modules
-# built above. Kept out of /app's PATH on purpose - nothing else in the app
-# should start using a second Node by accident.
-COPY --from=starlanes-deps /usr/local/bin/node /usr/local/node20/bin/node
-COPY games/starlanes/ /app/games/starlanes/
-COPY --from=starlanes-deps /sl/node_modules /app/games/starlanes/node_modules
-
-# Tap-Tap, inside this container: the built UI, the game server, the game's
-# public assets, and MariaDB. One container, one volume, one thing to move - the
-# same arrangement as StarLanes, and the reason the three separate wtf-* services
-# are being retired.
-#
-# MariaDB is a package here rather than a second container because the game was
-# written against MySQL and its data layer is 33 KB of hand-written SQL: running
-# the database in-process is a packaging change, porting the queries is a rewrite.
-# policy-rc.d stops the package trying to start a service during the build.
-RUN printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d \
- && apt-get update \
- && apt-get install -y --no-install-recommends mariadb-server mariadb-client \
- && rm -rf /var/lib/apt/lists/* /var/lib/mysql /etc/mysql/mariadb.conf.d/50-server.cnf \
- && rm -f /usr/sbin/policy-rc.d \
- && mkdir -p /run/mysqld /var/log/mysql \
- && chown -R mysql:mysql /run/mysqld /var/log/mysql
-
-COPY --from=taptap-client /tt/.next /app/games/taptap/client/.next
-COPY --from=taptap-client /tt/node_modules /app/games/taptap/client/node_modules
-COPY --from=taptap-client /tt/package.json /tt/next.config.js /app/games/taptap/client/
-COPY games/taptap/public /app/games/taptap/client/public
-COPY --from=taptap-server /ts /app/games/taptap/server
-# A stable seed of the game's own assets, so an install can put them on the volume
-# the first time and the admin panel's edits then live there instead.
-COPY games/taptap/public /opt/taptap-public/
 
 # WhatsApp bridge: neonize speaks the phone's own protocol (no Node, no browser).
 # faster-whisper (voice-note transcription) is optional and ~600 MB, so it is left
@@ -232,3 +200,50 @@ ENV COPILOT_BROWSER_CHANNEL=bundled \
 EXPOSE 7795 6080
 
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
+
+# ---------------------------------------------------------------------------
+# The bundled games are their own build targets, because their sources are
+# separate private repositories: scripts/sync-starlanes.sh and
+# scripts/sync-taptap.sh copy them into this build context. A clone without them
+# is a perfectly good install of the app without the two games, and before this
+# split it was not buildable at all - the COPY below failed with "failed to
+# compute cache key: games/taptap/public: not found".
+#
+# install.sh picks the target from what is present (PA_BUILD_TARGET), and the
+# entrypoint already skips a game whose files are absent.
+# ---------------------------------------------------------------------------
+FROM base AS nogames
+
+FROM base AS games
+# The bundled game: its own Node 20 runtime, the source, and the node_modules
+# built above. Kept out of /app's PATH on purpose - nothing else in the app
+# should start using a second Node by accident.
+COPY --from=starlanes-deps /usr/local/bin/node /usr/local/node20/bin/node
+COPY games/starlanes/ /app/games/starlanes/
+COPY --from=starlanes-deps /sl/node_modules /app/games/starlanes/node_modules
+
+# Tap-Tap, inside this container: the built UI, the game server, the game's
+# public assets, and MariaDB. One container, one volume, one thing to move - the
+# same arrangement as StarLanes, and the reason the three separate wtf-* services
+# are being retired.
+#
+# MariaDB is a package here rather than a second container because the game was
+# written against MySQL and its data layer is 33 KB of hand-written SQL: running
+# the database in-process is a packaging change, porting the queries is a rewrite.
+# policy-rc.d stops the package trying to start a service during the build.
+RUN printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod +x /usr/sbin/policy-rc.d \
+ && apt-get update \
+ && apt-get install -y --no-install-recommends mariadb-server mariadb-client \
+ && rm -rf /var/lib/apt/lists/* /var/lib/mysql /etc/mysql/mariadb.conf.d/50-server.cnf \
+ && rm -f /usr/sbin/policy-rc.d \
+ && mkdir -p /run/mysqld /var/log/mysql \
+ && chown -R mysql:mysql /run/mysqld /var/log/mysql
+
+COPY --from=taptap-client /tt/.next /app/games/taptap/client/.next
+COPY --from=taptap-client /tt/node_modules /app/games/taptap/client/node_modules
+COPY --from=taptap-client /tt/package.json /tt/next.config.js /app/games/taptap/client/
+COPY games/taptap/public /app/games/taptap/client/public
+COPY --from=taptap-server /ts /app/games/taptap/server
+# A stable seed of the game's own assets, so an install can put them on the volume
+# the first time and the admin panel's edits then live there instead.
+COPY games/taptap/public /opt/taptap-public/

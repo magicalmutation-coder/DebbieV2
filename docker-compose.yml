@@ -1,6 +1,11 @@
 services:
   debbiev2:
-    build: .
+    build:
+      context: .
+      # The bundled games are a separate target: their sources are private repos
+      # copied in by scripts/sync-*.sh, and a clone without them still builds the
+      # app. install.sh sets this from what is actually present.
+      target: ${PA_BUILD_TARGET:-games}
     image: debbiev2:local
     container_name: debbiev2
     restart: unless-stopped
