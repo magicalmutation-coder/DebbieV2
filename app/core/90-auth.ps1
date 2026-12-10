@@ -622,6 +622,11 @@ function Invoke-HttpRequest {
             if (Invoke-PyAppProxy $S $Ctx $path $method $pyBody) { return }
         }
 
+        # ---- one-button update (app code only; see core\85-update.ps1) ----
+        if ($path -like '/api/update*') {
+            if (Invoke-UpdateApi $Ctx $S) { return }
+        }
+
         # ---- settings, voice, session library ----------------------------
         if ($path -eq '/api/settings') {
             if ($method -eq 'GET') {

@@ -559,6 +559,7 @@ function Import-MonitorSettings {
         }
     }
     if ($cfg.backend) { [void](Set-ActiveBackend $S ([string]$cfg.backend)) }
+    if ($cfg.updateHead) { $S.UpdateHead = [string]$cfg.updateHead }
     if ($null -ne $cfg.yolo) { $S.Yolo = [bool]$cfg.yolo }
     if ($null -ne $cfg.watch) { $S.Watch = [bool]$cfg.watch }
     if ($cfg.profile -and $S.Agent) {

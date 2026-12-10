@@ -513,6 +513,7 @@ function Get-MonitorState {
             live           = $live
             proxied        = $S.Proxied
             backend        = [string]$S.Backend
+                updateHead     = [string]$S.UpdateHead
             yolo           = [bool]$S.Yolo
             engines        = [pscustomobject]$S.Engines
             agent          = (Get-AgentSummary $S.Agent)

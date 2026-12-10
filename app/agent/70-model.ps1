@@ -420,6 +420,15 @@ function Invoke-ModelTurn {
         tool_choice    = 'auto'
         stream_options = @{ include_usage = $true }
     }
+    # Cloud engines reason without limit unless told otherwise: glm-5.4 spent 70,980
+    # characters of reasoning on one step, listing shop names it might try, and burned
+    # the run's whole budget without writing an answer. Measured on this key:
+    # reasoning_effort=low takes that call from 101 reasoning characters to 0 on
+    # glm-5.4 / glm-5.3-flash / deepseek-v4.1-flash and leaves the tool call intact.
+    # Native Ollama ignores this field; it gets think=false on its own path.
+    if ([string]$Job.engine -ne 'ollama' -or ([string]$Job.host) -match '/v1$') {
+        $body['reasoning_effort'] = 'low'
+    }
     $json = ConvertTo-Json -InputObject $body -Depth 12 -Compress
 
     # Instrument this turn for the LLM tab. A run calls the engine directly, so
