@@ -1971,6 +1971,55 @@ function Invoke-ModuleRoute {
             return $true
         }
     }
+    if ($Path -eq '/api/modules/games/power') {
+        # One switch for both bundled games: StarLanes and Tap-Tap are supervised by
+        # restart loops in the entrypoint, so pausing means writing a marker the loops
+        # honour and stopping the processes that are already running. Removing the
+        # marker is enough to bring them back - the loops notice within seconds.
+        $marker = '/data/games-off'
+        $probe = {
+            param($port)
+            try {
+                $client = New-Object System.Net.Sockets.TcpClient
+                $iar = $client.BeginConnect('127.0.0.1', $port, $null, $null)
+                $ok = $iar.AsyncWaitHandle.WaitOne(300)
+                if ($ok) { $client.EndConnect($iar) }
+                $client.Close()
+                return [bool]$ok
+            } catch { return $false }
+        }
+
+        if ($Method -eq 'GET') {
+            Send-JsonResponse $Ctx ([pscustomobject]@{
+                ok        = $true
+                paused    = (Test-Path -LiteralPath $marker)
+                starlanes = (& $probe 3100)
+                taptap    = (& $probe 3001)
+            })
+            return $true
+        }
+        if ($Method -eq 'POST') {
+            $paused = $true
+            try { if ($null -ne $Body.paused) { $paused = [bool]$Body.paused } } catch { }
+            if ($paused) {
+                Set-Content -LiteralPath $marker -Value 'paused from the Game House' -Encoding ascii
+                foreach ($pat in @('games/starlanes/server.js', 'games/taptap')) {
+                    try { & /usr/bin/pkill -f $pat 2>$null } catch { }
+                }
+            } else {
+                Remove-Item -LiteralPath $marker -Force -ErrorAction SilentlyContinue
+            }
+            Start-Sleep -Milliseconds 400
+            Send-JsonResponse $Ctx ([pscustomobject]@{
+                ok        = $true
+                paused    = (Test-Path -LiteralPath $marker)
+                starlanes = (& $probe 3100)
+                taptap    = (& $probe 3001)
+            })
+            return $true
+        }
+    }
+
     if ($Path -eq '/api/modules/games/live') {
         # One line for the header: how many tables are live, and whose move it is.
         # Deliberately cheap - a single row scan, no state parsing beyond the seats -

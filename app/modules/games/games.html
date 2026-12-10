@@ -305,6 +305,7 @@ body.myturn header h1::after{content:"  \25CF your move";color:#ffd479;font-size
     <span class="tag" id="packFilter" style="display:none"></span>
     <span class="sp"></span>
     <button class="act ghost" id="tick">tick now</button>
+    <button class="act ghost" id="power" title="pause or resume StarLanes and Tap-Tap">pause games</button>
     <button class="act" id="newGame">new table</button>
   </header>
   <div id="main">
@@ -2063,5 +2064,39 @@ if (sideBtn) sideBtn.onclick = () => {
 };
 applySide();
 </script>
-</body>
+// Pause or resume both bundled games. The entrypoint honours /data/games-off, so this
+// is one switch rather than two: the games and their bots stop using CPU, the
+// dashboard and its agents keep running.
+(function () {
+  const btn = document.getElementById('power');
+  if (!btn) return;
+  let paused = false;
+  async function read() {
+    try {
+      const r = await fetch('/api/modules/games/power', { cache: 'no-store' });
+      const o = await r.json();
+      if (!o || !o.ok) return;
+      paused = !!o.paused;
+      btn.textContent = paused ? 'resume games' : 'pause games';
+      btn.classList.toggle('warn', paused);
+      btn.title = paused
+        ? 'StarLanes and Tap-Tap are stopped; the marker /data/games-off is in place'
+        : 'stop StarLanes and Tap-Tap until you resume them';
+    } catch (e) {}
+  }
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      await fetch('/api/modules/games/power', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paused: !paused })
+      });
+    } catch (e) {}
+    btn.disabled = false;
+    await read();
+  };
+  read();
+  setInterval(read, 20000);
+})();
+  </body>
 </html>

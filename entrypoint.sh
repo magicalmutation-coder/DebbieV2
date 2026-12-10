@@ -299,7 +299,11 @@ if [ "${PA_STARLANES:-1}" = "1" ] && [ -f /app/games/starlanes/server.js ]; then
       # The game belongs to the app: if the app is not installed, the server
       # stays down. Removing the app therefore stops the game within a few
       # seconds, and installing it again brings it back without a restart.
-      if [ -d /app/modules/starlanes ]; then
+      # The operator can pause the games from the Game House ("pause games"): one
+      # marker file stops the supervisor starting them again, and removing it brings
+      # them back within one loop. Killing the process alone was not enough - the
+      # supervisor would restart it five seconds later.
+      if [ -d /app/modules/starlanes ] && [ ! -f /data/games-off ]; then
         # The app's removeFunction deletes /data/starlanes, so a reinstall has to
         # recreate the folder before the game opens its database - better-sqlite3
         # will not create a missing directory.
@@ -330,7 +334,7 @@ if [ "${PA_TAPTAP:-1}" = "1" ] && [ -f /app/games/taptap/client/package.json ]; 
     while true; do
       # The game belongs to the app, exactly like StarLanes: if the app is not
       # installed the processes stay down, and installing it brings it back.
-      if [ -d /app/modules/taptap ]; then
+      if [ -d /app/modules/taptap ] && [ ! -f /data/games-off ]; then
         /usr/local/bin/taptap-start.sh
         echo "[taptap] exited ($?) - restarting in 10s"
       fi
