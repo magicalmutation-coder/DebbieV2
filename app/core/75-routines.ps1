@@ -344,12 +344,32 @@ function Invoke-RoutineAction {
                     -Host_ ([string]$S.Engines[$eng].host) -System '' -MaxSteps 1 -MaxSeconds 180 `
                     -AutoApprove $true -Tools ([string]$Entry.profile)
                 $job.id = $routineId
+            } else {
+                # The row is this tick, not the history of every tick. Without the
+                # reset a five-minute routine turns one entry into a transcript
+                # with a step per tick and 288 a day.
+                try { $job.steps.Clear() } catch { $job.steps = @() }
+                try { $job.messages.Clear() } catch { $job.messages = @() }
+                try { $job.attachments.Clear() } catch { }
             }
             $job.schedule = $key
+            $job.objective = 'routine: ' + $key
+            $job.status = 'running'
+            $job.step = 0
+            $job.tokensIn = 0
+            $job.tokensOut = 0
+            $job.error = ''
+            $job.finishWhy = ''
+            $job.started = Now-Sec
+            $job.ended = 0
             # File it where the machine's own work lives, so it is not an unsorted
             # chat beside the operator's conversations.
             if (-not [string]$job.project) { $job.project = 'Automated' }
             $text = [string](Invoke-AgentTool $S.Agent $job $toolName $Entry.actionArgs)
+            $job.ended = Now-Sec
+            $job.status = $(if ($text -match '^tool error:|^unknown tool:|^unimplemented tool:') { 'failed' } else { 'done' })
+            $job.finishWhy = 'completed'
+            try { [void](Save-AgentJob $S.Agent $job) } catch { }
         }
         if ($text -match '^tool error:|^unknown tool:|^unimplemented tool:') { $status = 'failed' }
     } catch {

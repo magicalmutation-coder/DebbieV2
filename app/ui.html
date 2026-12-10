@@ -551,10 +551,15 @@ section.card.agent.drop{outline:2px dashed rgba(167,139,250,.6);outline-offset:3
 .approvebar.show{display:flex}
 .approvebar .warnline{color:var(--amber);letter-spacing:.08em;text-transform:uppercase;font-size:10px}
 .approvebar code{color:#fde68a;word-break:break-all;flex:1 1 240px;font-size:11px}
-.steps{max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:7px;scrollbar-width:thin}
+.steps{max-height:min(62vh,560px);overflow:auto;display:flex;flex-direction:column;gap:7px;scrollbar-width:thin}
 .step{border:1px solid var(--line-soft);border-radius:8px;padding:7px 9px;
   font-family:var(--mono);font-size:11px;line-height:1.5;background:rgba(0,0,0,.2)}
 .step .head{display:flex;gap:8px;color:var(--dim2);font-size:10px;letter-spacing:.05em;margin-bottom:4px}
+/* A step is a <details>: long tool output folds, short steps stay open. */
+.step>summary{cursor:pointer;list-style:none}
+.step>summary::-webkit-details-marker{display:none}
+.step>summary .fold{margin-left:auto;color:var(--cyan);opacity:.75}
+.step[open]>summary{margin-bottom:4px}
 .step .head .tn{color:var(--violet)}
 .step .txt{color:#dbe4f5;white-space:pre-wrap;word-break:break-word}
 .step .think{color:var(--dim2);font-style:italic;white-space:pre-wrap;margin-top:4px;
@@ -5136,9 +5141,14 @@ function renderAgentJob(job) {
       for (const l of b) if (!setA.has(l)) lines.push(`<span class="add">+ ${esc(l)}</span>`);
       if (lines.length) diff = `<div class="diff">${lines.slice(0, 24).join("\n")}</div>`;
     }
-    return `<div class="step${bad ? " bad" : ""}">
-      <div class="head"><span>step ${s.i}</span><span class="tn">${esc(s.tool)}</span><span>${s.ms ? Math.round(s.ms) + " ms" : ""}</span></div>
-      <pre>${highlight(s.args || "")}</pre><pre>${highlight(s.result || "")}</pre>${diff}</div>`;
+    const body = `<pre>${highlight(s.args || "")}</pre><pre>${highlight(s.result || "")}</pre>${diff}`;
+    // A long run is 80 steps of file contents and tool output. Fold a step whose
+    // body is more than a screenful; a short one stays open, because collapsing
+    // everything makes "did it work?" a click per step.
+    const open = ((String(s.args || "") + String(s.result || "")).length <= 320) && !diff;
+    return `<details class="step${bad ? " bad" : ""}"${open ? " open" : ""}>
+      <summary class="head"><span>step ${s.i}</span><span class="tn">${esc(s.tool)}</span><span>${s.ms ? Math.round(s.ms) + " ms" : ""}</span>${open ? "" : '<span class="fold">open</span>'}</summary>
+      ${body}</details>`;
   }).join("");
 
   const live = (job.status === "running" && (job.live || job.liveThink))
