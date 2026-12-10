@@ -265,7 +265,18 @@ if [ "$RESTORE_KIND" = "bundle" ] || [ "$RESTORE_KIND" = "backup" ]; then
   compose stop >/dev/null 2>&1 || true
   if [ "$RESTORE_KIND" = "bundle" ]; then SRC="$RESTORE/state.tar.gz"; else SRC="$RESTORE"; fi
   say "extracting $(basename "$SRC")"
-  compose run -T --rm --entrypoint sh debbiev2 -c 'tar xzf - -C /data' < "$SRC"
+  # tar exits 1 for warnings that are not failures: a chmod the filesystem
+  # refuses (overlay2 on a full NAS says "Bad address") and timestamps ahead of
+  # this host's clock. Under set -e that aborted the restore with the app
+  # stopped and nothing printed - the worst possible ending, because it looks
+  # like success up to the silence.
+  tar_rc=0
+  compose run -T --rm --entrypoint sh debbiev2 -c 'tar xzf - -C /data' < "$SRC" || tar_rc=$?
+  case "$tar_rc" in
+    0) ;;
+    1) say "tar warned (exit 1) - the files are written, carrying on" ;;
+    *) echo "  the restore failed (tar exit $tar_rc)" >&2; exit 1 ;;
+  esac
   compose up -d >/dev/null 2>&1
 fi
 
