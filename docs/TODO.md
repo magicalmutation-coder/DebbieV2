@@ -270,6 +270,14 @@ Never both in one press: the button says which tier the change needs (it can tel
 from `git diff --name-only` — anything outside `app/`, `public/`, `ui.html` and
 the compose file needs tier 2).
 
+**The repo is private** (an anonymous clone answers 404), so tier 1 needs a
+credential inside the container: a fine-grained read-only token for this one repo,
+or a deploy key, stored on the volume (`/data/git-credentials`, mode 600) and used
+via `git -c credential.helper='store --file=...'`. Do not bake it into the image
+and do not put it in `.env` (that file is world-readable in the repo dir). The
+same credential is what makes tier 1 work on a NAS with no host git.
+
+
 
 Phases:
 

@@ -9,6 +9,10 @@ cd DebbieV2
 ./install.sh
 ```
 
+The repository is **private**: you need an invite to it (or a deploy key) before
+that clone works — an anonymous clone answers `404` and git then asks for a
+username. Everything after the clone is what this file documents.
+
 It asks three things — where to live, which LAN address to bind, and (on a fresh
 volume) the first sign-in account — then builds and starts. Nothing is written
 into the repository that is specific to one machine: settings and secrets go to
