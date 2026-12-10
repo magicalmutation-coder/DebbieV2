@@ -2984,7 +2984,7 @@ function Invoke-HttpRequest {
 
         if ($path -eq '/api/agent/jobs/delete' -and $method -eq 'POST') {
             # Bulk delete from the Library. Transcripts go to the trash, never
-            # away; a running job is refused.
+            # away. A live run is stopped first (below), then removed like any other.
             if (-not $S.Agent) {
                 Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = 'agent is not available' }) 503
                 return
@@ -3006,6 +3006,20 @@ function Invoke-HttpRequest {
                     if (($ids -contains [string]$j.id) -and $j.workDir) { $folders += [string]$j.workDir }
                 }
             } catch { }
+            # Delete means stop first. A live run used to be refused ("still running"),
+            # which reads as "delete is broken" to anyone looking at a run they just
+            # started. Cancel it, mark it deleted so its loop cannot write the
+            # transcript back, and release the pid so the remove below proceeds.
+            foreach ($id in @($ids)) {
+                $live = $null
+                foreach ($j in @($S.Agent.Jobs)) { if ([string]$j.id -eq [string]$id) { $live = $j; break } }
+                if (-not $live) { continue }
+                try { $live.cancelled = $true } catch { }
+                try { $live.status = 'cancelled' } catch { }
+                try { $live.finishWhy = 'deleted by the operator' } catch { }
+                try { $live.deleted = $true } catch { }
+                try { $live.livePid = 0 } catch { }
+            }
             $result = Remove-AgentJobs $S.Agent $ids ([string]$(if ($body -and $body.mode) { $body.mode } else { 'trash' }))
             # Delete a folder only when no remaining run still works in it, and
             # only inside the workspace (a project pointed at a real repo keeps it).
