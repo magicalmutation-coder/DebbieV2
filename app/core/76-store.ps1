@@ -376,6 +376,24 @@ function Test-StoreIntegrity {
     return $result
 }
 
+function Get-StoreGitAuthArgs {
+    # A store repo is usually private, like the app repo itself. The core
+    # updater (85-update.ps1) already keeps a read-only token on the volume
+    # at /data/git-token and sends it as an x-access-token header; a store
+    # pull that clones without it fails on a private repo, and used to fail
+    # silently because the git output was reported as success either way.
+    # No token file (a Windows install, say) means no header: git's own
+    # credential helper, if any, still gets its chance.
+    $file = '/data/git-token'
+    if (-not (Test-Path -LiteralPath $file)) { return @() }
+    try {
+        $token = ([System.IO.File]::ReadAllText($file)).Trim()
+        if (-not $token) { return @() }
+        $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes('x-access-token:' + $token))
+        return @('-c', ('http.extraheader=AUTHORIZATION: basic ' + $basic))
+    } catch { return @() }
+}
+
 function Invoke-StorePull {
     # git pull (or clone) one store. A store with no url is just a folder; it is
     # rescanned, which is the point of the local store.
@@ -392,12 +410,22 @@ function Invoke-StorePull {
         return [pscustomobject]@{ ok = $true; store = [string]$Store.name; note = 'local folder rescanned'; output = ''; integrity = $int }
     }
     if (-not $git) { return [pscustomobject]@{ ok = $false; store = [string]$Store.name; error = 'git is not installed on this machine' } }
+    $oldPrompt = $env:GIT_TERMINAL_PROMPT
     try {
+        # Never let git sit waiting for a username on a dashboard request:
+        # with no credentials it must fail at once, and say so below.
+        $env:GIT_TERMINAL_PROMPT = '0'
+        $auth = @(Get-StoreGitAuthArgs)
         if (-not (Test-Path -LiteralPath (Join-Path $path '.git'))) {
             New-Item -ItemType Directory -Path (Split-Path -Parent $path) -Force | Out-Null
-            $out = (& git clone --branch $branch $url $path 2>&1 | Out-String)
+            $out = (& git @auth clone --branch $branch $url $path 2>&1 | Out-String)
         } else {
-            $out = (& git -C $path pull --ff-only 2>&1 | Out-String)
+            $out = (& git @auth -C $path pull --ff-only 2>&1 | Out-String)
+        }
+        if ($LASTEXITCODE -ne 0) {
+            $msg = $out.Trim()
+            if (-not $msg) { $msg = 'git exited with code ' + $LASTEXITCODE }
+            return [pscustomobject]@{ ok = $false; store = [string]$Store.name; error = ('store pull failed: ' + $msg); output = $msg }
         }
         # A pull is exactly when new files arrive, so this is where the promise in
         # index.json can quietly stop matching the folder. Check now, not the first
@@ -407,6 +435,8 @@ function Invoke-StorePull {
         return [pscustomobject]@{ ok = $true; store = [string]$Store.name; output = $out.Trim(); integrity = $int }
     } catch {
         return [pscustomobject]@{ ok = $false; store = [string]$Store.name; error = $_.Exception.Message }
+    } finally {
+        $env:GIT_TERMINAL_PROMPT = $oldPrompt
     }
 }
 
