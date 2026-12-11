@@ -483,13 +483,19 @@ function Invoke-HttpRequest {
                          ($path -in @('/invaders', '/pong', '/snake', '/breakout', '/whack',
                                       '/asteroids', '/missile', '/defender', '/galaga',
                                       '/memory', '/stacker')))
-        # AgentLink peer delivery: another agent POSTing a signed message has
-        # no dashboard session, so this one exact route is let through and
-        # the module verifies the HMAC signature against the configured peer
-        # secret (unknown peer / bad signature / stale timestamp = 401). It
-        # can do nothing but store a message; every other agentlink route
-        # (pane data, send, config) stays behind the session gate.
-        $agentLinkInbox = ($method -eq 'POST' -and $path -eq '/api/modules/agentlink/inbox')
+        # AgentLink peer routes: another agent POSTing a signed message, a
+        # signed discovery announcement, or a pairing offer/confirm has no
+        # dashboard session, so these three exact POST routes are let
+        # through and the module does its own verification (HMAC + identity
+        # signature + trust + replay + rate limits for inbox; signed
+        # announcement for discover, which grants no trust; pairing offers
+        # stay pending until the operator approves with a one-time code).
+        # Every other agentlink route (pane data, send, config, find,
+        # pair/start, pair/accept) stays behind the session gate.
+        $agentLinkInbox = ($method -eq 'POST' -and $path -in @(
+            '/api/modules/agentlink/inbox',
+            '/api/modules/agentlink/discover',
+            '/api/modules/agentlink/pair'))
         if (-not $guestApi -and -not $publicPlayer -and -not $agentLinkInbox -and -not (Test-RequestAuth $Ctx $S)) {
             if ($path -like '/api/*' -or $path -eq '/events') {
                 Send-JsonResponse $Ctx ([pscustomobject]@{ error = 'unauthorised - sign in at /login' }) 401
