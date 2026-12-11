@@ -8703,9 +8703,7 @@ function updateBlock() {
   const log = Array.isArray(i.log) ? i.log : [];
 
   let state;
-  if (!i.hasToken) {
-    state = '<span class="depmiss">no read-only token</span> <span class="vmeta">for ' + esc(i.repo || "/data/src") + "</span>";
-  } else if (!i.present) {
+  if (!i.present) {
     state = '<span class="vmeta">no checkout yet &mdash; the first press clones the repository</span>';
   } else {
     state = '<span class="depok">ready</span> <span class="vmeta">' + esc(i.head || "?") +
@@ -8716,7 +8714,7 @@ function updateBlock() {
   return '<div class="setrow"><label>App code</label><div class="setctl">' +
     '<div class="vgap">' + state +
     (UPDATE.busy ? '<span class="hint">updating&hellip;</span>' : "") +
-    '<button class="btn small primary" type="button" data-updateapply' + ((UPDATE.busy || !i.hasToken) ? " disabled" : "") + ">" +
+    '<button class="btn small primary" type="button" data-updateapply' + (UPDATE.busy ? " disabled" : "") + ">" +
       (UPDATE.busy ? "updating&hellip;" : "update and restart") + "</button>" +
     '<button class="btn small" type="button" data-updatecheck>check again</button>' +
     "</div>" +
@@ -8724,7 +8722,7 @@ function updateBlock() {
     "</code>, parse-checks every changed <code>.ps1</code>, copies <code>app\\</code> over <code>/app</code> and exits so " +
     "Docker restarts it. Settings, data, jobs and both bridge sessions live on the volume and are never replaced. " +
     "A <code>Dockerfile</code>, <code>entrypoint.sh</code>, compose, games or package change is refused here \u2014 that needs an image build." +
-    (i.hasToken ? "" : "<br><b>Paste a read-only token</b> for this repository into <code>/data/git-token</code> (mode 600) to enable the button.") +
+    (i.hasToken ? "" : "<br>The repository is public, so no token is needed. A read-only token in <code>/data/git-token</code> (mode 600) is only for a private fork.") +
     (UPDATE.note ? "<br><b>" + esc(UPDATE.note) + "</b>" : "") +
     (log.length ? "<br><b>last run:</b><br><code>" + esc(log.join("\n")).replace(/\n/g, "<br>") + "</code>" : "") +
     "</div></div></div>";

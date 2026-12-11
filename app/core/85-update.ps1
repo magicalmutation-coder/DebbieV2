@@ -97,8 +97,9 @@ function Write-UpdateLog {
 }
 
 function Get-UpdateAuthArgs {
-    # The repo is private. A read-only token lives on the volume, never in the image and
-    # never in .env (that file sits in the repo directory and is world-readable).
+    # The repo is public, so no token is needed. If a read-only token is present
+    # on the volume (a private fork, say) it is used; it never lives in the image
+    # and never in .env (that file sits in the repo directory and is world-readable).
     # x-access-token is the form GitHub documents for fine-grained tokens over HTTPS.
     param()
     $file = Get-UpdateTokenFile
@@ -117,11 +118,18 @@ function Invoke-UpdateGit {
     $all = @()
     $all += (Get-UpdateAuthArgs)
     $all += $GitArgs
+    # Never let git prompt for credentials: a private repo without a token
+    # must fail fast with its error, not hang the update waiting for input
+    # nobody can type.
+    $prevPrompt = $env:GIT_TERMINAL_PROMPT
+    $env:GIT_TERMINAL_PROMPT = '0'
     try {
         $out = & git @all 2>&1 | ForEach-Object { [string]$_ }
         return [pscustomobject]@{ ok = ($LASTEXITCODE -eq 0); out = ($out -join "`n"); code = $LASTEXITCODE }
     } catch {
         return [pscustomobject]@{ ok = $false; out = $_.Exception.Message; code = -1 }
+    } finally {
+        $env:GIT_TERMINAL_PROMPT = $prevPrompt
     }
 }
 
@@ -200,14 +208,20 @@ function Invoke-CodeUpdate {
     $log = New-Object System.Collections.Generic.List[string]
 
     $status = Get-UpdateStatus $S
-    if (-not $status.hasToken -and -not (Test-Path -LiteralPath (Join-Path $dir '.git'))) {
-        return [pscustomobject]@{ ok = $false; error = ('no read-only token at ' + (Get-UpdateTokenFile) + ' - create one for this repo and paste it there (mode 600)') }
+    # No token gate: the repository is public, so a fresh install clones and
+    # updates with nothing pasted anywhere. A token on the volume is still
+    # honoured for private forks; if git fails without one, say so in the
+    # error rather than refusing up front (Zap, 2026-12-11: button greyed
+    # out on a tokenless install that could have pulled fine).
+    $tokenHint = ''
+    if (-not $status.hasToken) {
+        $tokenHint = ' (no token at ' + (Get-UpdateTokenFile) + ' - only needed if this repository is private)'
     }
 
     if (-not (Test-Path -LiteralPath (Join-Path $dir '.git'))) {
         $log.Add('clone ' + (Get-UpdateRepoUrl) + ' -> ' + $dir)
         $r = Invoke-UpdateGit @('clone', '--depth', '1', (Get-UpdateRepoUrl), $dir)
-        if (-not $r.ok) { return [pscustomobject]@{ ok = $false; error = ('clone failed: ' + $r.out); log = $log } }
+        if (-not $r.ok) { return [pscustomobject]@{ ok = $false; error = ('clone failed: ' + $r.out + $tokenHint); log = $log } }
     } else {
         $dirty = Invoke-UpdateGit @('-C', $dir, 'status', '--porcelain')
         if ($dirty.ok -and $dirty.out.Trim().Length -gt 0) {
@@ -215,7 +229,7 @@ function Invoke-CodeUpdate {
         }
         $log.Add('fetch origin main')
         $r = Invoke-UpdateGit @('-C', $dir, 'fetch', '--depth', '1', 'origin', 'main')
-        if (-not $r.ok) { return [pscustomobject]@{ ok = $false; error = ('fetch failed: ' + $r.out); log = $log } }
+        if (-not $r.ok) { return [pscustomobject]@{ ok = $false; error = ('fetch failed: ' + $r.out + $tokenHint); log = $log } }
         $r = Invoke-UpdateGit @('-C', $dir, 'reset', '--hard', 'FETCH_HEAD')
         if (-not $r.ok) { return [pscustomobject]@{ ok = $false; error = ('reset failed: ' + $r.out); log = $log } }
     }
