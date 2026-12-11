@@ -33,6 +33,11 @@ only a fallback for a host with no network. A real clone has `.git`, so this
 happens once; a failed clone leaves no `.git` and is retried on the next boot.
 The log says which path ran (`[store] cloned …` or `[store] clone … failed …`).
 
+That clone can only work if `store.json` *names* the pas store, so a fresh volume
+ships with both: `local` and `pas`. Until 2026-12-11 the default was the local
+store alone, which is why a new install opened an empty App Store — and why this
+PC had no catalogue until the entry was added by hand.
+
 Two things follow:
 
 - A rebuilt image whose `app/data/store` is stale no longer matters online: the

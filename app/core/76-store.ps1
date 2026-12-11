@@ -22,11 +22,15 @@ function Read-StoreConfig {
     if (-not $path) { return [pscustomobject]@{ stores = @() } }
     if (-not (Test-Path -LiteralPath $path)) {
         $root = Split-Path -Parent $path
+        # Two stores out of the box: the local folder, and the project's own catalogue.
+        # A fresh install used to come up with an empty App Store because only the local
+        # one existed, so "browse the store" showed nothing until someone typed a URL.
         $doc = [pscustomobject]@{
             _comment = 'App stores: a folder with app packages and an index.json. url makes it a git remote; pull fetches, publish commits and pushes. The local store needs no git.'
-            stores   = @([pscustomobject]@{
-                name = 'local'; label = 'Local store'; url = ''; path = 'data\store\local'; branch = 'main'; certified = $false
-            })
+            stores   = @(
+                [pscustomobject]@{ name = 'local'; label = 'Local store'; url = ''; path = 'data\store\local'; branch = 'main'; certified = $false },
+                [pscustomobject]@{ name = 'pas'; label = 'PAS - PowerAgent Store'; url = 'https://github.com/magicalmutation-coder/pas.git'; path = 'data\store\pas'; branch = 'main'; certified = $false }
+            )
         }
         try {
             [System.IO.File]::WriteAllText($path, ($doc | ConvertTo-Json -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
