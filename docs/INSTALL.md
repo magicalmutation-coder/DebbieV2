@@ -9,9 +9,10 @@ cd DebbieV2
 ./install.sh
 ```
 
-The repository is **private**: you need an invite to it (or a deploy key) before
-that clone works — an anonymous clone answers `404` and git then asks for a
-username. Everything after the clone is what this file documents.
+The repository is **public**: that clone works for anyone, with no account and no
+key, and so do the in-app updates (Settings > Updates pulls the same repository).
+Write access stays with the maintainers — a public repository gives everyone read,
+not push. Everything after the clone is what this file documents.
 
 It asks three things — where to live, which LAN address to bind, and (on a fresh
 volume) the first sign-in account — then builds and starts. Nothing is written
