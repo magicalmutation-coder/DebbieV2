@@ -18,6 +18,8 @@
 #   GET  /chats           - known conversations, newest first
 #   GET  /messages?chat=  - messages for one conversation
 #   POST /send            - {to, text}
+#   POST /group/create    - {name, participants:[digits]} create + invite
+#   GET  /groups          - joined groups
 #   POST /markread        - {chat}
 #   POST /logout          - unlink this device
 #
@@ -2193,6 +2195,69 @@ def media_file(path: str = Query(..., min_length=1)):
     if not full or not os.path.isfile(full):
         raise HTTPException(status_code=404, detail='no such media')
     return FileResponse(full)
+
+
+
+class GroupCreateBody(BaseModel):
+    name: str
+    participants: list = []
+
+
+@app.post('/group/create')
+def group_create(body: GroupCreateBody):
+    """Create a named group and invite participants by phone digits.
+
+    Used by AgentLink so remote agent traffic lives in a clearly named
+    group ("AgentLink - debbie and zai") instead of a personal DM.
+    """
+    if client is None or not body.name.strip():
+        raise HTTPException(status_code=400, detail='name is required')
+    with LOCK:
+        if STATE['state'] != 'ready':
+            raise HTTPException(status_code=409, detail='not connected (%s)' % STATE['state'])
+    try:
+        jids = []
+        for raw in body.participants or []:
+            digits = ''.join(ch for ch in str(raw) if ch.isdigit())
+            if len(digits) >= 7:
+                jids.append(build_jid(digits))
+        info = client.create_group(body.name.strip()[:100], jids)
+        jid = jid_str(getattr(info, 'JID', None)) or str(getattr(info, 'JID', '') or '')
+        name = ''
+        try:
+            name = str(info.GroupName.Name or '')
+        except Exception:
+            pass
+        if jid:
+            remember(jid, name or body.name.strip(), '', time.time(), True, '', '')
+        return {'ok': True, 'jid': jid, 'name': name or body.name.strip(),
+                'participants': [str(x) for x in (body.participants or [])]}
+    except Exception as exc:
+        note_error('group/create: %s' % exc)
+        raise HTTPException(status_code=500, detail=str(exc)[:300])
+
+
+@app.get('/groups')
+def groups():
+    if client is None:
+        raise HTTPException(status_code=400, detail='not started')
+    with LOCK:
+        if STATE['state'] != 'ready':
+            raise HTTPException(status_code=409, detail='not connected (%s)' % STATE['state'])
+    try:
+        out = []
+        for info in client.get_joined_groups() or []:
+            jid = jid_str(getattr(info, 'JID', None)) or str(getattr(info, 'JID', '') or '')
+            name = ''
+            try:
+                name = str(info.GroupName.Name or '')
+            except Exception:
+                pass
+            out.append({'jid': jid, 'name': name})
+        return {'ok': True, 'groups': out}
+    except Exception as exc:
+        note_error('groups: %s' % exc)
+        raise HTTPException(status_code=500, detail=str(exc)[:300])
 
 
 class MediaBody(BaseModel):

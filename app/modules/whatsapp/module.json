@@ -2,14 +2,14 @@
   "name": "whatsapp",
   "label": "WhatsApp",
   "description": "WhatsApp for the app's own account, over the multi-device protocol (neonize/whatsmeow): link once by scanning a QR, then list chats, read messages and send behind approval. The session lives in bridges\\whatsapp\\session and never leaves the machine.",
-  "version": "1.3",
+  "version": "1.4",
   "enabledByDefault": true,
   "pane": true,
   "tabGroup": "comms",
   "symbol": "mail",
   "toolsFunction": "Get-WhatsAppTools",
   "routes": true,
-  "guidance": "Send texts or Piper voice notes (wa_send_voice); a voice-marked chat answers by speech, and image messages arrive already described.",
+  "guidance": "WhatsApp linked account: wa_chats/wa_read, wa_send (ask first), wa_group_create for a clearly named group instead of personal DMs.",
   "tools": [
     "wa_admin_pending",
     "wa_admin_send",
@@ -24,6 +24,29 @@
     "wa_send",
     "wa_send_voice",
     "wa_status",
-    "wa_sync"
-  ]
+    "wa_sync",
+    "wa_group_create"
+  ],
+  "help": {
+    "steps": [
+      [
+        "Link WhatsApp",
+        "Scan the QR in the WhatsApp pane once; the session stays on this machine."
+      ],
+      [
+        "Groups for agent traffic",
+        "Use wa_group_create with a clear name (e.g. AgentLink - debbie and zai) so agent messages do not land in personal DMs."
+      ],
+      [
+        "Sending",
+        "wa_send reaches a real person - confirm recipient and text with the operator first."
+      ]
+    ],
+    "fixes": [
+      [
+        "waiting_qr",
+        "The account is not linked; scan the QR in the WhatsApp pane."
+      ]
+    ]
+  }
 }

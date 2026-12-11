@@ -917,6 +917,20 @@ function Invoke-WaSendTool {
     return (Send-WaTextOrVoice $null $A $to $text)
 }
 
+
+function Invoke-WaGroupCreateTool {
+    param($A, $Job, $ArgsObj)
+    $name = [string]$ArgsObj.name
+    $participants = @($ArgsObj.participants | ForEach-Object { [string]$_ })
+    if (-not $name.Trim() -or -not $participants.Count) { return 'wa_group_create needs a name and participants' }
+    $s = Get-WaBridgeState $null $A
+    if (-not $s.running) { return 'WhatsApp: the bridge is not running.' }
+    if ($s.state -ne 'ready') { return ('WhatsApp is ' + $s.state + ' - link it before creating groups.') }
+    $r = Invoke-WaHttp '/group/create' 'POST' @{ name = $name; participants = $participants } 60
+    if (-not $r) { return ('wa_group_create: ' + $script:WaError) }
+    return ('created WhatsApp group "' + [string]$r.name + '" (' + [string]$r.jid + ')')
+}
+
 function Invoke-WaMarkTool {
     param($A, $Job, $ArgsObj)
     $chat = [string]$ArgsObj.chat
