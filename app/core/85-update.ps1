@@ -20,6 +20,71 @@ function Get-UpdateDir { return '/data/src' }
 function Get-UpdateTokenFile { return '/data/git-token' }
 function Get-UpdateLog { return '/data/logs/update.log' }
 function Get-UpdateBackupDir { return '/data/prev-app' }
+function Get-UpdateHeadFile { return '/data/update-head.txt' }
+
+# State files that live in the repo as seeds but are symlinked to /data in a
+# running install. Copying the repo copy over the symlink writes THROUGH it
+# and wipes the live file - on 2026-12-11 a whole-tree update emptied
+# users.json on two agents and locked the operator out. Never copy these,
+# and never copy through any symlink, whatever it points at.
+$script:UpdateStateFiles = @(
+    'users.json', 'evals.json', 'eval-results.json', 'ollamamon.settings.json',
+    'crew.json', 'mcp.json', 'schedules.json', 'store.json',
+    'routines-state.json', 'voice-agents.json'
+)
+
+function Read-UpdateHead {
+    # The applied version, remembered on the volume. It used to live only in
+    # the monitor settings - one of the files a whole-tree copy overwrites -
+    # so after such a copy the updater forgot where it was and copied the
+    # whole tree again, every time.
+    try {
+        $f = Get-UpdateHeadFile
+        if (Test-Path -LiteralPath $f) {
+            $h = ([System.IO.File]::ReadAllText($f)).Trim()
+            if ($h) { return $h }
+        }
+    } catch { }
+    return ''
+}
+function Write-UpdateHead {
+    param([string]$Head)
+    try { [System.IO.File]::WriteAllText((Get-UpdateHeadFile), $Head) } catch { }
+}
+
+function Test-UpdateStatePath {
+    param([string]$RelPath)
+    $rel = ($RelPath -replace '\\', '/').TrimStart('/')
+    if ($rel -match '^(data|modules)/') { return $true }
+    return ($script:UpdateStateFiles -contains (Split-Path $rel -Leaf)) -and ($rel -notmatch '/')
+}
+
+function Copy-UpdateFile {
+    # Copy one file, refusing state files and symlink destinations.
+    # Returns $true when copied.
+    param([string]$Src, [string]$Dst, [string]$RelPath)
+    if (Test-UpdateStatePath $RelPath) { return $false }
+    $existing = Get-Item -LiteralPath $Dst -Force -ErrorAction SilentlyContinue
+    if ($existing -and $existing.LinkType) { return $false }
+    $parent = Split-Path $Dst -Parent
+    if ($parent -and -not (Test-Path -LiteralPath $parent)) {
+        New-Item -ItemType Directory -Path $parent -Force | Out-Null
+    }
+    Copy-Item -LiteralPath $Src -Destination $Dst -Force
+    return $true
+}
+
+function Copy-UpdateTree {
+    # Whole-tree copy, file by file, skipping state files, symlinked
+    # destinations, and the data/modules symlinks into the volume.
+    param([string]$SrcRoot, [string]$DstRoot)
+    $copied = 0
+    foreach ($file in @(Get-ChildItem -LiteralPath $SrcRoot -Recurse -File -Force -ErrorAction SilentlyContinue)) {
+        $rel = $file.FullName.Substring($SrcRoot.Length).TrimStart('/', '\\')
+        if (Copy-UpdateFile $file.FullName (Join-Path $DstRoot $rel) $rel) { $copied++ }
+    }
+    return $copied
+}
 
 function Write-UpdateLog {
     param([string]$Line)
@@ -156,16 +221,34 @@ function Invoke-CodeUpdate {
     }
 
     $after = Get-RepoHead $dir
-    $before = [string]$S.UpdateHead
-    if (-not $before) { $before = $after }
+    $before = Read-UpdateHead
+    if (-not $before) { $before = [string]$S.UpdateHead }
 
-    # What arrived? Empty means the first clone; apply everything.
-    $changed = @()
-    if ($before -and $before -ne $after) {
-        $d = Invoke-UpdateGit @('-C', $dir, 'diff', '--name-only', $before, $after)
-        if ($d.ok) { $changed = @($d.out -split "`n" | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() }) }
+    # Already on this version: say so and copy nothing. The old code treated
+    # 'no diff' as 'apply the whole tree', which overwrote live state files
+    # through their symlinks (users.json, 2026-12-11).
+    if ($before -and $before -eq $after) {
+        $log.Add(('already on ' + $after))
+        return [pscustomobject]@{ ok = $true; head = $after; changed = @(); copied = 0; log = $log; restart = $false }
     }
-    if ($changed.Count -eq 0) {
+
+    # What arrived? With no remembered version (first update on an install
+    # that predates update-head.txt) apply the tree, state-safely. With a
+    # remembered version, a failed/empty diff is an error, not a licence to
+    # copy everything.
+    $changed = @()
+    if ($before) {
+        $d = Invoke-UpdateGit @('-C', $dir, 'diff', '--name-only', $before, $after)
+        if (-not $d.ok) {
+            return [pscustomobject]@{ ok = $false; head = $after; log = $log
+                error = ('cannot diff ' + $before + ' -> ' + $after + ' (' + $d.out.Trim() + ') - nothing copied') }
+        }
+        $changed = @($d.out -split "`n" | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() })
+        if ($changed.Count -eq 0) {
+            return [pscustomobject]@{ ok = $false; head = $after; log = $log
+                error = ('diff ' + $before + ' -> ' + $after + ' is empty but versions differ - nothing copied') }
+        }
+    } else {
         $changed = @('app/')
     }
     $log.Add(('commits ' + $before + ' -> ' + $after + ', ' + $changed.Count + ' paths'))
@@ -188,8 +271,11 @@ function Invoke-CodeUpdate {
         $bak = Get-UpdateBackupDir
         if (Test-Path -LiteralPath $bak) { Remove-Item -LiteralPath $bak -Recurse -Force }
         New-Item -ItemType Directory -Path $bak -Force | Out-Null
-        Copy-Item -Path (Join-Path $dir 'app') -Destination (Join-Path $bak 'app') -Recurse -Force
-        [System.IO.File]::WriteAllText((Join-Path $bak 'head.txt'), [string]$S.UpdateHead)
+        # Back up what is running now, not the checkout we are about to
+        # apply - the old backup was a copy of the NEW tree, so rollback
+        # rolled forwards.
+        [void](Copy-UpdateTree '/app' (Join-Path $bak 'app'))
+        [System.IO.File]::WriteAllText((Join-Path $bak 'head.txt'), [string]$before)
     } catch { $log.Add('backup failed: ' + $_.Exception.Message) }
 
     # Copy only what changed, but from the verified checkout.
@@ -199,21 +285,19 @@ function Invoke-CodeUpdate {
         $rel = $p -replace '^app/', ''
         $dst = Join-Path '/app' $rel
         if (Test-Path -LiteralPath $src -PathType Leaf) {
-            $parent = Split-Path $dst -Parent
-            if (-not (Test-Path -LiteralPath $parent)) { New-Item -ItemType Directory -Path $parent -Force | Out-Null }
-            Copy-Item -LiteralPath $src -Destination $dst -Force
-            $copied++
+            if (Copy-UpdateFile $src $dst $rel) { $copied++ }
         }
     }
     if ($copied -eq 0) {
-        # A path that is not under app/ and not image-relevant: copy the app tree whole.
-        Copy-Item -Path (Join-Path $dir 'app\*') -Destination '/app' -Recurse -Force
-        $copied = -1
+        # First update with no remembered version, or a change with no app/
+        # files in it: copy the app tree whole, state-safely.
+        $copied = Copy-UpdateTree (Join-Path $dir 'app') '/app'
     }
 
     $S.UpdateHead = $after
+    Write-UpdateHead $after
     try { Save-MonitorSettings $S } catch { }
-    $msg = ('applied ' + $after + ' (' + $(if ($copied -lt 0) { 'whole app tree' } else { [string]$copied + ' files' }) + ')')
+    $msg = ('applied ' + $after + ' (' + ([string]$copied + ' files') + ')')
     $log.Add($msg)
     Write-UpdateLog ($msg + ' :: ' + ($changed -join ', '))
     return [pscustomobject]@{ ok = $true; head = $after; changed = $changed; copied = $copied; log = $log; restart = $true }
@@ -224,9 +308,9 @@ function Invoke-UpdateRollback {
     $bak = Get-UpdateBackupDir
     if (-not (Test-Path -LiteralPath $bak)) { return [pscustomobject]@{ ok = $false; error = 'no previous tree saved yet' } }
     try {
-        Copy-Item -Path (Join-Path $bak 'app\*') -Destination '/app' -Recurse -Force
+        [void](Copy-UpdateTree (Join-Path $bak 'app') '/app')
         $headFile = Join-Path $bak 'head.txt'
-        if (Test-Path -LiteralPath $headFile) { $S.UpdateHead = ([System.IO.File]::ReadAllText($headFile)).Trim() }
+        if (Test-Path -LiteralPath $headFile) { $S.UpdateHead = ([System.IO.File]::ReadAllText($headFile)).Trim(); Write-UpdateHead ([string]$S.UpdateHead) }
         try { Save-MonitorSettings $S } catch { }
         Write-UpdateLog ('rolled back to ' + [string]$S.UpdateHead)
         return [pscustomobject]@{ ok = $true; head = [string]$S.UpdateHead; restart = $true }
@@ -245,7 +329,9 @@ function Restart-AppSoon {
     # PID 1, so `Stop-Process -Id 1` from a helper silently did nothing, every pull
     # updated the files and left the old process serving them.
     try {
-        $null = New-Object System.Threading.Timer(
+        # Keep the timer referenced: assigning it to $null let the GC collect
+        # it before it fired, so updates applied files and never restarted.
+        $script:RestartTimer = New-Object System.Threading.Timer(
             [System.Threading.TimerCallback] { [Environment]::Exit(0) },
             $null, 2000, [System.Threading.Timeout]::Infinite)
     } catch { }
@@ -265,7 +351,7 @@ function Invoke-UpdateApi {
     if ($path -eq '/api/update/pull' -and $method -eq 'POST') {
         $r = Invoke-CodeUpdate $S
         Send-JsonResponse $Ctx $r
-        if ($r.ok) { Restart-AppSoon }
+        if ($r.ok -and $r.restart) { Restart-AppSoon }
         return $true
     }
 
