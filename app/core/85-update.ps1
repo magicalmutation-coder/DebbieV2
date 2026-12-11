@@ -297,6 +297,17 @@ function Invoke-CodeUpdate {
     $S.UpdateHead = $after
     Write-UpdateHead $after
     try { Save-MonitorSettings $S } catch { }
+    # Built-in modules live on the volume (/app/modules -> /data/modules),
+    # so the copy above deliberately skips them. Run the same seed sync
+    # the entrypoint runs, from the verified checkout: it upgrades a
+    # volume module only when the checkout version is newer and respects
+    # apps-removed.txt, so store installs and operator removals survive.
+    if ($true) {  # always: also heals a volume module left behind by an earlier update
+        try {
+            $syncOut = & python3 /usr/local/bin/modules-sync.py (Join-Path $dir 'app/modules') '/data/modules' '/data/apps-removed.txt' 2>&1
+            foreach ($line in @($syncOut)) { if ([string]$line -match 'upgraded|installed') { $log.Add([string]$line) } }
+        } catch { $log.Add('modules sync failed: ' + $_.Exception.Message) }
+    }
     $msg = ('applied ' + $after + ' (' + ([string]$copied + ' files') + ')')
     $log.Add($msg)
     Write-UpdateLog ($msg + ' :: ' + ($changed -join ', '))
