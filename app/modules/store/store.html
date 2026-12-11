@@ -62,6 +62,11 @@ section h2{font:600 10px var(--mono);letter-spacing:.14em;text-transform:upperca
 @keyframes sp{to{transform:rotate(360deg)}}
 #progress .t{font-weight:600;margin-bottom:4px}
 #progress .s{color:var(--dim2);font-size:11.5px}
+#confirmBox{position:fixed;inset:0;background:rgba(2,6,12,.72);display:none;align-items:center;justify-content:center;z-index:60}
+#confirmBox.show{display:flex}
+#confirmBox .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;max-width:min(560px,92vw);max-height:86vh;overflow:auto}
+#confirmText{white-space:pre-wrap;font:12px/1.55 var(--mono);color:var(--txt);margin:0 0 14px}
+#confirmBox .acts{display:flex;gap:8px;justify-content:flex-end}
 button[disabled]{opacity:.45;cursor:default}
 </style>
 </head>
@@ -107,11 +112,27 @@ button[disabled]{opacity:.45;cursor:default}
     <p class="hint" style="margin:8px 0 0">A store is a folder with app packages (module.json + &lt;name&gt;.html) and an index.json catalogue. A local store needs no git; a url makes pull fetch and publish push. Only install apps you trust - a page runs in this dashboard and a .psm1 runs with your rights.</p>
   </section>
 </main>
+<div id="confirmBox"><div class="box"><p id="confirmText"></p><div class="acts">
+<button id="confirmNo" class="ghost">cancel</button><button id="confirmYes">continue</button>
+</div></div></div>
 <div id="progress"><div class="box"><div class="spin"></div><div class="t" id="progTitle">Working…</div><div class="s" id="progSub"></div></div></div>
 <script>
 const $ = id => document.getElementById(id);
 let STORES = [], APPS = [], QUERY = '', CATEGORY = '', ONLY_INSTALLED = false, ONLY_UPDATES = false;
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+// In-page confirmation instead of the native dialog: native dialogs inside
+// the dashboard iframe are auto-dismissed in some browsers, which made
+// install/update silently read 'cancelled' with nothing shown.
+function askConfirm(text, yesLabel){
+  return new Promise(resolve => {
+    $("confirmText").textContent = text;
+    $("confirmYes").textContent = yesLabel || "continue";
+    $("confirmBox").className = "show";
+    const done = v => { $("confirmBox").className = ""; $("confirmYes").onclick = $("confirmNo").onclick = null; resolve(v); };
+    $("confirmYes").onclick = () => done(true);
+    $("confirmNo").onclick = () => done(false);
+  });
+}
 function showProgress(title, sub){ $("progTitle").textContent = title; $("progSub").textContent = sub || ""; $("progress").className = "show"; }
 function hideProgress(){ $("progress").className = ""; }
 function categories(){
@@ -304,9 +325,9 @@ function installConfirm(rec, app){
   lines.push((isUpdate ? 'Update ' : 'Install ') + app + '?');
   return lines.join('\n');
 }
-function install(store, app){
+async function install(store, app){
   const rec = appRecord(store, app);
-  if (!confirm(installConfirm(rec, app))) { setStatus('cancelled'); return false; }
+  if (!(await askConfirm(installConfirm(rec, app), rec && rec.updateAvailable ? "update" : "install"))) { setStatus('cancelled'); return false; }
   // Already installed (an update or a reinstall) means replacing: say so through
   // force here, so the single dialog above is the one decision, not two.
   const replace = !!(rec && (rec.installed || rec.updateAvailable));
@@ -314,7 +335,7 @@ function install(store, app){
   setStatus((rec && rec.updateAvailable ? "updating " : "installing ") + app + "…");
   showProgress((rec && rec.updateAvailable ? "Updating " : "Installing ") + (rec ? rec.label : app) + "…",
     "checking the package hash, then copying it into modules");
-  return api("/api/store/install", { store, app, force: replace }).then(r => {
+  return api("/api/store/install", { store, app, force: replace }).then(async r => {
     hideProgress();
     if(r && r.ok){
       const how = r.verified ? 'hash verified' : 'unverified (the store published no hash)';
@@ -326,7 +347,7 @@ function install(store, app){
       return true;
     }
     if(r && /already exists/i.test(String(r.error||""))){
-      if(confirm(r.error + "\n\nReplace it?")) { showProgress("Installing " + app + "…", "replacing the installed copy");
+      if(await askConfirm(r.error + "\n\nReplace it?", "replace")) { showProgress("Installing " + app + "…", "replacing the installed copy");
         return api("/api/store/install", { store, app, force: true }).then(r2 => {
         hideProgress();
         if(r2 && r2.ok){ setStatus("replaced " + r2.app.name + (r2.verified ? ' - hash verified' : ' - unverified')); load(); loadApps(); return true; }
@@ -342,7 +363,7 @@ async function updateAll(){
   const list = updates();
   if(!list.length) return;
   const names = list.map(u => u.app.label + ' ' + u.app.installedVersion + ' -> ' + u.app.version).join('\n');
-  if(!confirm(list.length + ' update(s):\n\n' + names + '\n\nEach one is installed the same way as a normal install (hash checked, folder replaced). Continue?')) return;
+  if(!(await askConfirm(list.length + ' update(s):\n\n' + names + '\n\nEach one is installed the same way as a normal install (hash checked, folder replaced). Continue?', 'update all'))) return;
   const b = $('updAll'); b.disabled = true;
   let done = 0, failed = 0;
   for(const u of list){
@@ -354,8 +375,8 @@ async function updateAll(){
   await load();
   setStatus(done + ' updated' + (failed ? ', ' + failed + ' failed' : ''), failed > 0);
 }
-function remove(app){
-  if(!confirm('Remove "' + app + '"? It moves to workspace\\.trash.')) return;
+async function remove(app){
+  if(!(await askConfirm('Remove "' + app + '"? It moves to workspace\\.trash.', 'remove'))) return;
   api("/api/store/remove", { app }).then(r => {
     if(r && r.ok){ setStatus("removed " + app); load(); loadApps(); }
     else setStatus("remove failed: " + ((r&&r.error)||"?"), true);
