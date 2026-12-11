@@ -49,6 +49,20 @@ section h2{font:600 10px var(--mono);letter-spacing:.14em;text-transform:upperca
 .maker{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px 8px;align-items:center}
 .maker label{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:var(--dim2)}
 .hint{font-size:11.5px;color:var(--dim2);line-height:1.5}
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.toolbar input[type=search]{flex:1 1 220px;min-width:160px}
+.chip{border-radius:999px;padding:4px 10px;font-size:11px}
+.chip.on{background:rgba(34,211,238,.25);border-color:rgba(34,211,238,.7);color:#e0fbff}
+.cathead{font:600 10px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);margin:14px 4px 6px}
+.cathead:first-of-type{margin-top:4px}
+#progress{position:fixed;inset:0;background:rgba(2,6,12,.72);display:none;align-items:center;justify-content:center;z-index:50}
+#progress.show{display:flex}
+#progress .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;min-width:300px;max-width:90vw;text-align:center}
+.spin{width:26px;height:26px;margin:0 auto 10px;border-radius:50%;border:3px solid var(--line);border-top-color:#22d3ee;animation:sp 0.8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+#progress .t{font-weight:600;margin-bottom:4px}
+#progress .s{color:var(--dim2);font-size:11.5px}
+button[disabled]{opacity:.45;cursor:default}
 </style>
 </head>
 <body>
@@ -63,6 +77,12 @@ section h2{font:600 10px var(--mono);letter-spacing:.14em;text-transform:upperca
   <div id="integrity"></div>
   <section>
     <h2>Available</h2>
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="search apps… (name, description, category)">
+      <span id="catChips"></span>
+      <button id="onlyInstalled" class="chip ghost">installed</button>
+      <button id="onlyUpdates" class="chip ghost">updates</button>
+    </div>
     <div id="stores"><div class="hint">loading…</div></div>
   </section>
 
@@ -87,10 +107,32 @@ section h2{font:600 10px var(--mono);letter-spacing:.14em;text-transform:upperca
     <p class="hint" style="margin:8px 0 0">A store is a folder with app packages (module.json + &lt;name&gt;.html) and an index.json catalogue. A local store needs no git; a url makes pull fetch and publish push. Only install apps you trust - a page runs in this dashboard and a .psm1 runs with your rights.</p>
   </section>
 </main>
+<div id="progress"><div class="box"><div class="spin"></div><div class="t" id="progTitle">Working…</div><div class="s" id="progSub"></div></div></div>
 <script>
 const $ = id => document.getElementById(id);
-let STORES = [], APPS = [];
+let STORES = [], APPS = [], QUERY = '', CATEGORY = '', ONLY_INSTALLED = false, ONLY_UPDATES = false;
 function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function showProgress(title, sub){ $("progTitle").textContent = title; $("progSub").textContent = sub || ""; $("progress").className = "show"; }
+function hideProgress(){ $("progress").className = ""; }
+function categories(){
+  const counts = {};
+  STORES.forEach(s => (s.apps||[]).forEach(a => { const c = a.category || "Uncategorised"; counts[c] = (counts[c]||0)+1; }));
+  return Object.keys(counts).sort().map(c => ({ name:c, count:counts[c] }));
+}
+function renderChips(){
+  const total = STORES.reduce((n,s)=>n+(s.apps||[]).length,0);
+  $("catChips").innerHTML =
+    '<button class="chip ghost' + (!CATEGORY ? ' on' : '') + '" data-cat="">all (' + total + ')</button> ' +
+    categories().map(c => '<button class="chip ghost' + (CATEGORY===c.name ? ' on' : '') + '" data-cat="' + esc(c.name) + '">' + esc(c.name) + ' (' + c.count + ')</button>').join(' ');
+}
+function matches(a){
+  if (CATEGORY && (a.category || "Uncategorised") !== CATEGORY) return false;
+  if (ONLY_INSTALLED && !a.installed) return false;
+  if (ONLY_UPDATES && !a.updateAvailable) return false;
+  if (!QUERY) return true;
+  const hay = [a.label, a.name, a.description, a.category, a.author].join(' ').toLowerCase();
+  return QUERY.toLowerCase().split(/\s+/).every(w => hay.indexOf(w) >= 0);
+}
 function setStatus(t, bad){ $("status").textContent = t || ""; $("status").className = bad ? "bad" : ""; }
 async function api(path, body){
   const opt = body ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)} : {};
@@ -143,43 +185,57 @@ function updates(){
   STORES.forEach(s => (s.apps || []).forEach(a => { if (a.updateAvailable) out.push({ store: s.name, app: a }); }));
   return out;
 }
+function appCard(s, a){
+  return '<div class="app">' +
+    '<div class="top"><span class="nm">' + esc(a.label) + '</span>' +
+      (a.version ? '<span class="ver">v' + esc(a.version) + '</span>' : '') +
+      (a.kind === 'tools' ? '<span class="badge cert" title="this package contributes tools, not a page">tools</span>' : '') +
+      (a.certified ? '<span class="badge cert">certified</span>' : '') +
+      (a.updateAvailable ? '<span class="badge upd" title="installed ' + esc(a.installedVersion) + ', store has ' + esc(a.version) + '">update</span>'
+                         : (a.installed ? '<span class="badge inst">installed</span>' : '')) + '</div>' +
+    '<div class="desc">' + esc(a.description || "") + '</div>' +
+    '<div class="caps">' + capsLine(a) + '</div>' +
+    '<div class="meta">' + esc(a.category || "uncategorised") + (a.author ? " · " + esc(a.author) : "") +
+      (a.updateAvailable ? ' · ' + esc(a.installedVersion) + ' &rarr; ' + esc(a.version) : '') +
+      ' ' + (a.sha256 ? '<span class="badge hash" title="' + esc(a.sha256) + '">hash ' + esc(String(a.sha256).slice(0, 8)) + '</span>'
+                     : '<span class="badge nohash" title="the store publishes no hash for this package">no hash</span>') + '</div>' +
+    '<div class="acts">' +
+      '<button data-install="' + esc(s.name) + "|" + esc(a.name) + '">' + (a.updateAvailable ? "update" : (a.installed ? "reinstall" : "install")) + '</button>' +
+      (a.installed ? '<button class="danger" data-remove="' + esc(a.name) + '">remove</button>' : '') +
+    '</div></div>';
+}
 function render(){
+  renderChips();
   const box = $("stores");
   if(!STORES.length){ box.innerHTML = '<div class="hint">no stores yet - add one below</div>'; return; }
-  box.innerHTML = STORES.map(s => {
-    const apps = (s.apps || []).slice().sort((a,b)=>String(a.label).localeCompare(String(b.label)));
-    return '<div class="storehdr"><b>' + esc(s.label || s.name) + '</b>' +
+  let shown = 0;
+  const html = STORES.map(s => {
+    const apps = (s.apps || []).filter(matches).slice().sort((a,b)=>String(a.label).localeCompare(String(b.label)));
+    shown += apps.length;
+    const head = '<div class="storehdr"><b>' + esc(s.label || s.name) + '</b>' +
       '<span class="badge' + (s.certified ? ' cert' : '') + '">' + (s.certified ? 'certified store' : 'community') + '</span>' +
       '<span class="u">' + esc(s.url || s.path) + '</span>' +
       '<span style="flex:1 1 auto"></span>' +
-      '<button data-pull="' + esc(s.name) + '" class="ghost">pull</button></div>' +
-      (apps.length ? '<div class="grid">' + apps.map(a => {
-        return '<div class="app">' +
-          '<div class="top"><span class="nm">' + esc(a.label) + '</span>' +
-            (a.version ? '<span class="ver">v' + esc(a.version) + '</span>' : '') +
-            (a.kind === 'tools' ? '<span class="badge cert" title="this package contributes tools, not a page">tools</span>' : '') +
-            (a.certified ? '<span class="badge cert">certified</span>' : '') +
-            (a.updateAvailable ? '<span class="badge upd" title="installed ' + esc(a.installedVersion) + ', store has ' + esc(a.version) + '">update</span>'
-                               : (a.installed ? '<span class="badge inst">installed</span>' : '')) + '</div>' +
-          '<div class="desc">' + esc(a.description || "") + '</div>' +
-          '<div class="caps">' + capsLine(a) + '</div>' +
-          '<div class="meta">' + esc(a.category || "uncategorised") + (a.author ? " · " + esc(a.author) : "") +
-            (a.updateAvailable ? ' · ' + esc(a.installedVersion) + ' &rarr; ' + esc(a.version) : '') +
-            ' ' + (a.sha256 ? '<span class="badge hash" title="' + esc(a.sha256) + '">hash ' + esc(String(a.sha256).slice(0, 8)) + '</span>'
-                           : '<span class="badge nohash" title="the store publishes no hash for this package">no hash</span>') + '</div>' +
-          '<div class="acts">' +
-            '<button data-install="' + esc(s.name) + "|" + esc(a.name) + '">' + (a.updateAvailable ? "update" : (a.installed ? "reinstall" : "install")) + '</button>' +
-            (a.installed ? '<button class="danger" data-remove="' + esc(a.name) + '">remove</button>' : '') +
-          '</div></div>';
-      }).join("") + '</div>' : '<div class="hint">this store has no apps yet</div>');
+      '<button data-pull="' + esc(s.name) + '" class="ghost">pull</button></div>';
+    if (!apps.length) return head + '<div class="hint">' + ((s.apps||[]).length ? 'no apps match the search / filters' : 'this store has no apps yet') + '</div>';
+    // Group by category so the catalogue reads as shelves, not a pile.
+    const groups = {};
+    apps.forEach(a => { const c = a.category || "Uncategorised"; (groups[c] = groups[c] || []).push(a); });
+    return head + Object.keys(groups).sort().map(c =>
+      '<div class="cathead">' + esc(c) + ' · ' + groups[c].length + '</div>' +
+      '<div class="grid">' + groups[c].map(a => appCard(s, a)).join("") + '</div>'
+    ).join("");
   }).join("");
+  box.innerHTML = html + (shown ? '' : '<div class="hint" style="margin-top:8px">nothing matches - clear the search or pick another category</div>');
 }
 function pull(name){
   setStatus("pulling " + name + "…");
+  showProgress("Pulling " + name + "…", "fetching the catalogue");
   api("/api/store/pull", { name }).then(r => {
+    hideProgress();
     if(r && r.ok){ setStatus("pulled " + name); load(); }
     else setStatus("pull failed: " + ((r&&r.error)||"?"), true);
-  });
+  }).catch(e => { hideProgress(); setStatus("pull failed: " + e.message, true); });
 }
 function capsLine(a){
   const caps = (a.capabilities || []).filter(Boolean);
@@ -256,7 +312,10 @@ function install(store, app){
   const replace = !!(rec && (rec.installed || rec.updateAvailable));
   const was = rec ? rec.installedVersion : '';
   setStatus((rec && rec.updateAvailable ? "updating " : "installing ") + app + "…");
+  showProgress((rec && rec.updateAvailable ? "Updating " : "Installing ") + (rec ? rec.label : app) + "…",
+    "checking the package hash, then copying it into modules");
   return api("/api/store/install", { store, app, force: replace }).then(r => {
+    hideProgress();
     if(r && r.ok){
       const how = r.verified ? 'hash verified' : 'unverified (the store published no hash)';
       const what = (r.app && r.app.version && was && r.app.version !== was)
@@ -267,10 +326,12 @@ function install(store, app){
       return true;
     }
     if(r && /already exists/i.test(String(r.error||""))){
-      if(confirm(r.error + "\n\nReplace it?")) return api("/api/store/install", { store, app, force: true }).then(r2 => {
+      if(confirm(r.error + "\n\nReplace it?")) { showProgress("Installing " + app + "…", "replacing the installed copy");
+        return api("/api/store/install", { store, app, force: true }).then(r2 => {
+        hideProgress();
         if(r2 && r2.ok){ setStatus("replaced " + r2.app.name + (r2.verified ? ' - hash verified' : ' - unverified')); load(); loadApps(); return true; }
         setStatus("install failed: " + ((r2&&r2.error)||"?"), true); return false;
-      });
+      }); }
       setStatus('cancelled'); return false;
     }
     setStatus("install failed: " + ((r&&r.error)||"?"), true);
@@ -317,6 +378,13 @@ function addStore(){
     else setStatus("could not add: " + ((r&&r.error)||"?"), true);
   });
 }
+$("search").addEventListener("input", e => { QUERY = e.target.value.trim(); render(); });
+$("catChips").addEventListener("click", ev => {
+  const b = ev.target.closest("[data-cat]"); if(!b) return;
+  CATEGORY = b.dataset.cat; render();
+});
+$("onlyInstalled").onclick = () => { ONLY_INSTALLED = !ONLY_INSTALLED; $("onlyInstalled").className = "chip ghost" + (ONLY_INSTALLED ? " on" : ""); render(); };
+$("onlyUpdates").onclick = () => { ONLY_UPDATES = !ONLY_UPDATES; $("onlyUpdates").className = "chip ghost" + (ONLY_UPDATES ? " on" : ""); render(); };
 $("refreshBtn").onclick = load;
 $("updAll").onclick = updateAll;
 $("pullAll").onclick = () => api("/api/store/pull", {}).then(() => load());
