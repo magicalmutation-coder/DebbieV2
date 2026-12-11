@@ -80,7 +80,7 @@ function Copy-UpdateTree {
     param([string]$SrcRoot, [string]$DstRoot)
     $copied = 0
     foreach ($file in @(Get-ChildItem -LiteralPath $SrcRoot -Recurse -File -Force -ErrorAction SilentlyContinue)) {
-        $rel = $file.FullName.Substring($SrcRoot.Length).TrimStart('/', '\\')
+        $rel = $file.FullName.Substring($SrcRoot.Length).TrimStart([char[]]@('/', '\'))
         if (Copy-UpdateFile $file.FullName (Join-Path $DstRoot $rel) $rel) { $copied++ }
     }
     return $copied
