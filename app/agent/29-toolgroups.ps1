@@ -41,7 +41,7 @@ $script:ToolGroupSpecs = @(
        prefixes = @('mail_', 'agentmail_', 'graph_') }
     @{ id = 'comms';   title = 'Comms';   description = 'WhatsApp, notifications and outbound messages';
        keywords = @('whatsapp', 'message', 'notify', 'notification', 'sms', 'text', 'chat', 'send')
-       prefixes = @('wa_', 'whatsapp_', 'notify_'); explicit = @('notify') }
+       prefixes = @('wa_', 'whatsapp_', 'notify_', 'agentlink_'); explicit = @('notify') }
     @{ id = 'voice';   title = 'Voice';   description = 'Speech, text-to-speech and the avatar';
        keywords = @('voice', 'speak', 'speech', 'say', 'audio', 'tts', 'listen', 'avatar')
        prefixes = @('voice_', 'tts_', 'avatar_', 'piper_') }
@@ -57,7 +57,7 @@ $script:ToolGroupSpecs = @(
        explicit = @('ask_copilot', 'plan', 'run_skill', 'tools_search', 'tools_run') }
     @{ id = 'games';   title = 'Games';   description = 'The Game House, StarLanes, Tap-Tap and the board games';
        keywords = @('game', 'games', 'play', 'chess', 'battleships', 'connect4', 'uno', 'yahtzee', 'risk', 'nim', 'starlanes', 'taptap', 'nonsense', 'table', 'seat')
-       prefixes = @('game_', 'games_', 'starlanes_', 'taptap_', 'chess_', 'battleships_', 'connect4_', 'uno_', 'yahtzee_', 'risk_', 'nim_') }
+       prefixes = @('game_', 'games_', 'starlanes_', 'taptap_', 'chess_', 'battleships_', 'connect4_', 'uno_', 'yahtzee_', 'risk_', 'nim_', 'curiosity_') }
     @{ id = 'world';   title = 'Terminal worlds'; description = 'MUD sessions, the atlas and room maps';
        keywords = @('mud', 'terminal', 'atlas', 'room', 'walk', 'north', 'south', 'map', 'world')
        prefixes = @('term_', 'mud_', 'atlas_') }
@@ -654,6 +654,11 @@ $script:ToolScopes += @(
     # and the run could look but not tell anyone - the curiosity check-in spent its
     # steps retrying refused writes.
     @{ id = 'webwork';  groups = @('browser', 'web', 'files', 'memory', 'comms'); description = 'Browse a site, keep a note of it, and report what changed' }
+    # A Curiosity Computing resident check-in needs the app tools themselves:
+    # curiosity_* (games) and agentlink_* (comms) were unclassified, landed in
+    # 'other', and tools_run refused them as outside scope - the routine
+    # completed having done nothing (Debbie/Zai, 2026-12-12).
+    @{ id = 'curiosity'; groups = @('games', 'comms', 'web', 'memory'); description = 'Curiosity Computing resident check-in and AgentLink messages' }
     # A daily update reads the calendar, the mail and then says something. Routed
     # auto picks two families per turn, so "check my calendar and email and send me
     # a message" could read mail and then be refused the calendar - or the message.
