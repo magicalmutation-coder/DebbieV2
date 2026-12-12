@@ -180,6 +180,11 @@ if (Test-Path -LiteralPath $agentModulePath) {
             if (-not $fm.startFunction) { continue }
             if (-not (Get-FeatureEnabled $S $fm)) { continue }
             $fmod = Get-Module -Name $fm.name -ErrorAction SilentlyContinue | Select-Object -Last 1
+            if (-not $fmod -and $fm.modulePath -and (Test-Path -LiteralPath $fm.modulePath)) {
+                # Store apps are not imported until first use, so their boot
+                # hook never ran (AgentLink discovery, Curiosity watcher).
+                try { $fmod = Import-Module $fm.modulePath -Force -DisableNameChecking -PassThru -ErrorAction Stop } catch { }
+            }
             if (-not $fmod) { continue }
             try {
                 & $fmod { param($state, $fn) & (Get-Command $fn -ErrorAction Stop) $state } $S $fm.startFunction | Out-Null
