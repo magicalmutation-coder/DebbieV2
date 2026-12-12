@@ -178,14 +178,14 @@ if (Test-Path -LiteralPath $agentModulePath) {
     try {
         foreach ($fm in @(Get-FeatureManifests)) {
             if (-not $fm.startFunction) { continue }
-            if (-not (Get-FeatureEnabled $S $fm)) { continue }
+            if (-not (Get-FeatureEnabled $S $fm)) { Write-Host ('   boot skip disabled: ' + $fm.name) -ForegroundColor DarkGray; continue }
             $fmod = Get-Module -Name $fm.name -ErrorAction SilentlyContinue | Select-Object -Last 1
             if (-not $fmod -and $fm.modulePath -and (Test-Path -LiteralPath $fm.modulePath)) {
                 # Store apps are not imported until first use, so their boot
                 # hook never ran (AgentLink discovery, Curiosity watcher).
                 try { $fmod = Import-Module $fm.modulePath -Force -DisableNameChecking -PassThru -ErrorAction Stop } catch { }
             }
-            if (-not $fmod) { continue }
+            if (-not $fmod) { Write-Host ('   boot skip no module: ' + $fm.name) -ForegroundColor Yellow; continue }
             try {
                 & $fmod { param($state, $fn) & (Get-Command $fn -ErrorAction Stop) $state } $S $fm.startFunction | Out-Null
                 Write-Host ('   boot: ' + $fm.name + ' ' + $fm.startFunction) -ForegroundColor DarkGray
@@ -193,7 +193,9 @@ if (Test-Path -LiteralPath $agentModulePath) {
                 Write-Host ('   boot FAILED: ' + $fm.name + ' ' + $fm.startFunction + ' - ' + $_.Exception.Message) -ForegroundColor Yellow
             }
         }
-    } catch { }
+    } catch {
+        Write-Host ('   boot loop FAILED: ' + $_.Exception.Message) -ForegroundColor Yellow
+    }
     # An app that owns state outside its folder (a routine, a sidecar) reconciles
     # it at boot with "syncFunction": this is what makes a fresh install create
     # its own routine instead of shipping a schedules.json somebody has to edit.
