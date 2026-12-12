@@ -176,6 +176,10 @@ if (Test-Path -LiteralPath $agentModulePath) {
     # with "startFunction": in its manifest. Generic on purpose: the next
     # app-store app should not have to edit this file.
     try {
+        # features.psm1 is only imported inside Import-EnabledFeatures' scope,
+        # so Get-FeatureManifests/Get-FeatureEnabled were not visible here and
+        # the whole boot loop failed silently. Import it in this scope.
+        Import-Module (Join-Path $PSScriptRoot 'features.psm1') -Force -DisableNameChecking -WarningAction SilentlyContinue
         foreach ($fm in @(Get-FeatureManifests)) {
             if (-not $fm.startFunction) { continue }
             if (-not (Get-FeatureEnabled $S $fm)) { Write-Host ('   boot skip disabled: ' + $fm.name) -ForegroundColor DarkGray; continue }
