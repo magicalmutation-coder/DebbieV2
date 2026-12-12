@@ -39,8 +39,10 @@ Export-ModuleMember -Function @(
     'Get-FeatureView', 'Import-EnabledFeatures', 'Set-FeatureEnabled', 'Get-FeatureManifests',
     # poweragent.ps1 is outside this module: without these the boot loops fail as
     # a silent command-not-found inside a try/catch, which is how the TLS proxy
-    # and this sync would never start.
-    'Invoke-FeatureSync',
+    # and this sync would never start. Get-FeatureEnabled was the missing one:
+    # the startFunction loop died on it, so no boot hook (AgentLink discovery,
+    # Curiosity watcher, TLS proxy, UniFi poller) ever ran.
+    'Invoke-FeatureSync', 'Get-FeatureEnabled',
     'Get-CopilotBridgeState', 'Start-CopilotBridge', 'Stop-CopilotBridge',
     # Python apps live in their own module, and poweragent.ps1 is outside this
     # one: without these two it cannot start them at boot or stop them on exit,
