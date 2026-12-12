@@ -789,7 +789,13 @@ function Invoke-AgentScheduler {
                 continue
             }
 
-            if ($prev -and [string]$prev.schedule -eq $key) {
+            # Bound the reopened transcript: a routine that reopens for ever
+            # eventually exceeds the model's context and every tick fails at
+            # step 1 (Debbie, 2026-12-12: 71k tokens into a 32k model). Past
+            # the bound, start a fresh run; the old transcript stays in the list.
+            $prevMsgs = 0; $prevCtx = 0
+            if ($prev) { try { $prevMsgs = @($prev.messages).Count; $prevCtx = [int]$prev.contextUsed } catch { } }
+            if ($prev -and [string]$prev.schedule -eq $key -and $prevMsgs -le 12 -and $prevCtx -lt 24000) {
                 # Reopen: the objective of this tick is one more user turn on the
                 # same transcript. Model and engine follow the current settings, so
                 # changing Models by task still takes effect.
@@ -1602,7 +1608,8 @@ function Invoke-AgentApi {
         $task = [string]$routine.task
         if (-not $task) { $task = 'automation' }
         try {
-            $pick = Get-TaskModel -A $S.Agent -Task $task -FallbackModel $model -FallbackEngine $engineName
+            $pick = $null
+            if (-not ([string]$routine.model).Trim()) { $pick = Get-TaskModel -A $S.Agent -Task $task -FallbackModel $model -FallbackEngine $engineName }
             if ($pick -and $pick.model -and $S.Engines.ContainsKey([string]$pick.engine)) {
                 $model = [string]$pick.model
                 $engineName = [string]$pick.engine
@@ -1636,7 +1643,9 @@ function Invoke-AgentApi {
                 Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $true; id = $prev.id; running = $true; note = 'already running - this run was not started twice' })
                 return $true
             }
-            if ($prev -and [string]$prev.schedule -eq $name) {
+            $prevMsgs = 0; $prevCtx = 0
+            if ($prev) { try { $prevMsgs = @($prev.messages).Count; $prevCtx = [int]$prev.contextUsed } catch { } }
+            if ($prev -and [string]$prev.schedule -eq $name -and $prevMsgs -le 12 -and $prevCtx -lt 24000) {
                 [void](Add-AgentJobTurn -A $S.Agent -Job $prev -Objective ([string]$routine.objective))
                 $prev.model = $model
                 $prev.engine = $engineName
