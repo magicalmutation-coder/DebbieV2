@@ -188,7 +188,10 @@ if (Test-Path -LiteralPath $agentModulePath) {
             if (-not $fmod) { continue }
             try {
                 & $fmod { param($state, $fn) & (Get-Command $fn -ErrorAction Stop) $state } $S $fm.startFunction | Out-Null
-            } catch { }
+                Write-Host ('   boot: ' + $fm.name + ' ' + $fm.startFunction) -ForegroundColor DarkGray
+            } catch {
+                Write-Host ('   boot FAILED: ' + $fm.name + ' ' + $fm.startFunction + ' - ' + $_.Exception.Message) -ForegroundColor Yellow
+            }
         }
     } catch { }
     # An app that owns state outside its folder (a routine, a sidecar) reconciles
