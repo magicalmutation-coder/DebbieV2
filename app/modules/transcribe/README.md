@@ -16,8 +16,17 @@ POST /api/modules/transcribe/run     {"audio":"<base64>"}
   -> {"ok":true,"text":"...","language":"en","duration":258.5,"took":6.7,
       "model":"small.en","segments":[{"start":0.0,"end":4.2,"text":"..."}]}
 
+POST /api/modules/transcribe/chunk   {"upload":"<id>","part":0,"audio":"<base64>"}
+  -> {"ok":true,"received":<bytes so far>}
+POST /api/modules/transcribe/chunk   {"upload":"<id>","done":true}
+  -> the same result object as /run (the file is removed afterwards)
+
 GET  /api/modules/transcribe/health  -> {"ok":true,"upstream":{"model":...}}
 ```
+
+Use `chunk` for anything long: an hour of AAC is ~32 MB, and a phone should
+not have to build one 43 MB base64 string. Parts append in order and are
+removed after `done`.
 
 The body is JSON because core reads every POST body before feature dispatch;
 a raw audio stream is already consumed by the time a module is asked. An hour

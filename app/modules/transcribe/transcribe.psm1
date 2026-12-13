@@ -106,6 +106,51 @@ function Invoke-ModuleRoute {
         return $true
     }
 
+    if ($action -eq 'chunk' -and $Method -eq 'POST') {
+        # Chunked upload for a long recording: a phone should not have to build
+        # one 40 MB base64 string. Parts append in order; "done" transcribes.
+        if (-not $Body -or -not $Body.upload) {
+            Send-TranscribeJson $Ctx ([pscustomobject]@{ ok = $false; error = 'an upload id is required' }) 400
+            return $true
+        }
+        $id = ([string]$Body.upload -replace '[^A-Za-z0-9_-]', '')
+        if (-not $id) {
+            Send-TranscribeJson $Ctx ([pscustomobject]@{ ok = $false; error = 'bad upload id' }) 400
+            return $true
+        }
+        $tmpDir = Join-Path '/data/tmp' 'transcribe'
+        try { New-Item -ItemType Directory -Path $tmpDir -Force | Out-Null } catch { }
+        $target = Join-Path $tmpDir ($id + '.audio')
+        try {
+            if ($Body.done) {
+                if (-not (Test-Path -LiteralPath $target)) {
+                    Send-TranscribeJson $Ctx ([pscustomobject]@{ ok = $false; error = 'no uploaded audio for that id' }) 400
+                    return $true
+                }
+                $headers = @{}
+                if ($key) { $headers['X-Whisper-Key'] = $key }
+                $result = Invoke-RestMethod -Uri ($script:TranscribeUrl + '/transcribe') -Method Post `
+                    -InFile $target -ContentType 'application/octet-stream' -Headers $headers -TimeoutSec 1800
+                Send-TranscribeJson $Ctx $result
+                return $true
+            }
+            if ($null -eq $Body.audio) {
+                Send-TranscribeJson $Ctx ([pscustomobject]@{ ok = $false; error = 'a part needs "audio"' }) 400
+                return $true
+            }
+            $bytes = [Convert]::FromBase64String([string]$Body.audio)
+            $stream = [System.IO.File]::Open($target, [System.IO.FileMode]::Append, [System.IO.FileAccess]::Write)
+            try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Close() }
+            $size = (Get-Item -LiteralPath $target).Length
+            Send-TranscribeJson $Ctx ([pscustomobject]@{ ok = $true; received = $size })
+        } catch {
+            Send-TranscribeJson $Ctx ([pscustomobject]@{ ok = $false; error = $_.Exception.Message }) 502
+        } finally {
+            if ($Body.done) { try { Remove-Item -LiteralPath $target -Force -ErrorAction SilentlyContinue } catch { } }
+        }
+        return $true
+    }
+
     return $false
 }
 
