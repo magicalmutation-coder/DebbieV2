@@ -1,0 +1,14 @@
+{
+  "name": "transcribe",
+  "label": "Transcribe",
+  "description": "Turn a recording into text with Whisper on the PC's GPU. The agent posts the audio bytes to /api/modules/transcribe/run and gets text plus timestamps back; the heavy model runs outside the container, reachable as host.docker.internal:8098 like Ollama. No page: the phone app and the agent tools are the clients.",
+  "category": "Tools",
+  "version": "1.0.0",
+  "routes": true,
+  "enabledByDefault": true,
+  "pane": false,
+  "tabGroup": "apps",
+  "permissions": [
+    "network.outbound"
+  ]
+}
