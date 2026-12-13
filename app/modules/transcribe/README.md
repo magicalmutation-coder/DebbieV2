@@ -76,3 +76,6 @@ its usual agent model resident:
 An hour of lecture is therefore about two minutes. `medium.en` and
 `large-v3-turbo` fit in the remaining VRAM but contend harder with Ollama;
 raise the model only with the GPU free.
+
+Verified from the phone app too: a 4:18 recording uploaded in four 3 MB parts
+and came back as 57 timestamped lines in the session document.
