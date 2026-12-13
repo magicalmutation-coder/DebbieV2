@@ -33,6 +33,19 @@ python -m venv .venv
 python host-service/whisper-serve.py        # WHISPER_MODEL=small.en by default
 ```
 
+**Keep it running.** A console `python` dies with its window (and an agent
+session's background shell has a timeout), which turns every transcription
+into "the transcriber is not answering". Put a launcher in the per-user Startup
+folder instead of a scheduled task - `schtasks /Create /SC ONLOGON` is refused
+with "Access is denied" on a policy-managed account, while the Startup folder
+needs no elevation:
+
+1. `start-whisper.example.cmd` beside the service, with `%HERE%` pointing at the
+   folder that holds `.venv` and `whisper-serve.py`.
+2. Copy it to `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\`.
+3. It launches `pythonw.exe` with the CUDA DLL directories on PATH, appending
+   output to `serve.log`; start it once by hand to check /health.
+
 - `key.txt` beside the service is a shared key; put the same value in
   `/data/transcribe-key` inside the agent. Without it, anyone on the LAN could
   make the GPU spin. The key is never returned in a response or logged.
