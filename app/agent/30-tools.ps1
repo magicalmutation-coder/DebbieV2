@@ -89,10 +89,15 @@ function Invoke-PluginTool {
     if ($mod) {
         $h = [string]$Tool.handler
         try {
+            # Never name this parameter $Args: that is PowerShell's automatic
+            # variable, so it binds as an empty Object[] and every argument is
+            # silently lost (plugin tools then see no arguments at all - e.g.
+            # curiosity_api rejected every call with "method must be GET, POST
+            # or DELETE" because http_method never arrived).
             return (& $mod {
-                param($State, $J, $Args, $Handler)
+                param($State, $J, $ArgsObj, $Handler)
                 $c = Get-Command $Handler -CommandType Function -ErrorAction Stop
-                return (& $c $State $J $Args)
+                return (& $c $State $J $ArgsObj)
             } $A $Job $ArgsObj $h)
         } catch {
             return ('plugin handler ' + $h + ' failed: ' + $_.Exception.Message)
