@@ -481,6 +481,9 @@ function Invoke-SecondOpinion {
         $raw = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         $client.Dispose()
         if (-not $resp.IsSuccessStatusCode) {
+            Write-JobTokenUsage -A $A -Job $Job -Model ([string]$Job.secondModel) -Provider ([string]$Job.secondEngine) `
+                -Source 'second-opinion' -PromptChars $prompt.Length `
+                -DurationMs $sw.ElapsedMilliseconds -Ok $false
             try { $Job.secondError = "HTTP $([int]$resp.StatusCode): " + $raw.Substring(0, [Math]::Min(200, $raw.Length)) } catch { }
             return $null
         }
@@ -493,6 +496,11 @@ function Invoke-SecondOpinion {
             elseif ($o.choices -and $o.choices.Count -gt 0) { $text = [string]$o.choices[0].message.content }
             if (-not $text -and $o.message -and $o.message.thinking) { $text = [string]$o.message.thinking }
         }
+        $su = Get-ModelUsageFields $o
+        Write-JobTokenUsage -A $A -Job $Job -Model ([string]$Job.secondModel) -Provider ([string]$Job.secondEngine) `
+            -Source 'second-opinion' -PromptTokens $su.prompt_tokens -CompletionTokens $su.completion_tokens `
+            -CachedTokens $su.cached_tokens -PromptChars $prompt.Length -CompletionChars $text.Length `
+            -DurationMs $sw.ElapsedMilliseconds -Ok ([bool]$text.Trim())
         if (-not $text.Trim()) {
             try { $Job.secondError = 'the reviewer returned no text' } catch { }
             return $null
@@ -575,6 +583,8 @@ function Invoke-SecondOpinion {
         if ($final) { $summary += "final:`n$final" }
         return $summary
     } catch {
+        Write-JobTokenUsage -A $A -Job $Job -Model ([string]$Job.secondModel) -Provider ([string]$Job.secondEngine) `
+            -Source 'second-opinion' -PromptChars $prompt.Length -DurationMs $sw.ElapsedMilliseconds -Ok $false
         try { $Job.secondError = $_.Exception.Message } catch { }
         Add-BridgeActivity -Kind 'opinion' -Model ([string]$Job.secondModel) -Ok $false -Detail $_.Exception.Message -Job ([string]$Job.id)
         return $null
@@ -681,6 +691,8 @@ function Invoke-DelegateText {
         $sw.Stop()
 
         if (-not $resp.IsSuccessStatusCode) {
+            Write-JobTokenUsage -A $A -Job $Job -Model $model -Provider $engine -Source $Via `
+                -PromptChars ($system.Length + $prompt.Length) -DurationMs $sw.ElapsedMilliseconds -Ok $false
             Add-BridgeActivity -Kind 'delegate' -Model $model -Ok $false -Ms ([int]$sw.ElapsedMilliseconds) -Detail ("HTTP " + [int]$resp.StatusCode) -Job ([string]$Job.id)
             return "the other model answered HTTP $([int]$resp.StatusCode): " + $raw.Substring(0, [Math]::Min(300, $raw.Length))
         }
@@ -693,6 +705,11 @@ function Invoke-DelegateText {
             elseif ($o.choices -and $o.choices.Count -gt 0) { $text = [string]$o.choices[0].message.content }
             if (-not $text -and $o.message -and $o.message.thinking) { $text = [string]$o.message.thinking }
         }
+        $du = Get-ModelUsageFields $o
+        Write-JobTokenUsage -A $A -Job $Job -Model $model -Provider $engine -Source $Via `
+            -PromptTokens $du.prompt_tokens -CompletionTokens $du.completion_tokens -CachedTokens $du.cached_tokens `
+            -PromptChars ($system.Length + $prompt.Length) -CompletionChars $text.Length `
+            -DurationMs $sw.ElapsedMilliseconds -Ok ([bool]$text.Trim())
         if (-not $text.Trim()) {
             Add-BridgeActivity -Kind 'delegate' -Model $model -Ok $false -Ms ([int]$sw.ElapsedMilliseconds) -Detail 'no text' -Job ([string]$Job.id)
             return 'the other model returned no text'
@@ -705,6 +722,8 @@ function Invoke-DelegateText {
         return (Clip-Text ("[written by $model via $Via, $($sw.ElapsedMilliseconds) ms]`n" + $text.Trim()) 12000)
     } catch {
         $sw.Stop()
+        Write-JobTokenUsage -A $A -Job $Job -Model $model -Provider $engine -Source $Via `
+            -PromptChars ($system.Length + $prompt.Length) -DurationMs $sw.ElapsedMilliseconds -Ok $false
         Add-BridgeActivity -Kind 'delegate' -Model $model -Ok $false -Ms ([int]$sw.ElapsedMilliseconds) -Detail $_.Exception.Message -Job ([string]$Job.id)
         return 'asking the other model failed: ' + $_.Exception.Message
     }
@@ -841,6 +860,7 @@ Rules:
     }) -Compress
 
     $client = $null
+    $reviewSw = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         $client = [System.Net.Http.HttpClient]::new()
         $client.Timeout = [TimeSpan]::FromSeconds(90)
@@ -851,9 +871,15 @@ Rules:
         $content = [System.Net.Http.StringContent]::new($body, [System.Text.Encoding]::UTF8, 'application/json')
         $resp = $client.PostAsync((Get-ChatCompletionsUrl $Job.host), $content).GetAwaiter().GetResult()
         $json = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+        $reviewSw.Stop()
         $o = $json | ConvertFrom-Json
         $text = ''
         if ($o.choices -and $o.choices.Count -gt 0) { $text = [string]$o.choices[0].message.content }
+        $rvu = Get-ModelUsageFields $o
+        Write-JobTokenUsage -A $A -Job $Job -Source 'review' `
+            -PromptTokens $rvu.prompt_tokens -CompletionTokens $rvu.completion_tokens -CachedTokens $rvu.cached_tokens `
+            -PromptChars $prompt.Length -CompletionChars $text.Length `
+            -DurationMs $reviewSw.ElapsedMilliseconds -Ok ([bool]$text.Trim())
         if (-not $text.Trim()) { return }
 
         $verdict = 'partial'

@@ -24,6 +24,14 @@ if (Test-Path -LiteralPath $script:HttpModule) {
 }
 $script:AppRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 
+# Token/cost accounting (usage.psm1 at the app root): one JSONL row per
+# model call. A module is its own scope, so it imports it itself.
+$script:UsageModule = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'usage.psm1'
+if (Test-Path -LiteralPath $script:UsageModule) {
+    Import-Module $script:UsageModule -Force -DisableNameChecking -WarningAction SilentlyContinue
+}
+
+
 function Get-LabRunsPath {
     $dir = Join-Path $script:AppRoot 'jobs'
     if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
@@ -266,6 +274,13 @@ function Invoke-LabRun {
             answer    = $content.Substring(0, [Math]::Min(1500, $content.Length))
             note      = $(if (-not $content -and $thinking) { 'reasoning only: ' + $thinking.Substring(0, [Math]::Min(300, $thinking.Length)) } elseif (-not $content) { 'the model returned no text' } else { "prompt eval $promptMs ms" })
         }
+        try {
+            [void](Write-TokenUsage -Model $Model -Provider $e.name -Source 'modellab' `
+                -PromptTokens $(if ($inTokens -gt 0) { $inTokens } else { $null }) `
+                -CompletionTokens $(if ([int]$resp.eval_count -gt 0) { [int]$resp.eval_count } else { $null }) `
+                -PromptChars ($Prompt.Length + $System.Length) -CompletionChars $content.Length `
+                -DurationMs ([long]($loadMs + $promptMs + $evalMs)) -Ok ([bool]$content))
+        } catch { }
         Add-LabRun $run
         return @{ ok = $true; run = $run }
     }
@@ -339,11 +354,19 @@ function Invoke-LabRun {
     # A very short answer can finish inside one chunk; do not divide by ~0 and
     # report a fantasy number.
     $genSeconds = [Math]::Max(0.05, $genMs / 1000.0)
+    $reportedTokensOut = $tokensOut
     if ($tokensOut -le 0) {
         # No usage block: estimate from characters, and say so in the row.
         $tokensOut = [int][Math]::Ceiling($answer.Length / 4.0)
     }
     if ($tokensOut -le 0) { $tokensOut = 0 }
+    try {
+        [void](Write-TokenUsage -Model $Model -Provider $e.name -Source 'modellab' `
+            -PromptTokens $(if ($tokensIn -gt 0) { $tokensIn } else { $null }) `
+            -CompletionTokens $(if ($reportedTokensOut -gt 0) { $reportedTokensOut } else { $null }) `
+            -PromptChars ($Prompt.Length + $System.Length) -CompletionChars $answer.Length `
+            -DurationMs $watch.ElapsedMilliseconds -Ok ([bool]$answer))
+    } catch { }
     $tps = [Math]::Round($tokensOut / $genSeconds, 1)
 
     $run = [pscustomobject]@{

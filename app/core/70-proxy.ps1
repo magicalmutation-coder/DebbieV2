@@ -200,6 +200,7 @@ function Invoke-Proxy {
         } catch { $parsed = $null }
         if ($parsed) {
             $exch = Start-Exchange $S $Ctx.Request.Url.AbsolutePath $parsed
+            if ($exch) { try { $exch['provider'] = [string]$S.Backend } catch { } }
         }
     }
 

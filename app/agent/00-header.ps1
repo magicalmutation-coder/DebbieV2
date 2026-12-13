@@ -28,6 +28,14 @@ if (Test-Path -LiteralPath $script:LogsModulePath) {
 }
 
 # The settings schema, so Apply-AgentConfig can read what the Settings tab wrote.
+# Per-turn token/cost accounting (usage.psm1): every model call a run makes
+# appends one row to /data/usage/token-usage.jsonl. Imported here because a
+# job runspace imports only this module.
+$script:UsageModulePath = Join-Path $script:AppRoot 'usage.psm1'
+if (Test-Path -LiteralPath $script:UsageModulePath) {
+    Import-Module $script:UsageModulePath -Force -DisableNameChecking -WarningAction SilentlyContinue
+}
+
 $script:ConfigModulePath = Join-Path $script:AppRoot 'config.psm1'
 if (Test-Path -LiteralPath $script:ConfigModulePath) {
     Import-Module $script:ConfigModulePath -Force -DisableNameChecking -WarningAction SilentlyContinue

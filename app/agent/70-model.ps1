@@ -99,6 +99,7 @@ function Invoke-ContextCompaction {
     # the cap with an empty answer. Ask it not to think for this one call.
     $base = ([string]$Job.host).TrimEnd('/')
     if ($base -notmatch '/v1$') {
+        $compactSw = [System.Diagnostics.Stopwatch]::StartNew()
         try {
             $native = [ordered]@{
                 model    = $Job.model
@@ -111,9 +112,15 @@ function Invoke-ContextCompaction {
                 options  = @{ temperature = 0; num_predict = 600 }
             }
             $resp = Invoke-RestMethod -Uri ($base + '/api/chat') -Method Post -Body (ConvertTo-Json -InputObject $native -Depth 8 -Compress) -ContentType 'application/json' -TimeoutSec 120
+            $compactSw.Stop()
             $summary = ''
             if ($resp.message) { $summary = [string]$resp.message.content }
             if (-not $summary.Trim() -and $resp.message.thinking) { $summary = [string]$resp.message.thinking }
+            $cu = Get-ModelUsageFields $resp
+            Write-JobTokenUsage -A $A -Job $Job -Source 'compaction' `
+                -PromptTokens $cu.prompt_tokens -CompletionTokens $cu.completion_tokens -CachedTokens $cu.cached_tokens `
+                -PromptChars ($prompt.Length + 60) -CompletionChars $summary.Length `
+                -DurationMs $compactSw.ElapsedMilliseconds -Ok ([bool]$summary.Trim())
             if ($summary.Trim()) {
                 $merged = @()
                 foreach ($m in $head) { $merged += $m }
@@ -122,6 +129,8 @@ function Invoke-ContextCompaction {
                 return ,([object[]]$merged)
             }
         } catch {
+            Write-JobTokenUsage -A $A -Job $Job -Source 'compaction' -PromptChars ($prompt.Length + 60) `
+                -DurationMs $compactSw.ElapsedMilliseconds -Ok $false
             try { $Job.lastCompactionError = 'native summarise failed: ' + $_.Exception.Message } catch { }
         }
     }
@@ -137,6 +146,7 @@ function Invoke-ContextCompaction {
         temperature = 0
     }
 
+    $compactSw2 = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         $client = [System.Net.Http.HttpClient]::new()
         $client.Timeout = [TimeSpan]::FromSeconds(90)
@@ -147,13 +157,21 @@ function Invoke-ContextCompaction {
         $resp = $client.SendAsync($req).GetAwaiter().GetResult()
         $json = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         $client.Dispose()
+        $compactSw2.Stop()
         if (-not $resp.IsSuccessStatusCode) {
+            Write-JobTokenUsage -A $A -Job $Job -Source 'compaction' -PromptChars ($prompt.Length + 60) `
+                -DurationMs $compactSw2.ElapsedMilliseconds -Ok $false
             try { $Job.lastCompactionError = "HTTP $([int]$resp.StatusCode): " + $json.Substring(0, [Math]::Min(300, $json.Length)) } catch { }
             return $null
         }
         $o = $json | ConvertFrom-Json
         $summary = ''
         if ($o.choices -and $o.choices.Count -gt 0) { $summary = [string]$o.choices[0].message.content }
+        $cu = Get-ModelUsageFields $o
+        Write-JobTokenUsage -A $A -Job $Job -Source 'compaction' `
+            -PromptTokens $cu.prompt_tokens -CompletionTokens $cu.completion_tokens -CachedTokens $cu.cached_tokens `
+            -PromptChars ($prompt.Length + 60) -CompletionChars $summary.Length `
+            -DurationMs $compactSw2.ElapsedMilliseconds -Ok ([bool]$summary.Trim())
         if (-not $summary.Trim()) {
             try { $Job.lastCompactionError = 'the model returned an empty summary' } catch { }
             return $null
@@ -506,6 +524,8 @@ function Invoke-ModelTurn {
         try {
             [System.IO.File]::WriteAllText('/data/logs/last-request-failed.json', ('# HTTP ' + $code + "`n" + $json))
         } catch { }
+        Write-JobTokenUsage -A $A -Job $Job -Source 'turn' -PromptChars $json.Length `
+            -DurationMs ([long]([math]::Max(0.0, ((Now-Unix) - $turnStart)) * 1000)) -Ok $false
         throw ("model call failed: HTTP " + $code + " " + (Clip-Text $errBody 600))
     }
 
@@ -519,6 +539,7 @@ function Invoke-ModelTurn {
     $calls = @{}          # index -> @{ id; name; args }
     $promptTokens = $null
     $completionTokens = $null
+    $cachedTokens = $null
     $deltaCount = 0
 
     while ($true) {
@@ -558,6 +579,13 @@ function Invoke-ModelTurn {
             if ($obj.usage) {
                 if ($null -ne $obj.usage.prompt_tokens) { $promptTokens = $obj.usage.prompt_tokens }
                 if ($null -ne $obj.usage.completion_tokens) { $completionTokens = $obj.usage.completion_tokens }
+                if ($obj.usage.prompt_tokens_details -and $null -ne $obj.usage.prompt_tokens_details.cached_tokens) {
+                    $cachedTokens = $obj.usage.prompt_tokens_details.cached_tokens
+                } elseif ($null -ne $obj.usage.cached_tokens) {
+                    $cachedTokens = $obj.usage.cached_tokens
+                } elseif ($null -ne $obj.usage.cache_read_input_tokens) {
+                    $cachedTokens = $obj.usage.cache_read_input_tokens
+                }
             }
 
             $choice = $null
@@ -621,6 +649,7 @@ function Invoke-ModelTurn {
         } catch { }
     }
 
+    $reportedCompletionTokens = $completionTokens
     if ($null -eq $completionTokens) { $completionTokens = $deltaCount }
 
     $ordered = @()
@@ -633,6 +662,13 @@ function Invoke-ModelTurn {
             arguments = $c.args
         }
     }
+
+    $completionChars = $text.Length + $think.Length
+    foreach ($c in $ordered) { $completionChars += ([string]$c.name).Length + ([string]$c.arguments).Length }
+    Write-JobTokenUsage -A $A -Job $Job -Source 'turn' `
+        -PromptTokens $promptTokens -CompletionTokens $reportedCompletionTokens -CachedTokens $cachedTokens `
+        -PromptChars $json.Length -CompletionChars $completionChars `
+        -DurationMs ([long]($turnSecs * 1000)) -ToolCalls $ordered.Count -Ok $true
 
     if ($timedOut) {
         $what = $(

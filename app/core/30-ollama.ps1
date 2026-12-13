@@ -197,6 +197,11 @@ function Start-Exchange {
             thinking      = ''
             prompt_tokens = $null
             gen_tokens    = $null
+            cached_tokens = $null
+            tool_calls    = $null
+            provider      = ''
+            prompt_chars  = $(try { (ConvertTo-Json -InputObject $Body -Depth 12 -Compress).Length } catch { 0 })
+            output_chars  = 0
             rate          = $null
             stream        = $stream
         }
@@ -213,6 +218,7 @@ function Add-LiveText {
     try {
         $key = 'output'
         if ($Thinking) { $key = 'thinking' }
+        try { $Exch['output_chars'] = [long]$Exch['output_chars'] + $Text.Length } catch { }
         $combined = [string]$Exch[$key] + $Text
         if ($combined.Length -gt $script:TEXT_CAP) {
             $combined = $combined.Substring($combined.Length - $script:TEXT_CAP)
@@ -236,6 +242,7 @@ function Set-LiveTokens {
 function Complete-Exchange {
     param($S, $Exch, [string]$ErrorText = $null)
     if (-not $Exch) { return }
+    $usageArgs = $null
     Enter-StateLock $S
     try {
         if ($Exch['done']) { return }
@@ -285,6 +292,25 @@ function Complete-Exchange {
             } catch { }
         }
         if ($S.Active.ContainsKey($Exch['id'])) { $S.Active.Remove($Exch['id']) }
+        # One usage row per proxied call (dashboard chat and anything else
+        # that talks to an engine through here). Captured under the lock,
+        # written after it: file IO must not stall the state stream.
+        $agentName = ''
+        try { $agentName = [string](Get-ConfigValue $S 'agent.name') } catch { }
+        $usageArgs = @{
+            Model            = [string]$Exch['model']
+            Provider         = [string]$Exch['provider']
+            Agent            = $agentName
+            Source           = 'dashboard-proxy'
+            PromptTokens     = $Exch['prompt_tokens']
+            CompletionTokens = $Exch['gen_tokens']
+            CachedTokens     = $Exch['cached_tokens']
+            PromptChars      = [long]$Exch['prompt_chars']
+            CompletionChars  = [long]$Exch['output_chars']
+            DurationMs       = [long]($dur * 1000)
+            ToolCalls        = $Exch['tool_calls']
+            Ok               = (-not [bool]$ErrorText)
+        }
         if ($S.Live -eq $Exch -and $S.Active.Count -gt 0) {
             $newest = $null
             foreach ($k in $S.Active.Keys) {
@@ -294,6 +320,9 @@ function Complete-Exchange {
             $S.Live = $newest
         }
     } finally { Exit-StateLock $S }
+    if ($usageArgs -and (Get-Command Write-TokenUsage -ErrorAction SilentlyContinue)) {
+        try { [void](Write-TokenUsage @usageArgs) } catch { }
+    }
 }
 
 function Get-LiveSnapshot {

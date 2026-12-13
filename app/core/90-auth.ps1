@@ -2817,6 +2817,12 @@ function Invoke-HttpRequest {
                         try {
                             Add-BridgeActivity -Kind 'test' -Model ([string]$r.model) -Ok ([bool]$answer) `
                                 -Ms ([int]$sw.ElapsedMilliseconds) -Detail ([string]$answer) -Job ''
+                            $tu = Get-ModelUsageFields $r
+                            [void](Write-TokenUsage -Model $(if ($r.model) { [string]$r.model } else { 'copilot' }) `
+                                -Provider 'copilot' -Source 'copilot-test' `
+                                -PromptTokens $tu.prompt_tokens -CompletionTokens $tu.completion_tokens -CachedTokens $tu.cached_tokens `
+                                -PromptChars 40 -CompletionChars $answer.Length `
+                                -DurationMs $sw.ElapsedMilliseconds -Ok ([bool]$answer))
                         } catch { }
                     } catch {
                         $sw.Stop()

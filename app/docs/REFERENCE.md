@@ -891,6 +891,26 @@ the loop again, so the model keeps the history and context of its previous runs.
 - `GET /api/agent/usage?days=N` aggregates runs and tokens per project and per
   day. That is the query that would have caught the games tick making 288 model
   calls a day.
+- **Token/cost accounting** (`usage.psm1`): every model call appends one row to
+  `usage\token-usage.jsonl` on the data volume (`/data/usage/` in the
+  container, `jobs\usage\` locally, `$env:PA_USAGE_DIR` to override) -
+  timestamp, agent, session/job id, routine, source (turn, compaction,
+  ask_copilot, second-opinion, vision, dashboard-proxy, appcreator,
+  modellab, mud-*, rag-embedding, ...), provider, model, prompt/completion/
+  cached tokens, duration, tool-call count, estimated cost and currency.
+  Never the prompt, the answer or a key: call sites pass lengths only.
+  Counts a provider does not report (the Copilot bridge reports zeros) are
+  estimated at chars/4 and flagged `estimated`. Prices are per 1M tokens in
+  `usage\prices.json` beside the log, seeded once from defaults in
+  `usage.psm1` and never overwritten; exact model beats wildcard
+  (`claude-sonnet-*`) beats provider default, local engines and Copilot
+  default to 0, and an unpriced cloud model logs `price_known: false`.
+  `GET /api/usage?days=7|30` returns daily totals plus by-model, by-agent,
+  by-provider and by-source rollups (also embedded as `tokenUsage` in
+  `/api/agent/usage`). Switch: Settings > Storage & logs > Track token
+  usage and cost (`usage.tracking`), or `$env:PA_USAGE_TRACKING=0`. The log
+  rotates at 20 MB (`PA_USAGE_MAX_MB`) into `usage\archive\*.gz`, which the
+  summary still reads. Test: `tools\test-token-usage.ps1`.
 
 Removing a routine does not delete its transcript: the run is the record of what
 happened, and the Library is where it is read.

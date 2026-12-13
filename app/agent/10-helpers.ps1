@@ -417,6 +417,52 @@ function Get-RedactedJsonText {
 # lock is the same System.Threading.Monitor object core uses, so the two sides
 # serialise against each other without sharing a function.
 
+function Write-JobTokenUsage {
+    # One usage row for a model call made on behalf of a run. Centralised
+    # here so every call site (turn, compaction, delegate, reviewer, vision,
+    # memory extraction) records the same agent/session/routine identity.
+    # Never throws: accounting must not fail a run.
+    param(
+        $A = $null,
+        $Job = $null,
+        [string]$Model = '',
+        [string]$Provider = '',
+        [string]$Source = '',
+        $PromptTokens = $null,
+        $CompletionTokens = $null,
+        $CachedTokens = $null,
+        [long]$PromptChars = 0,
+        [long]$CompletionChars = 0,
+        [long]$DurationMs = 0,
+        $ToolCalls = $null,
+        [bool]$Ok = $true
+    )
+    try {
+        if (-not (Get-Command Write-TokenUsage -ErrorAction SilentlyContinue)) { return }
+        $agent = ''
+        $sessionId = ''
+        $routine = ''
+        $project = ''
+        if ($Job) {
+            try { $agent = [string]$Job.crew } catch { }
+            try { $sessionId = [string]$Job.id } catch { }
+            try { $routine = [string]$Job.schedule } catch { }
+            try { $project = [string]$Job.project } catch { }
+            if (-not $Model) { try { $Model = [string]$Job.model } catch { } }
+            if (-not $Provider) { try { $Provider = [string]$Job.engine } catch { } }
+        }
+        if (-not $agent -and $A) {
+            try { $agent = [string](Get-ConfigValue $A.Settings 'agent.name') } catch { }
+        }
+        if (-not $agent) { $agent = 'poweragent' }
+        [void](Write-TokenUsage -Model $Model -Provider $Provider -Agent $agent `
+            -SessionId $sessionId -Routine $routine -Source $Source -Project $project `
+            -PromptTokens $PromptTokens -CompletionTokens $CompletionTokens -CachedTokens $CachedTokens `
+            -PromptChars $PromptChars -CompletionChars $CompletionChars `
+            -DurationMs $DurationMs -ToolCalls $ToolCalls -Ok $Ok)
+    } catch { }
+}
+
 function Start-AgentModelCall {
     param($Monitor, [string]$Model = '', [string]$InputText = '')
     if (-not $Monitor) { return $null }

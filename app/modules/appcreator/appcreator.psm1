@@ -15,6 +15,7 @@
 
 Import-Module (Join-Path $PSScriptRoot '..\..\http.psm1') -Force -DisableNameChecking -WarningAction SilentlyContinue
 Import-Module (Join-Path $PSScriptRoot '..\..\appstore.psm1') -Force -DisableNameChecking -WarningAction SilentlyContinue
+Import-Module (Join-Path $PSScriptRoot '..\..\usage.psm1') -Force -DisableNameChecking -WarningAction SilentlyContinue
 
 function Get-CreatorTarget {
     # Which host answers for this model name? Copilot is special: it is the
@@ -76,9 +77,18 @@ function Get-CreatorModelText {
         )
     } | ConvertTo-Json -Depth 8
 
+    $creatorSw = [System.Diagnostics.Stopwatch]::StartNew()
     $r = Invoke-RestMethod -Uri $uri -Method Post -Body $body -ContentType 'application/json' -TimeoutSec 600
+    $creatorSw.Stop()
     $text = ''
     try { $text = [string]$r.choices[0].message.content } catch { }
+    try {
+        $cu = Get-ModelUsageFields $r
+        [void](Write-TokenUsage -Model $target.model -Provider $target.name -Source 'appcreator' `
+            -PromptTokens $cu.prompt_tokens -CompletionTokens $cu.completion_tokens -CachedTokens $cu.cached_tokens `
+            -PromptChars ($SystemPrompt.Length + $UserPrompt.Length) -CompletionChars $text.Length `
+            -DurationMs $creatorSw.ElapsedMilliseconds -Ok ([bool]$text.Trim()))
+    } catch { }
     if (-not $text.Trim()) { throw ("the model returned no text (engine {0}, model {1})" -f $target.name, $target.model) }
     return $text
 }

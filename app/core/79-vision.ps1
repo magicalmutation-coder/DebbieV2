@@ -111,6 +111,7 @@ function Invoke-VisionFile {
     }
 
     $client = $null
+    $visionSw = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         $client = [System.Net.Http.HttpClient]::new()
         $client.Timeout = [TimeSpan]::FromSeconds(180)
@@ -121,7 +122,11 @@ function Invoke-VisionFile {
         $code = [int]$resp.StatusCode
         try { $resp.Dispose() } catch { }
 
-        if ($code -ge 400) { return (& $fail ($seat.model + ' could not read the image (HTTP ' + $code + '): ' + (Clip-Text $raw 300))) }
+        $visionSw.Stop()
+        if ($code -ge 400) {
+            try { [void](Write-TokenUsage -Model $seat.model -Provider $seat.engine -Source 'vision' -PromptChars $Question.Length -DurationMs $visionSw.ElapsedMilliseconds -Ok $false) } catch { }
+            return (& $fail ($seat.model + ' could not read the image (HTTP ' + $code + '): ' + (Clip-Text $raw 300)))
+        }
         $o = $null
         try { $o = $raw | ConvertFrom-Json } catch { }
         $text = ''
@@ -129,6 +134,13 @@ function Invoke-VisionFile {
             if ($o.message -and $o.message.content) { $text = [string]$o.message.content }
             elseif ($o.choices -and $o.choices.Count -gt 0) { $text = [string]$o.choices[0].message.content }
         }
+        $vu = Get-ModelUsageFields $o
+        try {
+            [void](Write-TokenUsage -Model $seat.model -Provider $seat.engine -Source 'vision' `
+                -PromptTokens $vu.prompt_tokens -CompletionTokens $vu.completion_tokens -CachedTokens $vu.cached_tokens `
+                -PromptChars $Question.Length -CompletionChars $text.Length `
+                -DurationMs $visionSw.ElapsedMilliseconds -Ok ([bool]$text.Trim()))
+        } catch { }
         $text = (($text -replace '\s+', ' ').Trim())
         if (-not $text) { return (& $fail ($seat.model + ' returned nothing for that image')) }
         return [pscustomobject]@{ ok = $true; text = $text; model = $seat.model; error = '' }

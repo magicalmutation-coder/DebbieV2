@@ -84,6 +84,19 @@ function Step-StreamLine {
             if (-not $reasoning) { $reasoning = $delta.reasoning }
             if ($reasoning) { Add-LiveText $S $exch ([string]$reasoning) $true }
             if ($delta.content) { Add-LiveText $S $exch ([string]$delta.content) $false }
+            if ($delta.tool_calls) {
+                # Count distinct calls, not fragments: keyed by id when the
+                # engine sends one, else by stream index.
+                try {
+                    if (-not $exch['tool_call_ids']) { $exch['tool_call_ids'] = @{} }
+                    foreach ($tc in @($delta.tool_calls)) {
+                        $key = [string]$tc.id
+                        if (-not $key) { $key = 'ix:' + [string]$tc.index }
+                        $exch['tool_call_ids'][$key] = $true
+                    }
+                    $exch['tool_calls'] = $exch['tool_call_ids'].Count
+                } catch { }
+            }
         }
     }
 
@@ -93,6 +106,17 @@ function Step-StreamLine {
         if ($null -ne $prompt -or $null -ne $gen) {
             Set-LiveTokens $S $exch $prompt $gen
         }
+        try {
+            $cached = $null
+            if ($obj.usage.prompt_tokens_details -and $null -ne $obj.usage.prompt_tokens_details.cached_tokens) {
+                $cached = $obj.usage.prompt_tokens_details.cached_tokens
+            } elseif ($null -ne $obj.usage.cached_tokens) {
+                $cached = $obj.usage.cached_tokens
+            } elseif ($null -ne $obj.usage.cache_read_input_tokens) {
+                $cached = $obj.usage.cache_read_input_tokens
+            }
+            if ($null -ne $cached) { $exch['cached_tokens'] = [long]$cached }
+        } catch { }
     }
     if ($null -ne $obj.prompt_eval_count -or $null -ne $obj.eval_count) {
         Set-LiveTokens $S $exch $obj.prompt_eval_count $obj.eval_count

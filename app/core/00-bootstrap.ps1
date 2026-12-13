@@ -38,6 +38,13 @@ if (Test-Path -LiteralPath $script:LogsModulePath) {
 
 # Managed child processes (the Copilot bridge). Same package style as the rest:
 # start, stop, state, and a log nobody has to hunt for.
+# Per-turn token/cost accounting. Shared with agent-core and the feature
+# modules, so the rules (log path, price table, estimate flag) live once.
+$script:UsageModulePath = Join-Path $script:AppRoot 'usage.psm1'
+if (Test-Path -LiteralPath $script:UsageModulePath) {
+    Import-Module $script:UsageModulePath -Force -DisableNameChecking -WarningAction SilentlyContinue
+}
+
 $script:BridgesModulePath = Join-Path $script:AppRoot 'bridges.psm1'
 if (Test-Path -LiteralPath $script:BridgesModulePath) {
     Import-Module $script:BridgesModulePath -Force -DisableNameChecking -WarningAction SilentlyContinue

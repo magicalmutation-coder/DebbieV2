@@ -544,6 +544,7 @@ function Invoke-LookAt {
     }
 
     $client = $null
+    $lookSw = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         $client = [System.Net.Http.HttpClient]::new()
         $client.Timeout = [TimeSpan]::FromSeconds(180)
@@ -554,7 +555,10 @@ function Invoke-LookAt {
         $code = [int]$resp.StatusCode
         try { $resp.Dispose() } catch { }
 
+        $lookSw.Stop()
         if ($code -ge 400) {
+            Write-JobTokenUsage -A $A -Job $Job -Model $model -Provider $engine -Source 'vision' `
+                -PromptChars $question.Length -DurationMs $lookSw.ElapsedMilliseconds -Ok $false
             return ("$model could not read the image (HTTP $code): " + (Clip-Text $text 300) +
                     ". If it says the model has no vision, pick a vision model for the run.")
         }
@@ -566,6 +570,11 @@ function Invoke-LookAt {
             if ($o.message -and $o.message.content) { $answer = [string]$o.message.content }
             elseif ($o.choices -and $o.choices.Count -gt 0) { $answer = [string]$o.choices[0].message.content }
         }
+        $lu = Get-ModelUsageFields $o
+        Write-JobTokenUsage -A $A -Job $Job -Model $model -Provider $engine -Source 'vision' `
+            -PromptTokens $lu.prompt_tokens -CompletionTokens $lu.completion_tokens -CachedTokens $lu.cached_tokens `
+            -PromptChars $question.Length -CompletionChars $answer.Length `
+            -DurationMs $lookSw.ElapsedMilliseconds -Ok ([bool]$answer.Trim())
         if (-not $answer.Trim()) { return "$model returned nothing for that image" }
 
         $rel = $raw

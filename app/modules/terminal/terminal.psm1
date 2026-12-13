@@ -21,6 +21,13 @@ if (Test-Path -LiteralPath $script:HttpModule) {
     Import-Module $script:HttpModule -Force -DisableNameChecking -WarningAction SilentlyContinue
 }
 
+# Token/cost accounting (usage.psm1 at the app root): one JSONL row per
+# model call. A module is its own scope, so it imports it itself.
+$script:UsageModule = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'usage.psm1'
+if (Test-Path -LiteralPath $script:UsageModule) {
+    Import-Module $script:UsageModule -Force -DisableNameChecking -WarningAction SilentlyContinue
+}
+
 # Sessions in this process. Kept here rather than in $S so the module stays
 # importable on its own; the server exposes them through the routes below.
 $script:Sessions = [hashtable]::Synchronized(@{})
@@ -307,10 +314,19 @@ Reply with the number of the best option and nothing else.
         )
     } | ConvertTo-Json -Depth 6
 
+    $mudSw = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         $r = Invoke-RestMethod ($hostUrl.TrimEnd('/') + '/api/chat') -Method Post -Body $body -ContentType 'application/json' -TimeoutSec $Seconds
+        $mudSw.Stop()
         $text = [string]$r.message.content
         if (-not $text) { $text = [string]$r.message.thinking }
+        try {
+            $mu = Get-ModelUsageFields $r
+            [void](Write-TokenUsage -Model $Model -Provider 'ollama' -Source 'mud-choice' `
+                -PromptTokens $mu.prompt_tokens -CompletionTokens $mu.completion_tokens -CachedTokens $mu.cached_tokens `
+                -PromptChars $prompt.Length -CompletionChars $text.Length `
+                -DurationMs $mudSw.ElapsedMilliseconds -Ok ([bool]$text))
+        } catch { }
         $m = [regex]::Match($text, '\d+')
         if ($m.Success) {
             $n = [int]$m.Value
@@ -373,10 +389,19 @@ No preamble, no alternatives, no markdown.
         )
     } | ConvertTo-Json -Depth 6
 
+    $mudSw = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         $r = Invoke-RestMethod ($hostUrl.TrimEnd('/') + '/api/chat') -Method Post -Body $body -ContentType 'application/json' -TimeoutSec $Seconds
+        $mudSw.Stop()
         $text = [string]$r.message.content
         if (-not $text) { $text = [string]$r.message.thinking }
+        try {
+            $mu = Get-ModelUsageFields $r
+            [void](Write-TokenUsage -Model $Model -Provider 'ollama' -Source 'mud-advisor' `
+                -PromptTokens $mu.prompt_tokens -CompletionTokens $mu.completion_tokens -CachedTokens $mu.cached_tokens `
+                -PromptChars $prompt.Length -CompletionChars $text.Length `
+                -DurationMs $mudSw.ElapsedMilliseconds -Ok ([bool]$text))
+        } catch { }
         if ($text) { return $text.Trim() }
         # Some models still put the answer nowhere useful: say so, with the model name,
         # rather than an empty "ADVICE:" line that looks like a crash.

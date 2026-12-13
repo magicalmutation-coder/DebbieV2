@@ -18,6 +18,13 @@ if (Test-Path -LiteralPath $script:HttpModule) {
     Import-Module $script:HttpModule -Force -DisableNameChecking -WarningAction SilentlyContinue
 }
 
+# Token/cost accounting (usage.psm1 at the app root): one JSONL row per
+# model call. A module is its own scope, so it imports it itself.
+$script:UsageModule = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'usage.psm1'
+if (Test-Path -LiteralPath $script:UsageModule) {
+    Import-Module $script:UsageModule -Force -DisableNameChecking -WarningAction SilentlyContinue
+}
+
 $script:Data = $null
 $script:DataStamp = ''
 
@@ -813,12 +820,21 @@ Write one sentence, at most 30 words, saying what the viewer sees: light, weathe
             @{ role = 'user'; content = $prompt }
         )
     } | ConvertTo-Json -Depth 6
+    $artSw = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         $r = Invoke-RestMethod ($hostUrl.TrimEnd('/') + '/api/chat') -Method Post -Body $body -ContentType 'application/json' -TimeoutSec $Seconds
+        $artSw.Stop()
         $text = [string]$r.message.content
         if (-not $text) { $text = [string]$r.message.thinking }
         $text = ($text -replace '\s+', ' ').Trim()
         if ($text.Length -gt 400) { $text = $text.Substring(0, 400) }
+        try {
+            $au = Get-ModelUsageFields $r
+            [void](Write-TokenUsage -Model $model -Provider 'ollama' -Source 'atlas-art-prompt' `
+                -PromptTokens $au.prompt_tokens -CompletionTokens $au.completion_tokens -CachedTokens $au.cached_tokens `
+                -PromptChars $prompt.Length -CompletionChars $text.Length `
+                -DurationMs $artSw.ElapsedMilliseconds -Ok ([bool]$text))
+        } catch { }
         if (-not $text) { return [pscustomobject]@{ ok = $false; error = 'the model said nothing'; model = $model } }
         return [pscustomobject]@{ ok = $true; room = $name; model = $model; text = $text }
     } catch {

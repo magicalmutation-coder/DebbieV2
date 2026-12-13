@@ -28,6 +28,15 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $script:StatusPath = $Status
+
+# Token/cost accounting: bench calls are model calls too. usage.psm1 lives
+# at the app root, two folders up from modules\modellab.
+try {
+    $usageModule = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'usage.psm1'
+    if (Test-Path -LiteralPath $usageModule) {
+        Import-Module $usageModule -Force -DisableNameChecking -WarningAction SilentlyContinue
+    }
+} catch { }
 $script:Cancel = $false
 
 function Write-Status {
@@ -191,6 +200,13 @@ function Measure-Ollama {
     $inn = [int]$resp.prompt_eval_count
     if ($out -le 0) { $out = [int][Math]::Ceiling($content.Length / 4.0) }
     $tps = if ($evalMs -gt 0) { [Math]::Round($out / ($evalMs / 1000.0), 2) } else { 0 }
+    try {
+        [void](Write-TokenUsage -Model $Item.model -Provider $Item.engine -Source 'modellab-bench' `
+            -PromptTokens $(if ($inn -gt 0) { $inn } else { $null }) `
+            -CompletionTokens $(if ([int]$resp.eval_count -gt 0) { [int]$resp.eval_count } else { $null }) `
+            -PromptChars $Prompt.Length -CompletionChars $content.Length `
+            -DurationMs ([long]($loadMs + $promptMs + $evalMs)) -Ok ($out -gt 0))
+    } catch { }
 
     return @{
         ok       = ($out -gt 0)
@@ -236,6 +252,13 @@ function Measure-OpenAI {
     if ($out -le 0 -and $content) { $out = [int][Math]::Ceiling($content.Length / 4.0); $approx = $true }
     $sec = [Math]::Max(0.05, $sw.Elapsed.TotalSeconds)
     $tps = [Math]::Round($out / $sec, 2)
+    try {
+        $bu = Get-ModelUsageFields $resp
+        [void](Write-TokenUsage -Model $Item.model -Provider $Item.engine -Source 'modellab-bench' `
+            -PromptTokens $bu.prompt_tokens -CompletionTokens $bu.completion_tokens -CachedTokens $bu.cached_tokens `
+            -PromptChars $Prompt.Length -CompletionChars $content.Length `
+            -DurationMs $sw.ElapsedMilliseconds -Ok ($out -gt 0))
+    } catch { }
 
     return @{
         ok       = ($out -gt 0)

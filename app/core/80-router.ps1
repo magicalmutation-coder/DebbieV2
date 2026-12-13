@@ -1287,15 +1287,34 @@ function Invoke-AgentApi {
             $day[$d].tokensOut += $to
         }
 
+        $tokenUsage = $null
+        try { $tokenUsage = Get-TokenUsageSummary -Days $days } catch { }
         Send-JsonResponse $Ctx ([pscustomobject]@{
-            ok        = $true
-            days      = $days
-            runs      = $runs
-            tokensIn  = $totalIn
-            tokensOut = $totalOut
-            projects  = [object[]]@($proj.Values | Sort-Object -Property tokensIn -Descending)
-            perDay    = [object[]]@($day.Values | Sort-Object -Property day)
+            ok         = $true
+            days       = $days
+            runs       = $runs
+            tokensIn   = $totalIn
+            tokensOut  = $totalOut
+            projects   = [object[]]@($proj.Values | Sort-Object -Property tokensIn -Descending)
+            perDay     = [object[]]@($day.Values | Sort-Object -Property day)
+            tokenUsage = $tokenUsage
         })
+        return $true
+    }
+
+    if ($path -eq '/api/usage' -and $method -eq 'GET') {
+        # Per-turn token/cost totals from usage/token-usage.jsonl: daily,
+        # by model, by agent, by provider, by source. ?days=7 or 30.
+        $days = 7
+        try {
+            $q = [string]$Ctx.Request.QueryString['days']
+            if ($q) { $days = [math]::Max(1, [math]::Min(365, [int]$q)) }
+        } catch { }
+        try {
+            Send-JsonResponse $Ctx (Get-TokenUsageSummary -Days $days)
+        } catch {
+            Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $false; error = $_.Exception.Message }) 500
+        }
         return $true
     }
 

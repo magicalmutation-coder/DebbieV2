@@ -488,12 +488,19 @@ function Select-ToolGroupsByModel {
         options  = @{ temperature = 0; num_predict = 80 }
     } | ConvertTo-Json -Depth 8
 
+    $routerSw = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         $r = Invoke-RestMethod -Uri ($host_.TrimEnd('/') + '/api/chat') -Method Post `
             -Body $body -ContentType 'application/json' -TimeoutSec 20
     } catch { return $null }
+    $routerSw.Stop()
     $raw = ''
     try { $raw = [string]$r.message.content } catch { return $null }
+    $ru = Get-ModelUsageFields $r
+    Write-JobTokenUsage -Model $model -Provider 'ollama' -Source 'tool-router' `
+        -PromptTokens $ru.prompt_tokens -CompletionTokens $ru.completion_tokens -CachedTokens $ru.cached_tokens `
+        -PromptChars ($system.Length + $user.Length) -CompletionChars $raw.Length `
+        -DurationMs $routerSw.ElapsedMilliseconds -Ok ([bool]$raw)
     if (-not $raw) { return $null }
     try { $j = $raw | ConvertFrom-Json } catch { return $null }
 

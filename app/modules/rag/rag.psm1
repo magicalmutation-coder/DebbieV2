@@ -16,6 +16,13 @@ if (Test-Path -LiteralPath $script:HttpModule) {
     Import-Module $script:HttpModule -Force -DisableNameChecking -WarningAction SilentlyContinue
 }
 
+# Token/cost accounting (usage.psm1 at the app root): one JSONL row per
+# model call. A module is its own scope, so it imports it itself.
+$script:UsageModule = Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'usage.psm1'
+if (Test-Path -LiteralPath $script:UsageModule) {
+    Import-Module $script:UsageModule -Force -DisableNameChecking -WarningAction SilentlyContinue
+}
+
 $script:RagStop = @(
     'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'your', 'you', 'are', 'was', 'were',
     'have', 'has', 'had', 'not', 'but', 'can', 'will', 'would', 'should', 'could', 'what', 'when',
@@ -115,10 +122,19 @@ function Invoke-RagEmbedding {
     $model = [string](Get-RagSetting $A 'rag.model' 'nomic-embed-text')
     if (-not $host_.Trim() -or -not $model.Trim()) { return $null }
     if ($host_ -notmatch '^https?://') { $host_ = 'http://' + $host_ }
+    $ragSw = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         $body = ConvertTo-Json -Compress -InputObject @{ model = $model.Trim(); prompt = $Text }
         $r = Invoke-RestMethod -Uri ($host_.TrimEnd('/') + '/api/embeddings') -Method Post `
             -ContentType 'application/json' -Body $body -TimeoutSec 30
+        $ragSw.Stop()
+        try {
+            $eu = Get-ModelUsageFields $r
+            [void](Write-TokenUsage -Model $model.Trim() -Provider 'ollama' -Source 'rag-embedding' `
+                -PromptTokens $eu.prompt_tokens -CompletionTokens 0 -CachedTokens $eu.cached_tokens `
+                -PromptChars $Text.Length -DurationMs $ragSw.ElapsedMilliseconds `
+                -Ok ([bool]($r -and $r.embedding)))
+        } catch { }
         if ($r -and $r.embedding) { return @($r.embedding) }
     } catch { }
     return $null

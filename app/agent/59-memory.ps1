@@ -505,6 +505,7 @@ function Save-RunMemories {
     }
 
     $text = ''
+    $memSw = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         $client = [System.Net.Http.HttpClient]::new()
         $client.Timeout = [TimeSpan]::FromSeconds(60)
@@ -515,9 +516,15 @@ function Save-RunMemories {
         $resp = $client.SendAsync($req).GetAwaiter().GetResult()
         $raw = $resp.Content.ReadAsStringAsync().GetAwaiter().GetResult()
         $client.Dispose()
+        $memSw.Stop()
         $o = $null
         try { $o = $raw | ConvertFrom-Json } catch { }
         if ($o -and $o.choices -and $o.choices.Count -gt 0) { $text = [string]$o.choices[0].message.content }
+        $mu = Get-ModelUsageFields $o
+        Write-JobTokenUsage -A $A -Job $Job -Source 'memory-extract' `
+            -PromptTokens $mu.prompt_tokens -CompletionTokens $mu.completion_tokens -CachedTokens $mu.cached_tokens `
+            -PromptChars ($system.Length + $prompt.Length) -CompletionChars $text.Length `
+            -DurationMs $memSw.ElapsedMilliseconds -Ok ([bool]$text.Trim())
     } catch {
         return 0
     }
