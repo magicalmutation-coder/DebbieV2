@@ -202,7 +202,9 @@ function Get-TaskModel {
             $names = @()
             try { $names += @($e.models | ForEach-Object { [string]$_.name }) } catch { }
             try { $names += @($e.installed | ForEach-Object { [string]$_.name }) } catch { }
-            if ($names -and ($names -contains $Name)) { return $e }
+            # Tag-insensitive for the same reason as Get-EngineForModel:
+            # cloud lists 'gemma4:31b', API accepts 'gemma4', local lists 'gemma4'.
+            if ($names -and (($names -contains $Name) -or (@($names | ForEach-Object { ($_ -split ':')[0] }) -contains $Name))) { return $e }
         }
         return $null
     }

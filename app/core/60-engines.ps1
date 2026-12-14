@@ -370,7 +370,11 @@ function Get-EngineForModel {
         }
         foreach ($k in $keys) {
             foreach ($m in (Snapshot $S.Engines[$k].installed)) {
-                if ([string]$m.name -eq $Model) { return [string]$k }
+                # Tag-insensitive: Ollama Cloud lists 'gemma4:31b' but its API
+                # only accepts 'gemma4' (the tagged name 404s since 2026-12-14),
+                # while a local Ollama lists plain 'gemma4'. Without this the
+                # local engine always wins the match and cloud pins run local.
+                if ([string]$m.name -eq $Model -or ([string]$m.name -split ':')[0] -eq $Model) { return [string]$k }
             }
         }
     } catch { }
