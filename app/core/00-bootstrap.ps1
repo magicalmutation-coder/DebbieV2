@@ -78,6 +78,11 @@ if (Test-Path -LiteralPath $script:McpModulePath) {
     Import-Module $script:McpModulePath -Force -DisableNameChecking -WarningAction SilentlyContinue
 }
 
+$script:McpServerModulePath = Join-Path $script:AppRoot 'mcp-server.psm1'
+if (Test-Path -LiteralPath $script:McpServerModulePath) {
+    Import-Module $script:McpServerModulePath -Force -DisableNameChecking -WarningAction SilentlyContinue
+}
+
 $script:SandboxModulePath = Join-Path $script:AppRoot 'sandbox.psm1'
 if (Test-Path -LiteralPath $script:SandboxModulePath) {
     Import-Module $script:SandboxModulePath -Force -DisableNameChecking -WarningAction SilentlyContinue
