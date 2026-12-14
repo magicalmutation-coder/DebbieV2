@@ -193,6 +193,40 @@ function Set-DeclaredContext {
     } catch { }
 }
 
+
+function Limit-AutomatedTranscript {
+    # One persistent run per automated task (Glyn, 2026-12-14): reuse must not
+    # recreate the 70k-token transcript that broke Debbie on 2026-12-12. Before
+    # reopening, shrink what is kept: long tool results are truncated in place
+    # (the run already acted on them), and Add-AgentJobTurn is called with
+    # -KeepTurns 2 so only the last two turns ride along, summarised before that.
+    param($Job)
+    try {
+        foreach ($m in @($Job.messages)) {
+            if ([string]$m.role -eq 'tool' -and $m.content -is [string] -and $m.content.Length -gt 4000) {
+                $m.content = $m.content.Substring(0, 4000) + "`n[truncated: automated run history]"
+            }
+        }
+        while ($Job.steps.Count -gt 60) { $Job.steps.RemoveAt(0) }
+        $Job.liveThink = ''
+    } catch { }
+}
+
+function Find-ScheduleRun {
+    # The one run that owns a schedule title, via routines-state. Returns the
+    # job or $null. A new run is spawned only when this finds nothing.
+    param($S, [string]$Key)
+    try {
+        $rs = Read-RoutineState $S
+        $pe = $rs.PSObject.Properties[$Key]
+        if ($pe -and $pe.Value -and [string]$pe.Value.jobId) {
+            $prev = Get-AgentJob $S.Agent ([string]$pe.Value.jobId)
+            if ($prev -and [string]$prev.schedule -eq $Key) { return $prev }
+        }
+    } catch { }
+    return $null
+}
+
 function Start-AgentJob {
     param($S, $Body)
 
@@ -356,6 +390,32 @@ function Start-AgentJob {
         } catch { }
     }
 
+    # Automated callers (watchers) name their schedule: they join that task's
+    # one persistent run instead of stacking a new run per wake. Already
+    # running means the wake is already being handled - return that run.
+    $scheduleKey = ''
+    if ($Body -and $Body.schedule) { $scheduleKey = ([string]$Body.schedule).Trim() }
+    if ($scheduleKey) {
+        $prevRun = Find-ScheduleRun $S $scheduleKey
+        if ($prevRun) {
+            if ([string]$prevRun.status -in @('running', 'queued')) { return $prevRun }
+            Limit-AutomatedTranscript $prevRun
+            [void](Add-AgentJobTurn -A $S.Agent -Job $prevRun -Objective $objective -KeepTurns 2)
+            $prevRun.model = $model
+            $prevRun.engine = $engineName
+            if ($project) { $prevRun.project = $project }
+            if ($Body.toolScope) { $prevRun.toolScope = [string]$Body.toolScope }
+            Set-DeclaredContext $S $prevRun ([string]$prevRun.engine)
+            Start-AgentJobRun $S $prevRun
+            try {
+                $rs = Read-RoutineState $S
+                $rs | Add-Member -NotePropertyName $scheduleKey -NotePropertyValue ([pscustomobject]@{ lastAt = (Now-Sec); status = 'running'; jobId = [string]$prevRun.id }) -Force
+                Save-RoutineState $S $rs
+            } catch { }
+            return $prevRun
+        }
+    }
+
     $job = New-AgentJob -A $S.Agent -Objective $objective -Model $model -Engine $engineName `
         -Host_ $host_ -ApiKey ([string]$S.Engines[$engineName].apiKey) -System $system -MaxSteps $maxSteps -MaxSeconds $maxSeconds `
         -Attachments $attachments -AutoApprove $autoApprove -Goal $goal -Project $project `
@@ -410,6 +470,14 @@ function Start-AgentJob {
         try { [void](Set-JobLibraryEntry -A $S.Agent -Id $job.id -Project $project -Folder ([string]$job.workDir)) } catch { }
     }
 
+    if ($scheduleKey) {
+        $job.schedule = $scheduleKey
+        try {
+            $rs = Read-RoutineState $S
+            $rs | Add-Member -NotePropertyName $scheduleKey -NotePropertyValue ([pscustomobject]@{ lastAt = (Now-Sec); status = 'running'; jobId = [string]$job.id }) -Force
+            Save-RoutineState $S $rs
+        } catch { }
+    }
     Start-AgentJobRun $S $job
 
     # Remember the choice so the picker opens on it next time.
@@ -793,21 +861,21 @@ function Invoke-AgentScheduler {
             # eventually exceeds the model's context and every tick fails at
             # step 1 (Debbie, 2026-12-12: 71k tokens into a 32k model). Past
             # the bound, start a fresh run; the old transcript stays in the list.
-            $prevMsgs = 0; $prevCtx = 0
-            if ($prev) { try { $prevMsgs = @($prev.messages).Count; $prevCtx = [int]$prev.contextUsed } catch { } }
-            if ($prev -and [string]$prev.schedule -eq $key -and $prevMsgs -le 12 -and $prevCtx -lt 24000) {
+            if ($prev -and [string]$prev.schedule -eq $key) {
+                Limit-AutomatedTranscript $prev
                 # Reopen: the objective of this tick is one more user turn on the
                 # same transcript. Model and engine follow the current settings, so
                 # changing Models by task still takes effect.
-                [void](Add-AgentJobTurn -A $S.Agent -Job $prev -Objective $objective)
+                [void](Add-AgentJobTurn -A $S.Agent -Job $prev -Objective $objective -KeepTurns 2)
                 $prev.model = $model
                 $prev.engine = $engineName
                 Set-DeclaredContext $S $prev ([string]$prev.engine)
+                if ([string]$routine.project) { $prev.project = [string]$routine.project }
                 $job = $prev
                 # A run created before routines were filed under Automated is still
                 # sitting in Unsorted; reopening it must move it, not preserve the
                 # mistake for ever.
-                if (-not [string]$job.project) { $job.project = $routineProject }
+                $job.project = $routineProject
                 try { Write-MonitorLog ('schedule ' + $key + ': continuing ' + $job.id + ' (' + (@($job.messages).Count) + ' messages)') } catch { }
             } else {
                 # A routine runs under the Automated project, so the run list keeps
@@ -1679,16 +1747,15 @@ function Invoke-AgentApi {
                 Send-JsonResponse $Ctx ([pscustomobject]@{ ok = $true; id = $prev.id; running = $true; note = 'already running - this run was not started twice' })
                 return $true
             }
-            $prevMsgs = 0; $prevCtx = 0
-            if ($prev) { try { $prevMsgs = @($prev.messages).Count; $prevCtx = [int]$prev.contextUsed } catch { } }
-            if ($prev -and [string]$prev.schedule -eq $name -and $prevMsgs -le 12 -and $prevCtx -lt 24000) {
-                [void](Add-AgentJobTurn -A $S.Agent -Job $prev -Objective ([string]$routine.objective))
+            if ($prev -and [string]$prev.schedule -eq $name) {
+                Limit-AutomatedTranscript $prev
+                [void](Add-AgentJobTurn -A $S.Agent -Job $prev -Objective ([string]$routine.objective) -KeepTurns 2)
                 $prev.model = $model
                 $prev.engine = $engineName
                 Set-DeclaredContext $S $prev ([string]$prev.engine)
                 $job = $prev
             } else {
-                $autoProject = $(if ($pinMember) { '' } else { 'Automated' })
+                $autoProject = $(if ($pinMember) { '' } elseif ([string]$routine.project) { [string]$routine.project } else { 'Automated' })
                 $job = New-AgentJob -A $S.Agent -Objective ([string]$routine.objective) -Model $model -Engine $engineName `
                     -Host_ ([string]$S.Engines[$engineName].host) -ApiKey ([string]$S.Engines[$engineName].apiKey) -System $sys `
                     -MaxSteps 16 -MaxSeconds 900 -AutoApprove ([bool]$S.Yolo) `
