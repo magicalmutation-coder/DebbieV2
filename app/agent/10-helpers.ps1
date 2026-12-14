@@ -185,6 +185,15 @@ function Get-TaskModel {
                 installed = @($_.Value.installed)
             }
         })
+        # Active backend first: a model name can exist on two engines
+        # ('gemma4' on laptop Ollama and Ollama Cloud); the configured
+        # backend is the operator's choice and must win the tie.
+        $backend = ''
+        try { $backend = [string]$A.Settings.Backend } catch { }
+        if (-not $backend) { try { $backend = [string]$A.Settings.Config['engine.backend'] } catch { } }
+        if ($backend) {
+            $engines = @($engines | Sort-Object @{ Expression = { if ($_.name -eq $backend) { 0 } else { 1 } } })
+        }
     } catch { }
     function Find-Installed {
         param([string]$Name)

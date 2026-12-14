@@ -494,6 +494,14 @@ function Add-AgentJobTurn {
         while ($Job.steps.Count -gt 300) { $Job.steps.RemoveAt(0) }
     } catch { }
 
+    # A routine reopens with the same objective every tick; keeping every copy
+    # grows the transcript for nothing. Drop earlier identical user turns,
+    # keeping the fresh one appended below.
+    for ($i = $msgs.Count - 1; $i -ge 0; $i--) {
+        if ([string]$msgs[$i].role -eq 'user' -and [string]$msgs[$i].content -eq $Objective) {
+            $msgs.RemoveAt($i)
+        }
+    }
     $msgs.Add(@{ role = 'user'; content = $Objective })
     $Job.objective = $Objective
     $Job.status = 'queued'

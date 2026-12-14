@@ -360,7 +360,15 @@ function Get-EngineForModel {
 
     if (-not $Model) { return $Fallback }
     try {
-        foreach ($k in @($S.Engines.Keys)) {
+        # The active backend wins ties: 'gemma4' exists on both the laptop
+        # Ollama and Ollama Cloud, and hashtable order sent cloud-pinned
+        # routines to the laptop (fan, and down when it sleeps).
+        $keys = @($S.Engines.Keys)
+        $backend = [string]$S.Backend
+        if ($backend -and $keys -contains $backend) {
+            $keys = @($backend) + @($keys | Where-Object { $_ -ne $backend })
+        }
+        foreach ($k in $keys) {
             foreach ($m in (Snapshot $S.Engines[$k].installed)) {
                 if ([string]$m.name -eq $Model) { return [string]$k }
             }
