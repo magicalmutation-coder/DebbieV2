@@ -496,7 +496,10 @@ function Invoke-HttpRequest {
             '/api/modules/agentlink/inbox',
             '/api/modules/agentlink/discover',
             '/api/modules/agentlink/pair'))
-        if (-not $guestApi -and -not $publicPlayer -and -not $agentLinkInbox -and -not (Test-RequestAuth $Ctx $S)) {
+        # MCP server: remote client has no dashboard session; PA_MCP_TOKEN
+        # bearer check in the handler is fail-closed (503 unset, 401 wrong).
+        $mcpServer = ($method -eq 'POST' -and $path -eq '/mcp')
+        if (-not $guestApi -and -not $publicPlayer -and -not $agentLinkInbox -and -not $mcpServer -and -not (Test-RequestAuth $Ctx $S)) {
             if ($path -like '/api/*' -or $path -eq '/events') {
                 Send-JsonResponse $Ctx ([pscustomobject]@{ error = 'unauthorised - sign in at /login' }) 401
             } else {
@@ -3603,7 +3606,7 @@ function Invoke-HttpRequest {
             return
         }
 
-        if ($path -like '/api/agent*' -or $path -like '/api/store*' -or $path -like '/api/tools*' -or $path -like '/api/providers*') {
+        if ($path -eq '/mcp' -or $path -like '/api/agent*' -or $path -like '/api/store*' -or $path -like '/api/tools*' -or $path -like '/api/providers*') {
             # Agent paths are ours; an unknown one is a 404 here, not something
             # to forward to the model server.
             if (-not (Invoke-AgentApi $Ctx $S)) {

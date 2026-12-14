@@ -55,6 +55,12 @@ if (Test-Path -LiteralPath $script:McpModulePath) {
     Import-Module $script:McpModulePath -Force -DisableNameChecking -WarningAction SilentlyContinue
 }
 
+# MCP server (mirror of the client): protocol core + HTTP payload handler.
+$script:McpServerModulePath = Join-Path $script:AppRoot 'mcp-server.psm1'
+if (Test-Path -LiteralPath $script:McpServerModulePath) {
+    Import-Module $script:McpServerModulePath -Force -DisableNameChecking -WarningAction SilentlyContinue
+}
+
 # Python apps: a job runspace dispatches a papy tool with Invoke-PyAppTool, which
 # lives here, and the tool list is built from GET /tools (papy\docs\CONTRACT.md).
 $script:PyAppsModulePath = Join-Path $script:AppRoot 'python-apps.psm1'

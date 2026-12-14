@@ -1137,6 +1137,23 @@ function Invoke-AgentApi {
     $path = $Ctx.Request.Url.AbsolutePath
     $method = $Ctx.Request.HttpMethod
 
+    # MCP server over HTTP: stateless JSON-RPC POST, bearer PA_MCP_TOKEN,
+    # fail-closed (503) when the token is unset. Exempt from dashboard
+    # session auth in 90-auth.ps1; the token is the credential.
+    if ($path -eq '/mcp' -and $method -eq 'POST') {
+        $reader = [System.IO.StreamReader]::new($Ctx.Request.InputStream, [System.Text.Encoding]::UTF8)
+        try { $raw = $reader.ReadToEnd() } finally { $reader.Dispose() }
+        $handlers = New-McpAgentHandlers $S.Agent
+        $r = Invoke-McpHttpPayload -Text $raw -AuthorizationHeader ([string]$Ctx.Request.Headers['Authorization']) -ListTools $handlers.ListTools -CallTool $handlers.CallTool
+        $bytes = [System.Text.Encoding]::UTF8.GetBytes([string]$r.body)
+        $Ctx.Response.StatusCode = [int]$r.status
+        $Ctx.Response.ContentType = 'application/json'
+        $Ctx.Response.ContentLength64 = $bytes.Length
+        $Ctx.Response.OutputStream.Write($bytes, 0, $bytes.Length)
+        $Ctx.Response.OutputStream.Close()
+        return $true
+    }
+
     if ($path -eq '/api/agent/mcp/start' -and $method -eq 'POST') {
         try { Initialize-Mcp $S.Agent } catch { }
         Send-JsonResponse $Ctx (Get-McpStatus $S.Agent)
