@@ -792,6 +792,8 @@ function Get-AgentJobView {
         depth       = [int]$Job.depth
         crew        = [string]$Job.crew
         crewName    = [string]$Job.crewName
+        toolScope   = [string]$Job.toolScope
+        toolGroups  = [string]$Job.toolGroups
         trimmed     = [int]$Job.trimmed
         contextLimit = [int]$Job.contextLimit
         contextUsed = [int]$Job.contextUsed

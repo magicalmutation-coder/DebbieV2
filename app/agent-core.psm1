@@ -23,6 +23,7 @@ Export-ModuleMember -Function @(
     # route swallowed "term not recognised" - the picker appeared to work and did
     # nothing at all.
     'Get-ToolScope', 'Resolve-ToolScope', 'Get-ToolScopeDefault',
+    'Get-ToolGroup', 'Get-ToolTreeData', 'ConvertTo-ToolGroupList',
     'Get-ChatToolScope', 'Set-ChatToolScope', 'Write-ToolRouteLog',
     'Request-Approval', 'Clip-Text',
     'Get-AgentJobFile', 'ConvertFrom-AgentJobFile',

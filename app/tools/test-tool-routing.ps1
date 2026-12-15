@@ -96,6 +96,31 @@ Check 'auto takes everything' (Test-ToolInScope 'fs_read' @()) $true
 Check 'blank entry is unrestricted' (Test-ToolInScope 'games_tick' @('')) $true
 Check 'blank plus a real family still filters' (Test-ToolInScope 'fs_read' @('', 'web')) $false
 
+"== tool tree =="
+$crew = @(
+    [pscustomobject]@{ slug = 'coder'; name = 'Coder'; role = 'Coding'; avatar = 'robot'; enabled = $true }
+    [pscustomobject]@{ slug = 'comms'; name = 'Comms'; role = 'Mail'; avatar = 'thief'; enabled = $true; toolScope = 'mail' }
+    [pscustomobject]@{ slug = 'talker'; name = 'Talker'; role = 'Words'; avatar = 'bard'; enabled = $false; toolGroups = 'web, memory' }
+)
+$tree = Get-ToolTreeData -Tools $fake -Crew $crew
+Check 'tree tool count' $tree.counts.tools $fake.Count
+Check 'tree always has discovery' (@($tree.always) -contains 'tools_search') $true
+$files = @($tree.families | Where-Object { $_.id -eq 'files' })[0]
+Check 'tree files count' $files.count 3
+Check 'tree coder on files (inferred)' (@($files.agents | ForEach-Object { $_.slug }) -contains 'coder') $true
+$mail = @($tree.families | Where-Object { $_.id -eq 'mail' })[0]
+Check 'tree comms on mail (scope)' (@($mail.agents | Where-Object { $_.slug -eq 'comms' })[0].basis) 'scope'
+$web = @($tree.families | Where-Object { $_.id -eq 'web' })[0]
+Check 'tree talker on web (grants)' (@($web.agents | Where-Object { $_.slug -eq 'talker' })[0].basis) 'grants'
+Check 'tree grants parsed' ((ConvertTo-ToolGroupList 'web, memory ,web') -join ',') 'web,memory'
+$other = @($tree.families | Where-Object { $_.id -eq 'other' })[0]
+Check 'tree other is visible' $other.count 1
+$mailScope = @($tree.scopes | Where-Object { $_.id -eq 'mail' })[0]
+Check 'tree mail scope names comms' (@($mailScope.agents) -contains 'comms') $true
+# mail family (2) + the always tools present in the fake list (tools_search,
+# tools_run, time; http_request is not in it)
+Check 'tree mail scope tool count' $mailScope.tools 5
+
 ""
 if ($fail -gt 0) { "FAILED: $fail check(s)"; exit 1 }
 "all checks passed"

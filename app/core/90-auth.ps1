@@ -1728,6 +1728,11 @@ function Invoke-HttpRequest {
                         role    = [string]$e.role
                         voice   = [string]$e.voice
                         model   = [string]$e.model
+                        # Absent means keep what is on disk (an older tab
+                        # must not wipe a pin/grant); empty means clear it.
+                        engine     = $(if ($null -ne $e.engine) { [string]$e.engine } elseif ($prev) { [string]$prev.engine } else { '' })
+                        toolScope  = $(if ($null -ne $e.toolScope) { [string]$e.toolScope } elseif ($prev) { [string]$prev.toolScope } else { '' })
+                        toolGroups = $(if ($null -ne $e.toolGroups) { [string]$e.toolGroups } elseif ($prev) { [string]$prev.toolGroups } else { '' })
                         blurb   = [string]$e.blurb
                         handles = [string]$e.handles
                         brief   = [string]$e.brief

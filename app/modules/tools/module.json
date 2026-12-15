@@ -1,8 +1,8 @@
 {
   "name": "tools",
   "label": "Tools",
-  "description": "Every tool the agent can call, where it comes from, whether it is configured, who depends on it, and the policy for each: allow, ask or deny. This is the page that answers 'why did it use that' and 'why did it refuse'.",
-  "version": "1.0",
+  "description": "Every tool the agent can call, as a visual tree (family > source app > tool) with counts, the scope/routing rules, and the crew avatars that handle each branch - click a face to fine-tune that agent (persona, model/provider, scope/grants, on/off) in place. Policy per tool: allow, ask or deny.",
+  "version": "1.1",
   "enabledByDefault": true,
   "category": "Config",
   "symbol": "skills",
@@ -12,8 +12,16 @@
   "help": {
     "steps": [
       [
-        "What it shows",
-        "One row per tool: the app that provides it (or core), the policy in force, whether it is configured, and whether a routine or runbook names it."
+        "The tree",
+        "Family branches (files, mail, games...) expand to the source app, then the tools. Counts, scopes containing the family, and denied/not-configured totals are on each branch. List view is the old flat table."
+      ],
+      [
+        "Scope and routing",
+        "Scope is what a chat is for, decided once; routing picks at most a few families per turn inside an auto scope from the request's words, with no model call. tools_search, tools_run, time and http_request always survive, so a misroute costs one search rather than a capability. Click a scope chip to see only what it offers."
+      ],
+      [
+        "Faces on branches",
+        "Crew avatars show who handles a family - by explicit family grants, their tool scope, their app, or (labelled inferred) their role. Click a face to edit persona, model/provider, scope/grants and enabled in place; saving persists to the crew roster (the same POST /api/crew as Settings > Crew) and new runs see it. Grants/scope are enforced on that agent's runs."
       ],
       [
         "Policy",
@@ -27,11 +35,15 @@
     "fixes": [
       [
         "A tool is refused and I did not deny it",
-        "Unattended runs (schedules) refuse irreversible tools by design: fs_delete, shell, install_tool, http_request, ssh_exec, cred_secret, cred_totp."
+        "Unattended runs (schedules) refuse irreversible tools by design: fs_delete, shell, install_tool, http_request, ssh_exec, cred_secret, cred_totp. A crew run also refuses tools outside its scope/grants - check the agent's face on the tree."
       ],
       [
         "I denied a tool and a routine broke",
         "The row says which routines and runbooks name it; allow it again, or remove it from that routine's objective."
+      ],
+      [
+        "A tool sits in Other (unclassified)",
+        "No prefix or explicit entry in agent/29-toolgroups.ps1 claims it yet. It is still reachable by tools_search; add a prefix/explicit entry to classify it."
       ]
     ]
   }

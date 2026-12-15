@@ -779,3 +779,231 @@ function Clear-ToolSchemaCache {
     $script:ToolSchemaCacheAt = [datetime]::MinValue
     $script:ToolSchemaGeneration = $script:ToolSchemaGeneration + 1
 }
+
+
+# ---- the visible tree -------------------------------------------------------
+# Get-ToolTreeData is the read model behind the Tools pane's tree view
+# (modules\tools\tools.html, served in /api/tools as `tree`). It is derived,
+# never stored: families come from the spec table above, scopes from
+# $script:ToolScopes, and the crew avatars on a branch come from, in order,
+# a member's explicit toolGroups grants, its toolScope, the app that created
+# it (`from` - its own app's tools), or a small slug->family inference for the
+# starting crew. Inference is display only; only grants/scope change what a
+# crew run is offered (agent\63-crew.ps1 New-CrewJob, agent\70-model.ps1).
+
+function ConvertTo-ToolGroupList {
+    # "files, shell ,git" (or an array) -> @('files','shell','git').
+    param($Value)
+    $out = @()
+    foreach ($part in @($Value)) {
+        foreach ($p in (([string]$part) -split ',')) {
+            $id = $p.Trim().ToLowerInvariant()
+            if ($id -and ($out -notcontains $id)) { $out += $id }
+        }
+    }
+    return @($out)
+}
+
+function Get-ToolTreeData {
+    param($Tools, $Crew = @())
+
+    $rows = @(@($Tools) | Where-Object { $_ -and [string]$_.name })
+    $groupOf = @{}
+    foreach ($t in $rows) { $groupOf[[string]$t.name] = (Get-ToolGroup ([string]$t.name)) }
+
+    # Display-only inference for members with no grant/scope of their own.
+    $inferred = @{
+        coder     = @('files', 'shell', 'git')
+        comms     = @('mail', 'comms')
+        talker    = @('agent', 'memory')
+        organiser = @('home', 'mail')
+        recon     = @('web', 'browser', 'memory')
+        sentinel  = @('security', 'system')
+        pentest   = @('security', 'system')
+        ops       = @('system', 'docker', 'shell')
+        weather   = @('home')
+        gamer     = @('games', 'world')
+        dawn      = @('security', 'system')
+        home      = @('home')
+        investor  = @('money')
+        tls       = @('security', 'system')
+    }
+    # Tools that belong unambiguously to one specialist (mirrors the short
+    # list in Get-CrewToolOwner, agent\63-crew.ps1) - these get that bot's
+    # avatar on the tool itself, not just on the branch.
+    $owners = @(
+        @{ slug = 'weather';   tools = @('weather', 'weather_now', 'weather_forecast', 'weather_wind') }
+        @{ slug = 'comms';     tools = @('wa_', 'mail_') }
+        @{ slug = 'organiser'; tools = @('calendar_') }
+        @{ slug = 'gamer';     tools = @('mud_', 'term_') }
+        @{ slug = 'recon';     tools = @('web_search', 'web_fetch') }
+        @{ slug = 'sentinel';  tools = @('vuln_scan', 'nmap_scan') }
+        @{ slug = 'pentest';   tools = @('vuln_scan', 'nmap_scan') }
+    )
+
+    $agents = @()
+    $agentFamilies = @{}
+    $agentBasis = @{}
+    $crewSlugs = @{}
+    foreach ($m in @($Crew)) {
+        if (-not $m) { continue }
+        $slug = ([string]$m.slug).Trim().ToLowerInvariant()
+        if (-not $slug) { continue }
+        $crewSlugs[$slug] = $true
+        $grants = @(ConvertTo-ToolGroupList $m.toolGroups)
+        $scopeId = ([string]$m.toolScope).Trim().ToLowerInvariant()
+        $families = @()
+        $basis = 'inferred'
+        if ($grants.Count) {
+            $families = $grants
+            $basis = 'grants'
+        } elseif ($scopeId -and $scopeId -ne 'auto') {
+            $s = Get-ToolScope $scopeId
+            if ($s) { $families = @($s.groups); $basis = 'scope' }
+        } elseif ($scopeId -eq 'auto') {
+            # Routed per turn across every family: naming it on every branch
+            # would be noise, so it is listed under the auto scope instead.
+            $basis = 'auto'
+        } else {
+            if ($inferred.ContainsKey($slug)) { $families = @($inferred[$slug]) }
+            $from = [string]$m.from
+            if ($from) {
+                foreach ($t in $rows) {
+                    if ([string]$t.source -eq $from) {
+                        $g = $groupOf[[string]$t.name]
+                        if ($families -notcontains $g) { $families += $g }
+                    }
+                }
+                if ($families.Count) { $basis = 'app' }
+            }
+        }
+        $agentFamilies[$slug] = @($families)
+        $agentBasis[$slug] = $basis
+        $agents += [pscustomobject]@{
+            slug       = $slug
+            name       = [string]$m.name
+            role       = [string]$m.role
+            avatar     = [string]$m.avatar
+            model      = [string]$m.model
+            engine     = [string]$m.engine
+            enabled    = $(if ($null -ne $m.enabled) { [bool]$m.enabled } else { $true })
+            from       = [string]$m.from
+            toolScope  = $scopeId
+            toolGroups = ($grants -join ',')
+            families   = [string[]]@($families)
+            basis      = $basis
+        }
+    }
+
+    $familyIds = @($script:ToolGroupSpecs | ForEach-Object { $_.id })
+    foreach ($extra in @('mcp', 'other')) {
+        $present = @($rows | Where-Object { $groupOf[[string]$_.name] -eq $extra }).Count -gt 0
+        $granted = $false
+        foreach ($slug in @($agentFamilies.Keys)) {
+            if (@($agentFamilies[$slug]) -contains $extra) { $granted = $true }
+        }
+        if ($present -or $granted) { $familyIds += $extra }
+    }
+
+    $familiesOut = @()
+    foreach ($fid in $familyIds) {
+        $spec = Get-ToolGroupSpec $fid
+        $toolsOut = @()
+        foreach ($t in @($rows | Where-Object { $groupOf[[string]$_.name] -eq $fid } | Sort-Object -Property name)) {
+            $name = [string]$t.name
+            $source = [string]$t.source
+            if (-not $source) { $source = 'core' }
+            $toolAgents = @()
+            foreach ($a in $agents) {
+                if ($a.from -and $a.from -eq $source -and ($toolAgents -notcontains $a.slug)) {
+                    $toolAgents += $a.slug
+                }
+            }
+            foreach ($o in $owners) {
+                if (-not $crewSlugs.ContainsKey($o.slug)) { continue }
+                foreach ($pat in @($o.tools)) {
+                    $hit = ([string]$pat -eq $name) -or (([string]$pat).EndsWith('_') -and $name.StartsWith([string]$pat))
+                    if ($hit -and ($toolAgents -notcontains $o.slug)) { $toolAgents += $o.slug }
+                }
+            }
+            $toolsOut += [pscustomobject]@{
+                name        = $name
+                group       = $fid
+                source      = $source
+                policy      = [string]$t.policy
+                declared    = [string]$t.declared
+                overridden  = [bool]$t.overridden
+                configured  = $(if ($null -ne $t.configured) { [bool]$t.configured } else { $true })
+                why         = [string]$t.why
+                usedBy      = [string[]]@(@($t.usedBy) | Where-Object { $_ })
+                description = [string]$t.description
+                always      = [bool]($script:ToolScopeAlways -contains $name)
+                agents      = [string[]]@($toolAgents)
+            }
+        }
+        $branchAgents = @()
+        foreach ($a in $agents) {
+            if (@($agentFamilies[$a.slug]) -contains $fid) {
+                $branchAgents += [pscustomobject]@{
+                    slug = $a.slug; name = $a.name; avatar = $a.avatar
+                    enabled = $a.enabled; basis = $agentBasis[$a.slug]
+                }
+            }
+        }
+        $inScopes = @()
+        foreach ($s in $script:ToolScopes) {
+            if (@($s.groups) -contains $fid) { $inScopes += [string]$s.id }
+        }
+        $familiesOut += [pscustomobject]@{
+            id          = $fid
+            title       = $(if ($spec) { [string]$spec.title } elseif ($fid -eq 'mcp') { 'MCP servers' } else { 'Other (unclassified)' })
+            description = $(if ($spec) { [string]$spec.description } elseif ($fid -eq 'mcp') { 'Tools advertised by connected MCP servers; each server is namespaced mcp__<server>__<tool>' } else { 'No prefix or explicit entry in agent\29-toolgroups.ps1 claims these yet - reachable by tools_search, and a visible gap to classify' })
+            keywords    = [string[]]@(if ($spec) { @($spec.keywords) } else { @() })
+            prefixes    = [string[]]@(if ($spec) { @($spec.prefixes) } else { @() })
+            scopes      = [string[]]@($inScopes)
+            count       = $toolsOut.Count
+            configured  = @($toolsOut | Where-Object { $_.configured }).Count
+            denied      = @($toolsOut | Where-Object { $_.policy -eq 'deny' }).Count
+            agents      = [object[]]@($branchAgents)
+            tools       = [object[]]@($toolsOut)
+        }
+    }
+
+    $scopesOut = @()
+    foreach ($s in $script:ToolScopes) {
+        $groups = @($s.groups)
+        $n = 0
+        foreach ($t in $rows) {
+            $name = [string]$t.name
+            if (-not $groups.Count -or ($script:ToolScopeAlways -contains $name) -or ($groups -contains $groupOf[$name])) { $n++ }
+        }
+        $scopeAgents = @()
+        foreach ($a in $agents) { if ($a.toolScope -eq [string]$s.id) { $scopeAgents += $a.slug } }
+        $scopesOut += [pscustomobject]@{
+            id          = [string]$s.id
+            description = [string]$s.description
+            groups      = [string[]]@($groups)
+            tools       = $n
+            agents      = [string[]]@($scopeAgents)
+        }
+    }
+
+    return [pscustomobject]@{
+        always  = [string[]]@($script:ToolScopeAlways)
+        routing = [pscustomobject]@{
+            enabled   = [bool](Test-ToolRoutingEnabled)
+            maxGroups = (Get-ToolRoutingLimit -Name 'DEBBIE_MAX_TOOL_GROUPS_PER_REQUEST' -Default 4 -Max 10)
+            note      = 'Scope is decided once for a chat/run; routing then picks at most maxGroups families per turn inside an auto scope, from the words of the request, with no model call. The always tools survive every filter, so a misroute costs one tools_search call rather than a capability.'
+        }
+        counts  = [pscustomobject]@{
+            tools    = $rows.Count
+            families = $familiesOut.Count
+            scopes   = $scopesOut.Count
+            agents   = $agents.Count
+            other    = @($rows | Where-Object { $groupOf[[string]$_.name] -eq 'other' }).Count
+        }
+        scopes   = [object[]]@($scopesOut)
+        families = [object[]]@($familiesOut)
+        agents   = [object[]]@($agents)
+    }
+}

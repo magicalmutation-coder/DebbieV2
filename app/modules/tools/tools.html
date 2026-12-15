@@ -5,41 +5,100 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tools</title>
 <link rel="stylesheet" href="/assets/theme.css">
+<script src="/assets/embed.js"></script>
 <style>
   body{margin:0;padding:18px 20px 32px;font:13px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
-       background:var(--bg,#0b1118);color:var(--ink,#dbe7f3)}
+       background:var(--bg,#0b1118);color:var(--ink,var(--txt,#dbe7f3))}
   h1{font-size:16px;margin:0 0 2px}
-  .sub{color:var(--muted,#8aa0b4);margin-bottom:14px}
+  .sub{color:var(--muted,var(--dim,#8aa0b4));margin-bottom:12px;max-width:980px}
   .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-  input[type=search],select{background:#0f1a24;color:inherit;border:1px solid #22303c;border-radius:8px;
+  input[type=search],input[type=text],select,textarea{background:#0f1a24;color:inherit;border:1px solid #22303c;border-radius:8px;
        padding:6px 9px;font:inherit}
   input[type=search]{min-width:220px}
-  .pill{padding:2px 8px;border-radius:999px;font-size:11px;border:1px solid #24333f;color:#9fb4c7}
+  button{background:#0f1a24;color:inherit;border:1px solid #22303c;border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer}
+  button:hover{border-color:rgba(34,211,238,.45)}
+  button.on{border-color:var(--cyan,#22d3ee);color:var(--cyan,#22d3ee)}
+  .pill{padding:2px 8px;border-radius:999px;font-size:11px;border:1px solid #24333f;color:#9fb4c7;white-space:nowrap}
   .pill.ok{border-color:#1f6f4a;color:#8ee6b4}
   .pill.bad{border-color:#7a3b3b;color:#f3a6a6}
   .pill.warn{border-color:#6b5a20;color:#e7d08a}
+  .pill.scope{border-color:#2c4a63;color:#9fd3ee}
   .row{display:grid;grid-template-columns:minmax(170px,1.1fr) 90px minmax(90px,110px) minmax(0,2fr) auto;
        gap:10px;align-items:center;padding:8px 10px;border-bottom:1px solid #17232e}
   .row:hover{background:#0f1a24}
   .name{font-weight:600;word-break:break-word}
-  .src,.meta{color:var(--muted,#8aa0b4);font-size:12px}
+  .src,.meta{color:var(--muted,var(--dim,#8aa0b4));font-size:12px}
   .desc{color:#b9c9d8;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .acts{display:flex;gap:6px;align-items:center}
-  .counts{display:flex;gap:10px;color:var(--muted,#8aa0b4);margin-bottom:10px;flex-wrap:wrap}
-  .empty{padding:22px;color:var(--muted,#8aa0b4)}
+  .counts{display:flex;gap:10px;color:var(--muted,var(--dim,#8aa0b4));margin-bottom:10px;flex-wrap:wrap}
+  .empty{padding:22px;color:var(--muted,var(--dim,#8aa0b4))}
+  .explain{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin-bottom:14px;max-width:1180px}
+  .explain section{background:var(--panel,#0d1420);border:1px solid var(--line,#22303c);border-radius:12px;padding:10px 12px}
+  .explain h2{font-size:12px;margin:0 0 5px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim,#93a0bb)}
+  .explain p{margin:0;color:#b9c9d8;font-size:12.5px}
+  .scopes{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;max-width:1180px}
+  .scopechip{cursor:pointer}
+  .scopechip.on{border-color:var(--cyan,#22d3ee);color:var(--cyan,#22d3ee)}
+  /* ---- the tree: family > source > tool, with connector lines ---- */
+  .tree{max-width:1180px}
+  details.family{border:1px solid var(--line,#22303c);border-radius:12px;background:var(--panel,#0d1420);margin-bottom:9px}
+  details.family>summary{cursor:pointer;list-style:none;padding:10px 12px;display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+  details.family>summary::-webkit-details-marker{display:none}
+  details.family>summary::before{content:"▸";color:var(--dim,#93a0bb)}
+  details.family[open]>summary::before{content:"▾"}
+  .famtitle{font-weight:700;font-size:14px}
+  .famid{font-family:var(--mono,monospace);font-size:11px;color:var(--dim,#93a0bb)}
+  .famdesc{flex:1 1 260px;color:#b9c9d8;font-size:12.5px}
+  .avatars{display:inline-flex;gap:3px;align-items:center}
+  .avatarbtn{padding:1px;border-radius:50%;line-height:0;background:transparent;border:1px solid transparent}
+  .avatarbtn:hover{border-color:var(--cyan,#22d3ee)}
+  .avatarbtn img{width:26px;height:26px;border-radius:50%;display:block}
+  .avatarbtn.off img{opacity:.38;filter:grayscale(1)}
+  .avatarbtn.small img{width:20px;height:20px}
+  .branch{margin:0 12px 10px 24px;border-left:1px solid #22303c;padding-left:14px}
+  details.source>summary{cursor:pointer;list-style:none;padding:5px 0;color:var(--dim,#93a0bb);font-size:12px}
+  details.source>summary::-webkit-details-marker{display:none}
+  details.source>summary::before{content:"▸ "}
+  details.source[open]>summary::before{content:"▾ "}
+  .toolrow{display:grid;grid-template-columns:minmax(160px,1fr) auto minmax(0,2fr) auto;gap:10px;align-items:center;
+           padding:6px 8px;border-bottom:1px solid #17232e;position:relative}
+  .toolrow::before{content:"";position:absolute;left:-14px;top:50%;width:10px;border-top:1px solid #22303c}
+  .toolrow:hover{background:#0f1a24}
+  /* ---- agent editor panel ---- */
+  #editor{position:fixed;top:0;right:0;bottom:0;width:min(440px,94vw);z-index:50;overflow:auto;
+          background:var(--panel,#0d1420);border-left:1px solid var(--line,#22303c);padding:16px;
+          transform:translateX(105%);transition:transform .18s ease;box-shadow:-18px 0 40px rgba(0,0,0,.45)}
+  #editor.open{transform:none}
+  #editor h2{margin:0;font-size:16px}
+  #editor .head{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+  #editor .head img{width:54px;height:54px;border-radius:50%}
+  #editor label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim,#93a0bb);margin:12px 0 4px}
+  #editor input[type=text],#editor select,#editor textarea{width:100%}
+  #editor textarea{min-height:74px;resize:vertical}
+  #editor .grants{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-top:4px}
+  #editor .grants label{display:flex;gap:6px;align-items:center;margin:0;text-transform:none;letter-spacing:0;font-size:12.5px;color:inherit}
+  #editor .note{color:var(--dim,#93a0bb);font-size:12px;margin-top:8px}
+  #editor .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+  #editor .primary{border-color:#1f6f4a;color:#8ee6b4}
   @media (max-width:820px){
-    .row{grid-template-columns:1fr auto;grid-auto-rows:auto}
+    .row,.toolrow{grid-template-columns:1fr auto;grid-auto-rows:auto}
     .desc,.meta{grid-column:1/-1}
   }
 </style>
 </head>
 <body>
 <h1>Tools</h1>
-<div class="sub">Every capability the agent has, where it comes from, and whether it may be used.</div>
+<div class="sub">Every capability the agent has, as a tree: <b>family</b> (the branch the router
+chooses) &rarr; <b>source app</b> &rarr; <b>tool</b>. The faces on a branch are the crew who handle
+it &mdash; click one to fine-tune that agent in place. Policy (allow / ask / deny) is still set per tool.</div>
 
 <div class="counts" id="counts"></div>
+<div class="explain" id="explain"></div>
+<div class="scopes" id="scopes"></div>
 
 <div class="bar">
+  <button id="viewTree" class="on" type="button">Tree</button>
+  <button id="viewList" type="button">List</button>
   <input type="search" id="q" placeholder="filter by name or description">
   <select id="pol">
     <option value="">any policy</option>
@@ -52,14 +111,25 @@
     <option value="yes">configured</option>
     <option value="no">not configured</option>
   </select>
+  <button id="expand" type="button">expand all</button>
+  <button id="collapse" type="button">collapse</button>
   <span class="pill" id="shown"></span>
 </div>
 
-<div id="list"></div>
+<div id="list" class="tree"></div>
+
+<aside id="editor" aria-label="Agent editor"></aside>
 
 <script>
 const $ = id => document.getElementById(id);
 let TOOLS = [];
+let TREE = null;
+let VIEW = "tree";
+let SCOPE = "";           // selected scope chip, "" = all
+let CREW = [];            // full roster from /api/settings (persona etc.)
+let MODELS = [];          // [{name, engine, engineLabel}]
+let AVATAR_URLS = {};     // id -> url, from /api/agent/avatars
+let EDITING = "";         // slug in the editor panel
 
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, c =>
@@ -67,7 +137,7 @@ function esc(s) {
 }
 
 async function api(path, body) {
-  const opt = body === undefined ? {} :
+  const opt = body === undefined ? { cache: "no-store" } :
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
   const r = await fetch(path, opt);
   const j = await r.json().catch(() => ({}));
@@ -75,62 +145,315 @@ async function api(path, body) {
   return j;
 }
 
-function render() {
+function avatarUrl(id) {
+  const a = String(id || "wizard");
+  if (AVATAR_URLS[a]) return AVATAR_URLS[a];
+  return a === "wizard" ? "/assets/wizard-avatar.svg" : "/assets/" + encodeURIComponent(a) + ".svg";
+}
+
+function agentBySlug(slug) {
+  const fromCrew = CREW.find(m => m && m.slug === slug);
+  const fromTree = TREE && (TREE.agents || []).find(a => a.slug === slug);
+  return Object.assign({}, fromTree || {}, fromCrew || {});
+}
+
+function avatarBtn(a, small) {
+  const m = agentBySlug(a.slug || a);
+  const slug = m.slug || a.slug || a;
+  const basis = a.basis ? " · " + a.basis : "";
+  const title = (m.name || slug) + (m.role ? " — " + m.role : "") + basis +
+    (m.enabled === false ? " (off)" : "") + " — click to edit";
+  return '<button type="button" class="avatarbtn' + (small ? " small" : "") +
+    (m.enabled === false ? " off" : "") + '" data-agent="' + esc(slug) + '" title="' + esc(title) + '">' +
+    '<img src="' + esc(avatarUrl(m.avatar)) + '" alt="' + esc(m.name || slug) + '"></button>';
+}
+
+function toolMatches(t) {
   const q = $("q").value.trim().toLowerCase();
   const pol = $("pol").value;
   const cfg = $("cfg").value;
-  const rows = TOOLS.filter(t => {
-    if (pol && t.policy !== pol) return false;
-    if (cfg === "yes" && !t.configured) return false;
-    if (cfg === "no" && t.configured) return false;
-    if (!q) return true;
-    return (t.name + " " + (t.description || "")).toLowerCase().includes(q);
-  });
+  if (pol && t.policy !== pol) return false;
+  if (cfg === "yes" && !t.configured) return false;
+  if (cfg === "no" && t.configured) return false;
+  if (SCOPE && TREE) {
+    const scope = (TREE.scopes || []).find(s => s.id === SCOPE);
+    if (scope && scope.groups.length && !t.always && !scope.groups.includes(t.group)) return false;
+  }
+  if (!q) return true;
+  return (t.name + " " + (t.description || "") + " " + (t.source || "") + " " + (t.group || ""))
+    .toLowerCase().includes(q);
+}
 
+function statePill(t) {
+  return t.configured
+    ? '<span class="pill ok">configured</span>'
+    : '<span class="pill bad" title="' + esc(t.why) + '">not configured</span>';
+}
+
+function policySelect(t) {
+  return '<select data-pol aria-label="policy for ' + esc(t.name) + '">' +
+    ["allow", "ask", "deny"].map(p =>
+      '<option value="' + p + '"' + (t.policy === p ? " selected" : "") + ">" + p + "</option>").join("") +
+    "</select>";
+}
+
+function usedPill(t) {
+  return (t.usedBy || []).length
+    ? '<span class="pill warn" title="a routine or runbook names this tool">' + esc((t.usedBy || []).join(" · ")) + "</span>"
+    : "";
+}
+
+function renderList() {
+  const rows = TOOLS.filter(toolMatches);
   $("shown").textContent = rows.length + " of " + TOOLS.length;
   if (!rows.length) { $("list").innerHTML = '<div class="empty">nothing matches</div>'; return; }
-
-  $("list").innerHTML = rows.map(t => {
-    const state = t.configured
-      ? '<span class="pill ok">configured</span>'
-      : '<span class="pill bad" title="' + esc(t.why) + '">not configured</span>';
-    const used = (t.usedBy || []).length
-      ? '<span class="pill warn" title="a routine or runbook names this tool">' + esc((t.usedBy || []).join(" · ")) + "</span>"
-      : "";
-    return '<div class="row" data-name="' + esc(t.name) + '">' +
-      '<div><div class="name">' + esc(t.name) + "</div>" +
-        '<div class="meta">' + esc(t.source || "core") + (t.overridden ? " · policy overridden" : "") + "</div></div>" +
-      '<div class="src">' + state + "</div>" +
-      '<div class="src">' + used + "</div>" +
+  $("list").innerHTML = rows.map(t =>
+    '<div class="row" data-name="' + esc(t.name) + '">' +
+      '<div><div class="name">' + esc(t.name) + (t.always ? ' <span class="pill scope">always</span>' : "") + "</div>" +
+        '<div class="meta">' + esc(t.group || "") + " · " + esc(t.source || "core") +
+          (t.overridden ? " · policy overridden" : "") + "</div></div>" +
+      '<div class="src">' + statePill(t) + "</div>" +
+      '<div class="src">' + usedPill(t) + "</div>" +
       '<div class="desc" title="' + esc(t.description) + '">' + esc(t.description) + "</div>" +
-      '<div class="acts"><select data-pol>' +
-        ["allow", "ask", "deny"].map(p =>
-          '<option value="' + p + '"' + (t.policy === p ? " selected" : "") + ">" + p + "</option>").join("") +
-      "</select></div>" +
-      "</div>";
+      '<div class="acts">' + policySelect(t) + "</div>" +
+    "</div>").join("");
+}
+
+function renderTree() {
+  if (!TREE) { renderList(); return; }
+  const filtering = $("q").value.trim() || $("pol").value || $("cfg").value || SCOPE;
+  let shown = 0;
+  const html = (TREE.families || []).map(fam => {
+    const tools = (fam.tools || []).filter(toolMatches);
+    if (filtering && !tools.length) return "";
+    shown += tools.length;
+    const bySource = {};
+    tools.forEach(t => { (bySource[t.source || "core"] = bySource[t.source || "core"] || []).push(t); });
+    const sources = Object.keys(bySource).sort().map(src =>
+      '<details class="source" open><summary>' + esc(src) + " · " + bySource[src].length + " tool(s)</summary>" +
+      bySource[src].map(t =>
+        '<div class="toolrow" data-name="' + esc(t.name) + '">' +
+          '<div><span class="name">' + esc(t.name) + "</span>" +
+            (t.always ? ' <span class="pill scope" title="survives every scope/routing filter">always</span>' : "") +
+            (t.overridden ? ' <span class="meta">policy overridden</span>' : "") +
+            '<div class="meta">' + statePill(t) + " " + usedPill(t) + "</div></div>" +
+          '<span class="avatars">' + (t.agents || []).map(s => avatarBtn(s, true)).join("") + "</span>" +
+          '<div class="desc" title="' + esc(t.description) + '">' + esc(t.description) + "</div>" +
+          '<div class="acts">' + policySelect(t) + "</div>" +
+        "</div>").join("") +
+      "</details>").join("");
+    const scopes = (fam.scopes || []).map(s => '<span class="pill scope" title="scope containing this family">' + esc(s) + "</span>").join(" ");
+    return '<details class="family" data-family="' + esc(fam.id) + '"' + (filtering ? " open" : "") + ">" +
+      "<summary>" +
+        '<span class="famtitle">' + esc(fam.title) + '</span><span class="famid">' + esc(fam.id) +
+          ((fam.prefixes || []).length ? " · " + esc(fam.prefixes.join(" ")) : "") + "</span>" +
+        '<span class="pill">' + fam.count + " tools</span>" +
+        (fam.denied ? '<span class="pill warn">' + fam.denied + " denied</span>" : "") +
+        (fam.count - fam.configured > 0 ? '<span class="pill bad">' + (fam.count - fam.configured) + " not configured</span>" : "") +
+        '<span class="avatars">' + (fam.agents || []).map(a => avatarBtn(a, false)).join("") + "</span>" +
+        '<span class="famdesc">' + esc(fam.description) + "</span>" + scopes +
+      "</summary>" +
+      '<div class="branch">' + (sources || '<div class="empty">no tools in this family yet</div>') + "</div>" +
+    "</details>";
   }).join("");
+  $("shown").textContent = shown + " of " + TOOLS.length;
+  $("list").innerHTML = html || '<div class="empty">nothing matches</div>';
+}
+
+function renderExplain() {
+  if (!TREE) { $("explain").innerHTML = ""; $("scopes").innerHTML = ""; return; }
+  const r = TREE.routing || {};
+  $("explain").innerHTML =
+    "<section><h2>Scope — what a chat is for</h2><p>Decided once, when the chat or run is created. " +
+      "A scoped chat cannot wander outside its families, however the conversation drifts. " +
+      "Click a scope below to see only what it offers.</p></section>" +
+    "<section><h2>Routing — this turn's families</h2><p>Inside an <b>auto</b> scope the router picks at most " +
+      esc(r.maxGroups || 4) + " families per turn from the words of the request — no model call, no tokens" +
+      (r.enabled === false ? " (currently disabled by DEBBIE_TOOL_ROUTING_ENABLED)" : "") + ".</p></section>" +
+    "<section><h2>Always survive</h2><p>" + (TREE.always || []).map(a => "<b>" + esc(a) + "</b>").join(", ") +
+      " are offered in every scope, so a misroute costs one <b>tools_search</b> call rather than a capability. " +
+      "Nothing is removed — scope decides what is <i>offered</i>, not what exists.</p></section>" +
+    "<section><h2>Faces on branches</h2><p>Crew avatars show who handles a family — by explicit grants, " +
+      "their scope, their app, or (labelled <i>inferred</i>) their role. Click a face to fine-tune persona, " +
+      "model/provider, scope/grants and on/off; saving persists to the crew roster and new runs see it.</p></section>";
+  $("scopes").innerHTML = (TREE.scopes || []).map(s =>
+    '<button type="button" class="pill scopechip' + (SCOPE === s.id ? " on" : "") + '" data-scope="' + esc(s.id) +
+      '" title="' + esc(s.description) + (s.groups.length ? " — families: " + esc(s.groups.join(", ")) : " — every family, routed per turn") + '">' +
+      esc(s.id) + " · " + s.tools +
+      ((s.agents || []).length ? " · " + esc(s.agents.join(", ")) : "") + "</button>").join("");
+}
+
+function render() {
+  $("viewTree").classList.toggle("on", VIEW === "tree");
+  $("viewList").classList.toggle("on", VIEW === "list");
+  if (VIEW === "tree") renderTree(); else renderList();
+}
+
+/* ---- agent editor: reuse the crew roster + /api/crew save path ---- */
+
+function modelOptions(selected, engine) {
+  let opts = '<option value="">inherit the run\'s model</option>';
+  const byEngine = {};
+  MODELS.forEach(m => { if (m && m.name) (byEngine[m.engine || "other"] = byEngine[m.engine || "other"] || []).push(m); });
+  Object.keys(byEngine).sort().forEach(e => {
+    opts += '<optgroup label="' + esc(e) + '">' + byEngine[e].sort((a, b) => a.name.localeCompare(b.name)).map(m =>
+      '<option value="' + esc(m.name) + '" data-engine="' + esc(m.engine || "") + '"' +
+      (m.name === selected ? " selected" : "") + ">" + esc(m.name) + "</option>").join("") + "</optgroup>";
+  });
+  if (selected && !MODELS.some(m => m.name === selected)) {
+    opts = '<option value="' + esc(selected) + '" selected>' + esc(selected) + " (not listed)</option>" + opts;
+  }
+  return opts;
+}
+
+function engineOptions(selected) {
+  const engines = [...new Set(MODELS.map(m => m.engine).filter(Boolean))].sort();
+  let opts = '<option value="">inherit the run\'s provider</option>' + engines.map(e =>
+    '<option value="' + esc(e) + '"' + (e === selected ? " selected" : "") + ">" + esc(e) + "</option>").join("");
+  if (selected && !engines.includes(selected)) {
+    opts = '<option value="' + esc(selected) + '" selected>' + esc(selected) + " (not listed)</option>" + opts;
+  }
+  return opts;
+}
+
+function openEditor(slug) {
+  const m = agentBySlug(slug);
+  if (!m || !m.slug) return;
+  EDITING = slug;
+  const grants = String(m.toolGroups || "").split(",").map(s => s.trim()).filter(Boolean);
+  const families = (TREE && TREE.families) || [];
+  const scopes = (TREE && TREE.scopes) || [];
+  const avatarIds = Object.keys(AVATAR_URLS).sort();
+  $("editor").innerHTML =
+    '<div class="head"><img id="edAvatarImg" src="' + esc(avatarUrl(m.avatar)) + '" alt="">' +
+      "<div><h2>" + esc(m.name || m.slug) + '</h2><div class="meta">@' + esc(m.slug) +
+      (m.from ? " · from app " + esc(m.from) : "") +
+      (m.basis ? " · branch basis: " + esc(m.basis) : "") + "</div></div></div>" +
+    '<label><input type="checkbox" id="edEnabled"' + (m.enabled === false ? "" : " checked") + "> enabled (on)</label>" +
+    '<label for="edName">Name</label><input type="text" id="edName" value="' + esc(m.name || "") + '">' +
+    '<label for="edRole">Role</label><input type="text" id="edRole" value="' + esc(m.role || "") + '">' +
+    '<label for="edAvatar">Avatar</label><select id="edAvatar">' +
+      (avatarIds.length ? avatarIds : [m.avatar || "wizard"]).map(id =>
+        '<option value="' + esc(id) + '"' + (id === m.avatar ? " selected" : "") + ">" + esc(id) + "</option>").join("") +
+      "</select>" +
+    '<label for="edPersona">Persona</label><textarea id="edPersona">' + esc(m.persona || "") + "</textarea>" +
+    '<label for="edHandles">Handles (routing words)</label><input type="text" id="edHandles" value="' + esc(m.handles || "") +
+      '" placeholder="comma-separated words this bot owns">' +
+    '<label for="edModel">Model</label><select id="edModel">' + modelOptions(m.model || "", m.engine || "") + "</select>" +
+    '<label for="edEngine">Provider / engine</label><select id="edEngine">' + engineOptions(m.engine || "") + "</select>" +
+    '<div class="note">Blank model/provider inherits whatever started the run. Picking a model fills in its provider; you can still change it.</div>' +
+    '<label for="edScope">Tool scope</label><select id="edScope">' +
+      '<option value=""' + (!m.toolScope ? " selected" : "") + ">inherit / auto routing (no pin)</option>" +
+      scopes.map(s => '<option value="' + esc(s.id) + '"' + (s.id === m.toolScope ? " selected" : "") + ">" +
+        esc(s.id) + " — " + esc(s.description) + "</option>").join("") + "</select>" +
+    "<label>Family grants (override the scope when any are ticked)</label>" +
+    '<div class="grants">' + families.map(f =>
+      '<label><input type="checkbox" data-grant="' + esc(f.id) + '"' + (grants.includes(f.id) ? " checked" : "") + "> " +
+      esc(f.title) + ' <span class="meta">' + esc(f.id) + " · " + f.count + "</span></label>").join("") + "</div>" +
+    '<div class="note">Grants/scope are enforced on this agent\'s runs: only those families plus the always tools ' +
+      "(" + esc(((TREE && TREE.always) || []).join(", ")) + ") are offered, and the dispatcher refuses the rest. " +
+      "Unticking everything and clearing the scope restores auto routing.</div>" +
+    '<div class="btns"><button type="button" class="primary" id="edSave">Save agent</button>' +
+      '<button type="button" id="edClose">Close</button>' +
+      '<a href="/#settings" target="_top"><button type="button">Open Settings &gt; Crew</button></a></div>' +
+    '<div class="note" id="edNote"></div>';
+  $("editor").classList.add("open");
+
+  $("edAvatar").addEventListener("change", e => { $("edAvatarImg").src = avatarUrl(e.target.value); });
+  $("edModel").addEventListener("change", e => {
+    const opt = e.target.selectedOptions[0];
+    const eng = opt && opt.dataset ? opt.dataset.engine : "";
+    if (eng) $("edEngine").value = eng;
+  });
+  $("edClose").addEventListener("click", closeEditor);
+  $("edSave").addEventListener("click", saveEditor);
+}
+
+function closeEditor() {
+  EDITING = "";
+  $("editor").classList.remove("open");
+}
+
+async function saveEditor() {
+  const note = $("edNote");
+  if (!CREW.length) { note.textContent = "crew roster not loaded — cannot save safely"; return; }
+  const grants = [...document.querySelectorAll("[data-grant]:checked")].map(x => x.dataset.grant);
+  // POST /api/crew replaces the whole roster (the existing Settings > Crew
+  // contract), so send every member back with only this one changed. Every
+  // field is carried through, including ones this panel does not edit.
+  const list = CREW.map(m => {
+    const copy = Object.assign({}, m);
+    if (m.slug === EDITING) {
+      copy.enabled = $("edEnabled").checked;
+      copy.name = $("edName").value.trim();
+      copy.role = $("edRole").value.trim();
+      copy.avatar = $("edAvatar").value;
+      copy.persona = $("edPersona").value;
+      copy.handles = $("edHandles").value.trim();
+      copy.model = $("edModel").value;
+      copy.engine = $("edEngine").value;
+      copy.toolScope = $("edScope").value;
+      copy.toolGroups = grants.join(",");
+    }
+    return copy;
+  });
+  note.textContent = "saving…";
+  try {
+    const r = await api("/api/crew", { crew: list });
+    if (r.crew) CREW = r.crew;
+    note.textContent = "saved — new runs see this immediately.";
+    await load();
+    openEditor(EDITING);
+    $("edNote").textContent = "saved — new runs see this immediately.";
+  } catch (e) {
+    note.textContent = "could not save: " + e.message;
+  }
 }
 
 async function load() {
   try {
-    const j = await api("/api/tools");
-    TOOLS = j.tools || [];
+    const [tools, settings, avatars] = await Promise.all([
+      api("/api/tools"),
+      api("/api/settings").catch(() => ({})),
+      api("/api/agent/avatars").catch(() => ({}))
+    ]);
+    TOOLS = tools.tools || [];
+    TREE = tools.tree || null;
+    if (Array.isArray(settings.crew)) CREW = settings.crew;
+    if (Array.isArray(settings.models)) MODELS = settings.models;
+    (avatars.avatars || []).forEach(a => { if (a && a.id) AVATAR_URLS[a.id] = a.url; });
     const missing = TOOLS.filter(t => !t.configured).length;
     const denied = TOOLS.filter(t => t.policy === "deny").length;
     $("counts").innerHTML =
       '<span class="pill">' + TOOLS.length + " tools</span>" +
+      (TREE ? '<span class="pill">' + TREE.counts.families + " families</span>" +
+              '<span class="pill">' + TREE.counts.scopes + " scopes</span>" +
+              '<span class="pill">' + TREE.counts.agents + " agents</span>" +
+              (TREE.counts.other ? '<span class="pill warn">' + TREE.counts.other + " unclassified (other)</span>" : "") : "") +
       '<span class="pill bad">' + missing + " not configured</span>" +
       '<span class="pill warn">' + denied + " denied</span>";
+    renderExplain();
     render();
   } catch (e) {
     $("list").innerHTML = '<div class="empty">could not read the tools: ' + esc(e.message) + "</div>";
   }
 }
 
+document.addEventListener("click", ev => {
+  const av = ev.target.closest("[data-agent]");
+  if (av) { ev.preventDefault(); openEditor(av.dataset.agent); return; }
+  const chip = ev.target.closest("[data-scope]");
+  if (chip) {
+    SCOPE = (SCOPE === chip.dataset.scope) ? "" : chip.dataset.scope;
+    renderExplain();
+    render();
+  }
+});
+
 $("list").addEventListener("change", async ev => {
   const sel = ev.target.closest("select[data-pol]");
   if (!sel) return;
-  const row = sel.closest(".row");
+  const row = sel.closest("[data-name]");
   const name = row.dataset.name;
   const policy = sel.value;
   try {
@@ -142,6 +465,14 @@ $("list").addEventListener("change", async ev => {
     alert(e.message || "that did not work");
   }
 });
+
+$("viewTree").addEventListener("click", () => { VIEW = "tree"; render(); });
+$("viewList").addEventListener("click", () => { VIEW = "list"; render(); });
+$("expand").addEventListener("click", () =>
+  document.querySelectorAll("details.family, details.source").forEach(d => { d.open = true; }));
+$("collapse").addEventListener("click", () =>
+  document.querySelectorAll("details.family").forEach(d => { d.open = false; }));
+document.addEventListener("keydown", ev => { if (ev.key === "Escape") closeEditor(); });
 
 ["q", "pol", "cfg"].forEach(id => $(id).addEventListener("input", render));
 $("pol").addEventListener("change", render);

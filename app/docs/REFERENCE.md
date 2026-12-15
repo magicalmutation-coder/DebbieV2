@@ -1192,7 +1192,17 @@ same character every time instead of a new hash per run.
 
 **Settings > Crew** is one card per member: name, role, on/off, voice, model
 override, slug, the one-line "for", the **handles** it routes on, the **brief** it
-needs handed to it, and the personality. Save posts the whole list; add appends an
+needs handed to it, and the personality. Each member may also pin `engine`
+(provider, beside `model`), `toolScope` (a scope id from
+`agent\29-toolgroups.ps1`) and `toolGroups` (comma-separated family grants,
+overriding the scope); blank keeps the old inherit/auto-routing behaviour.
+The **Tools pane** (`modules\tools`, Config > Tools) draws the tool registry
+as a family > source > tool tree from the `tree` field of `GET /api/tools`
+(`Get-ToolTreeData`), with crew avatars on the branches they handle; clicking
+a face opens the same roster fields (persona, model/provider, scope/grants,
+enabled) in place and saves through `POST /api/crew`. `New-CrewJob` stamps
+the scope/grants on the job and `agent\70-model.ps1` enforces them. See
+`docs/tool-routing.md` at the repo root. Save posts the whole list; add appends an
 empty card; **new names** rerolls every bot's name without touching roles, personas,
 voices or handles; **refresh app bots** takes the `handles` from each app-owned
 bot's manifest (only `from` bots, and only the handle words - never the name,

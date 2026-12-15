@@ -1443,6 +1443,8 @@ function Invoke-AgentApi {
             if ($skillText -and $skillText.Contains($name)) { $usedBy += 'runbook' }
             $rows += [pscustomobject]@{
                 name        = $name
+                group       = $(try { Get-ToolGroup $name } catch { 'other' })
+                always      = [bool](@('tools_search', 'tools_run', 'time', 'http_request') -contains $name)
                 source      = $source
                 policy      = $effective
                 declared    = $declared
@@ -1454,12 +1456,24 @@ function Invoke-AgentApi {
             }
         }
 
+        # The tree is the same rows regrouped by family/scope with the crew
+        # avatars that handle each branch (Get-ToolTreeData, agent\29). It is
+        # additive: existing readers of `tools` are untouched, and a failure
+        # here must not take the flat list down with it.
+        $tree = $null
+        try {
+            $crewForTree = @()
+            try { $crewForTree = @(Get-Crew -A $S.Agent) } catch { }
+            $tree = Get-ToolTreeData -Tools @($rows | Sort-Object -Property name) -Crew $crewForTree
+        } catch { $tree = $null }
+
         Send-JsonResponse $Ctx ([pscustomobject]@{
             ok      = $true
             count   = $rows.Count
             denied  = @($rows | Where-Object { $_.policy -eq 'deny' }).Count
             missing = @($rows | Where-Object { -not $_.configured }).Count
             tools   = [object[]]@($rows | Sort-Object -Property name)
+            tree    = $tree
         })
         return $true
     }

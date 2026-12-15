@@ -421,6 +421,15 @@ function Get-Crew {
                     role    = [string]$e.role
                     voice   = [string]$e.voice
                     model   = [string]$e.model
+                    # Provider/engine pin, tool scope and family grants.
+                    # Blank = inherit the run (model/engine) and route in
+                    # auto (scope), which is the pre-existing behaviour;
+                    # toolGroups is a comma-separated family list that
+                    # overrides toolScope when set. Edited in the Tools
+                    # tree and Settings > Crew, persisted in crew.json.
+                    engine     = [string]$e.engine
+                    toolScope  = [string]$e.toolScope
+                    toolGroups = [string]$e.toolGroups
                     blurb   = [string]$e.blurb
                     handles = [string]$e.handles
                     brief   = [string]$e.brief
@@ -523,6 +532,9 @@ function Sync-ModuleCrewBots {
             role     = $(if ($b.role) { [string]$b.role } else { [string]$want[$slug].manifest.label })
             voice    = [string]$b.voice
             model    = [string]$b.model
+            engine     = [string]$b.engine
+            toolScope  = [string]$b.toolScope
+            toolGroups = [string]$b.toolGroups
             blurb    = [string]$b.blurb
             handles  = $(if ($b.handles) { [string]$b.handles } else { $slug })
             brief    = [string]$b.brief
@@ -624,6 +636,9 @@ function Save-Crew {
             role    = [string]$e.role
             voice   = [string]$e.voice
             model   = [string]$e.model
+            engine     = [string]$e.engine
+            toolScope  = [string]$e.toolScope
+            toolGroups = [string]$e.toolGroups
             blurb   = [string]$e.blurb
             handles = [string]$e.handles
             brief   = [string]$e.brief
@@ -832,7 +847,10 @@ function New-CrewJob {
 
     $model = [string]$Member.model
     if (-not $model.Trim()) { $model = [string]$Parent.model }
-    $engine = [string]$Parent.engine
+    # A member may pin its provider/engine as well as its model; blank
+    # inherits the parent run's engine, as before.
+    $engine = [string]$Member.engine
+    if (-not $engine.Trim()) { $engine = [string]$Parent.engine }
     $host_ = [string]$Parent.host
     try {
         if ($A.Settings -and $A.Settings.Engines -and $A.Settings.Engines.ContainsKey($engine)) {
@@ -858,6 +876,11 @@ function New-CrewJob {
     $child.depth = [int]$Parent.depth + 1
     $child.crew = [string]$Member.slug
     $child.crewName = [string]$Member.name
+    # The member's tool scope/grants travel on the job; agent\70-model.ps1
+    # offers only those families (plus the always tools) and the dispatcher
+    # refuses the rest. Blank keeps the parent's routing behaviour.
+    if ([string]$Member.toolScope) { $child.toolScope = [string]$Member.toolScope }
+    if ([string]$Member.toolGroups) { $child.toolGroups = [string]$Member.toolGroups }
     Save-AgentJob $A $child
     return $child
 }

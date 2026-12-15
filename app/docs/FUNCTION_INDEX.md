@@ -591,6 +591,8 @@ Line numbers are accurate as of 2026-12-09 07:50.
 | 678 | `Test-ToolInScope` | One tool against a scope. An empty group list means `auto`, which takes |
 | 707 | `Get-AgentToolSchemaCached` | The key carries the inventory size and a generation counter as well as the |
 | 731 | `Clear-ToolSchemaCache` | Called when the inventory is known to have changed - a settings save, an app |
+| 794 | `ConvertTo-ToolGroupList` | "files, shell ,git" (or an array) -> @('files','shell','git'). |
+| 807 | `Get-ToolTreeData` | The read model behind the Tools pane tree: families, scopes, counts, crew avatars. |
 
 ## agent\30-tools.ps1  (PowerShell, 8 functions)
 

@@ -83,6 +83,35 @@ or lower that without editing settings.
   names, not where they came from. `audit-tool-scopes.ps1` prints the families
   each app contributes, which is the list to read before narrowing one.
 
+## The visible tree, and crew grants
+
+The Tools pane (`modules/tools/tools.html`, Config > Tools) renders this as a
+tree - family branch, then source app, then tool - from the `tree` field of
+`GET /api/tools` (`Get-ToolTreeData` in `agent/29-toolgroups.ps1`, derived
+from the tables above plus the crew roster; nothing is stored twice). Each
+branch shows its tool count, denied/not-configured totals, the scopes that
+contain it, and the crew avatars that handle it. Scope chips filter the tree
+to what one scope offers; the flat List view and per-tool policy editing are
+unchanged.
+
+A crew member may pin its own slice of the tree in `crew.json`:
+
+| Field | Meaning |
+|---|---|
+| `toolScope` | a scope id from the table above; blank = inherit/auto routing |
+| `toolGroups` | comma-separated family ids (`files,shell,git`); when set, overrides `toolScope` |
+| `engine` | provider/engine pin beside the existing `model` pin; blank = inherit the run |
+
+Clicking a face on the tree opens an in-place editor (persona, model/provider,
+scope, family-grant tick boxes, enabled) that saves through the same
+`POST /api/crew` as Settings > Crew, which now shows the same three fields.
+`New-CrewJob` stamps `toolScope`/`toolGroups` on the job and `agent/70-model.ps1`
+offers only those families (plus the always tools), with the dispatcher
+refusing the rest - so a grant is enforced, not just drawn. Avatar placement
+for a member with no pin is inferred from its role/app and labelled as such;
+inference never changes what a run may use. An app bot may also declare
+`toolScope`/`toolGroups`/`engine` in its manifest `bot` block.
+
 ## Verifying
 
 ```sh

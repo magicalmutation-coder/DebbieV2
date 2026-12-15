@@ -286,6 +286,22 @@ function Invoke-ModelTurn {
     $routeWhy = ''
     if (-not $runProfile) {
         try { $scopeName = [string]$Job.toolScope } catch { }
+        # Explicit family grants (a crew member's toolGroups, set in the Tools
+        # tree or Settings > Crew) beat the named scope: they are the operator
+        # fine-tuning exactly which branches this agent may use. Unknown ids
+        # are dropped rather than widening the run; the always tools still
+        # survive in Get-AgentToolSchema.
+        $grantGroups = @()
+        try { $grantGroups = @(ConvertTo-ToolGroupList $Job.toolGroups) } catch { $grantGroups = @() }
+        if ($grantGroups.Count) {
+            $knownGroups = @(@($script:ToolGroupSpecs | ForEach-Object { $_.id }) + @('mcp', 'other'))
+            $groups = @($grantGroups | Where-Object { $knownGroups -contains $_ })
+            if ($groups.Count) {
+                $scope = [pscustomobject]@{ id = 'grants'; groups = [string[]]@($groups) }
+                $routeWhy = ('grants ' + ($groups -join ','))
+            }
+        }
+        if (-not $groups.Count) {
         $scope = Resolve-ToolScope -Name $scopeName -Surface ([string]$Job.schedule) -Objective ([string]$Job.objective)
         if ($scope -and @($scope.groups).Count) {
             $groups = @($scope.groups)
@@ -304,6 +320,7 @@ function Invoke-ModelTurn {
             }
             $groups = @($pick.groups)
             $routeWhy = [string]$pick.why
+        }
         }
     }
     if ($groups.Count) {

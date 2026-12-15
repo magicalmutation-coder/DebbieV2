@@ -8761,6 +8761,25 @@ function crewModelOptions(selected) {
   return opts;
 }
 
+function crewEngineOptions(selected) {
+  const engines = [...new Set(((SET && SET.models) || []).map(m => m && m.engine).filter(Boolean))].sort();
+  let opts = '<option value="">inherit the run\'s provider</option>' + engines.map(e =>
+    '<option value="' + esc(e) + '"' + (e === selected ? " selected" : "") + ">" + esc(e) + "</option>").join("");
+  if (selected && !engines.includes(selected)) {
+    opts = '<option value="' + esc(selected) + '" selected>' + esc(selected) + " (not listed)</option>" + opts;
+  }
+  return opts;
+}
+
+function crewScopeOptions(selected) {
+  // Mirrors $script:ToolScopes in agent\29-toolgroups.ps1; the Tools tree
+  // reads the live list from /api/tools, this static copy only labels the
+  // picker in Settings. Blank = inherit/auto routing, as before.
+  const scopes = ["auto","web","mail","comms","files","code","system","media","voice","memory","games","world","store","agent","money","home","data","browser","webwork","curiosity","digest","vm"];
+  return '<option value=""' + (!selected ? " selected" : "") + ">inherit / auto routing</option>" +
+    scopes.map(s => '<option value="' + s + '"' + (s === selected ? " selected" : "") + ">" + s + "</option>").join("");
+}
+
 function crewMemberCard(m, i) {
   // One specialist. Everything the operator can change about a member lives here:
   // who it is, what it owns, how it sounds, how it behaves, and whether it exists
@@ -8783,6 +8802,11 @@ function crewMemberCard(m, i) {
       '<label class="crewlab">model</label><div class="selwrap"><select data-cf="model">' + crewModelOptions(m.model || "") + '</select><span class="caret">\u25be</span></div>' +
       '<label class="crewlab">slug</label><input data-cf="slug" type="text" spellcheck="false" value="' + esc(m.slug) + '" placeholder="coder" title="the short name tools use: ask_agent {agent: this}">' +
     "</div>" +
+    '<div class="crewgrid">' +
+      '<label class="crewlab">provider</label><div class="selwrap"><select data-cf="engine" title="engine/provider pin; blank inherits the run">' + crewEngineOptions(m.engine || "") + '</select><span class="caret">\u25be</span></div>' +
+      '<label class="crewlab">tool scope</label><div class="selwrap"><select data-cf="toolScope" title="families this bot may use; blank routes in auto. Family grants below override it">' + crewScopeOptions(m.toolScope || "") + '</select><span class="caret">\u25be</span></div>' +
+    "</div>" +
+    '<label class="crewlab">family grants</label><input data-cf="toolGroups" type="text" spellcheck="false" value="' + esc(m.toolGroups || "") + '" placeholder="comma-separated families, e.g. files,shell,git - overrides tool scope; the Tools tree edits these as tick boxes" title="explicit tool-family grants for this bot; blank uses the tool scope">' +
     '<label class="crewlab">for</label><input data-cf="blurb" type="text" spellcheck="false" value="' + esc(m.blurb || "") + '" placeholder="one line the main agent reads when deciding who to ask">' +
     '<label class="crewlab">handles</label><input data-cf="handles" type="text" spellcheck="false" value="' + esc(m.handles || "") + '" placeholder="comma-separated words this bot owns: mail, inbox, draft, reply" title="the router scores an objective against these, so this is how a request finds the right bot without a model guessing">' +
     '<label class="crewlab">needs</label><input data-cf="brief" type="text" spellcheck="false" value="' + esc(m.brief || "") + '" placeholder="what it must be handed to do the job properly" title="ask_agent puts this in front of the specialist, so it gets a contract rather than a paraphrase">' +
@@ -8836,7 +8860,8 @@ function crewCollect() {
     };
     const m = {
       slug: get("slug"), name: get("name"), role: get("role"),
-      voice: get("voice"), model: get("model"), blurb: get("blurb"),
+      voice: get("voice"), model: get("model"), engine: get("engine"),
+      toolScope: get("toolScope"), toolGroups: get("toolGroups"), blurb: get("blurb"),
       handles: get("handles"), brief: get("brief"), theme: get("theme"),
       avatar: get("avatar"), persona: get("persona"), enabled: get("enabled"),
       values: get("values"), style: get("style"), limits: get("limits"), learned: get("learned")
